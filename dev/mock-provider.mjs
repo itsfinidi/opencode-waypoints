@@ -1,0 +1,113 @@
+// A fake OpenAI-compatible model provider for the disposable test profile.
+// It answers every chat completion with a canned text, so sessions can be seeded
+// without an account, an API key or any network access. Loopback only.
+import { createServer } from "node:http"
+import { pathToFileURL } from "node:url"
+
+const LONG = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long reply.`).join("\n\n")
+
+function text(message) {
+  const content = message?.content
+  if (typeof content === "string") return content
+  if (Array.isArray(content)) return content.map((part) => part.text ?? "").join(" ")
+  return ""
+}
+
+function userTexts(body) {
+  return (body.messages ?? []).filter((item) => item.role === "user").map(text)
+}
+
+// A compaction asks for a summary that keeps the section headings of a <template>.
+// Echo that template back, so a compaction in a seeded session completes.
+function summary(texts) {
+  if (!/<template>|summary template/.test(texts.at(-1) ?? "")) return undefined
+  const source = [...texts].reverse().find((item) => item.includes("<template>"))
+  return source?.match(/<template>\n?([\s\S]*?)<\/template>/)?.[1]
+}
+
+function reply(body) {
+  const texts = userTexts(body)
+  return summary(texts) ?? (/\blong\b/i.test(texts.at(-1) ?? "") ? LONG : "ok")
+}
+
+function chunk(model, delta, finish) {
+  return {
+    id: "chatcmpl-mock",
+    object: "chat.completion.chunk",
+    created: Math.floor(Date.now() / 1000),
+    model,
+    choices: [{ index: 0, delta, finish_reason: finish }],
+  }
+}
+
+/** Starts the provider. `delay` (ms) slows every reply down, to test prompts sent while the agent is busy. */
+export function start(port, options = {}) {
+  const state = { delay: options.delay ?? 0 }
+  const server = createServer(async (request, response) => {
+    const chunks = []
+    for await (const part of request) chunks.push(part)
+    if (request.method === "GET" && request.url?.endsWith("/models")) {
+      response.writeHead(200, { "content-type": "application/json" })
+      return response.end(JSON.stringify({ object: "list", data: [{ id: "echo", object: "model", owned_by: "mock" }] }))
+    }
+    if (request.method === "POST" && request.url?.endsWith("/delay")) {
+      state.delay = Number(Buffer.concat(chunks).toString() || 0)
+      response.writeHead(204)
+      return response.end()
+    }
+    if (request.method !== "POST" || !request.url?.endsWith("/chat/completions")) {
+      response.writeHead(404, { "content-type": "application/json" })
+      return response.end(JSON.stringify({ error: { message: "not found" } }))
+    }
+    let body = {}
+    try {
+      body = JSON.parse(Buffer.concat(chunks).toString() || "{}")
+    } catch {}
+    const model = body.model ?? "echo"
+    const text = reply(body)
+    const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 }
+    if (state.delay) await new Promise((resolve) => setTimeout(resolve, state.delay))
+    if (!body.stream) {
+      response.writeHead(200, { "content-type": "application/json" })
+      return response.end(
+        JSON.stringify({
+          id: "chatcmpl-mock",
+          object: "chat.completion",
+          created: Math.floor(Date.now() / 1000),
+          model,
+          choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
+          usage,
+        }),
+      )
+    }
+    response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })
+    response.write(`data: ${JSON.stringify(chunk(model, { role: "assistant", content: text }, null))}\n\n`)
+    response.write(`data: ${JSON.stringify({ ...chunk(model, {}, "stop"), usage })}\n\n`)
+    response.end("data: [DONE]\n\n")
+  })
+  return new Promise((resolve, reject) => {
+    server.once("error", reject)
+    server.listen(port, "127.0.0.1", () => resolve(server))
+  })
+}
+
+/** Starts the provider unless something already listens on the port. Returns a stop function. */
+export async function ensure(port, options) {
+  try {
+    const server = await start(port, options)
+    return () => new Promise((resolve) => server.close(resolve))
+  } catch (error) {
+    if (error.code === "EADDRINUSE") return async () => {}
+    throw error
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const port = Number(process.argv[2] ?? process.env.WAYPOINTS_MOCK_PORT)
+  if (!port) {
+    console.error("Usage: node dev/mock-provider.mjs <port>")
+    process.exit(1)
+  }
+  await start(port)
+  console.error(`Mock provider on http://127.0.0.1:${port}/v1`)
+}
