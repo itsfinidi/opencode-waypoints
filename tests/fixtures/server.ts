@@ -63,7 +63,13 @@ export function fakeSession(id: string, transcript: any[], options: { window?: n
       data: {
         session: {
           get: () => info(),
-          message: { list: () => live(), sync: async () => {}, more: () => more() },
+          message: {
+            list: () => live(),
+            get: (_sessionID: string, messageID: string) => live().find((message) => message.id === messageID),
+            sync: async () => {},
+            more: () => more(),
+            loadMore: async () => {},
+          },
           pending: { list: () => pending() },
         },
         on(type: string, handler: (event: any) => void) {

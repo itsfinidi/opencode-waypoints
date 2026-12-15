@@ -1,0 +1,283 @@
+// @vitest-environment jsdom
+import { Command, SettingsPage, Slot, Style } from "@opencode/plugin/gui"
+import { createRoot } from "solid-js"
+import { createStore } from "solid-js/store"
+import { render } from "solid-js/web"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import definition from "../src/gui"
+import { resetHealth } from "../src/host/jump"
+import { fakeContext } from "./fixtures/ctx"
+import { assistant, fakeSession, user } from "./fixtures/server"
+import { makeTimeline, turns as rows } from "./fixtures/timeline"
+
+const PATH = "/server/c2lkZWNhcg/session/ses_1"
+const id = (number: number) => `msg_${String(number).padStart(3, "0")}`
+const transcript = (count: number) => Array.from({ length: count }, (_, index) => [user(id(index + 1), 1000 + index * 10, `prompt ${index + 1}`), assistant(`msg_a${index}`, 1001 + index * 10)]).flat()
+
+let cleanups: (() => void)[] = []
+async function open(options: { prompts?: number; active?: boolean; followsLinks?: boolean; scrollTop?: number } = {}) {
+  const count = options.prompts ?? 12
+  const ids = Array.from({ length: count }, (_, index) => id(index + 1))
+  const fixture = makeTimeline({ rows: rows(ids), scrollTop: options.scrollTop ?? 0 })
+  const fake = fakeSession("ses_1", transcript(count))
+  const env = fakeContext({ session: fake.session, path: PATH })
+  const clicks: string[] = []
+  const onClick = (event: MouseEvent) => {
+    const link = (event.target as Element | null)?.closest?.("a")
+    if (!link) return
+    event.preventDefault()
+    const href = link.getAttribute("href") ?? ""
+    clicks.push(href)
+    const target = href.match(/#message-(msg_\d+)$/)?.[1]
+    if (target && options.followsLinks !== false) fixture.scrollTop = ids.indexOf(target) * 155
+  }
+  document.addEventListener("click", onClick)
+  cleanups.push(() => document.removeEventListener("click", onClick))
+
+  createRoot((dispose) => {
+    cleanups.push(dispose)
+    ;(definition as any).setup(env.ctx)
+  })
+  const slot = env.of(Slot)[0]
+  const [input, setInput] = createStore({ session: fake.session, screen: {}, active: options.active ?? true, compact: false })
+  const actions = fixture.title.querySelector(".session-header-actions")!
+  actions.replaceChildren()
+  const disposeSlot = render(() => slot.render(input), actions)
+  cleanups.push(disposeSlot)
+  await vi.advanceTimersByTimeAsync(50)
+  const rail = () => document.querySelector<HTMLElement>(".wp-rail")
+  const square = (number: number) => [...document.querySelectorAll<HTMLButtonElement>("button.wp-waypoint")].find((button) => button.textContent === String(number))!
+  const numbers = () => {
+    const dynamic = env.of(Style).find((item) => typeof item === "function")
+    return dynamic()
+  }
+  return { fixture, fake, env, slot, input, setInput, disposeSlot, clicks, rail, square, numbers }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  resetHealth()
+})
+afterEach(() => {
+  cleanups.toReversed().forEach((cleanup) => cleanup())
+  cleanups = []
+  document.body.replaceChildren()
+  vi.useRealTimers()
+})
+
+test("registers one header slot, two styles, three commands and one settings section", async () => {
+  const { env } = await open()
+  expect(env.of(Slot).map((slot) => slot.at)).toEqual(["session.header"])
+  expect(env.of(Style)).toHaveLength(2)
+  expect(env.of(Style).filter((item) => typeof item === "string")[0]).toContain(".wp-rail")
+  expect(env.of(Command).map((command) => command().id).sort()).toEqual(["back", "diagnose", "toggle"])
+  expect(env.of(Command).every((command) => !("bind" in command()))).toBe(true)
+  expect(env.of(SettingsPage).map((page) => [page.id, page.page, page.title])).toEqual([["waypoints", "general", "Waypoints"]])
+})
+
+test("shows a numbered square per message of the session", async () => {
+  const { rail, square } = await open()
+  expect(rail()).not.toBeNull()
+  expect(document.querySelectorAll("button.wp-waypoint")).toHaveLength(12)
+  expect(square(1).getAttribute("aria-label")).toBe("Message 1: prompt 1")
+  expect(rail()!.style.getPropertyValue("--wp-top")).toBe("116px")
+})
+
+test("the square of the message being read is the active one", async () => {
+  const { square, fixture } = await open({ scrollTop: 4 * 155 })
+  expect(square(5).getAttribute("aria-current")).toBe("true")
+  fixture.scrollTop = 7 * 155
+  fixture.viewport.dispatchEvent(new Event("scroll"))
+  await vi.advanceTimersByTimeAsync(50)
+  expect(square(8).getAttribute("aria-current")).toBe("true")
+  fixture.scrollTop = fixture.viewport.scrollHeight
+  fixture.viewport.dispatchEvent(new Event("scroll"))
+  await vi.advanceTimersByTimeAsync(50)
+  expect(square(12).getAttribute("aria-current")).toBe("true")
+})
+
+test("renders nothing for an inactive timeline", async () => {
+  const { rail, setInput } = await open({ active: false })
+  expect(rail()).toBeNull()
+  setInput("active", true)
+  await vi.advanceTimersByTimeAsync(1100)
+  expect(rail()).not.toBeNull()
+})
+
+test("renders nothing in a narrow window", async () => {
+  const { rail, env } = await open()
+  env.setNarrow(true)
+  expect(rail()).toBeNull()
+})
+
+test("renders nothing with fewer than two waypoints, but still numbers the message", async () => {
+  const { rail, numbers } = await open({ prompts: 1 })
+  expect(rail()).toBeNull()
+  expect(numbers()).toContain(`[id="message-${id(1)}"]::before{content:"1"}`)
+})
+
+test("the strip setting hides the strip and keeps the numbers", async () => {
+  const { rail, env, numbers } = await open()
+  env.prefs.update((draft) => void (draft.rail = false))
+  expect(rail()).toBeNull()
+  expect(numbers()).toContain(`[id="message-${id(2)}"]::before{content:"2"}`)
+})
+
+test("turning numbers off withdraws the numbers style", async () => {
+  const { env, numbers, rail } = await open()
+  expect(numbers()).toContain(`[id="message-${id(12)}"]::before{content:"12"}`)
+  env.prefs.update((draft) => void (draft.numbers = false))
+  expect(numbers()).toBeUndefined()
+  expect(rail()).not.toBeNull()
+})
+
+test("the settings section has a switch for the strip and one for the numbers", async () => {
+  const { env } = await open()
+  const page = env.of(SettingsPage)[0]
+  const host = document.createElement("div")
+  cleanups.push(render(() => page.render({}), host))
+  const switches = [...host.querySelectorAll<HTMLInputElement>("input")]
+  expect(switches.map((item) => item.getAttribute("aria-label"))).toEqual(["Show the message strip", "Show the number on each message"])
+  switches[1]!.checked = false
+  switches[1]!.dispatchEvent(new Event("change", { bubbles: true }))
+  expect(env.prefs.value.numbers).toBe(false)
+  expect(page.entries.map((entry: { id: string }) => entry.id)).toEqual(["rail", "numbers"])
+})
+
+test("clicking a square asks the app to go to that message and offers the way back", async () => {
+  const { square, clicks, rail, fixture } = await open({ prompts: 30, scrollTop: 9 * 155 + 40 })
+  expect(rail()!.querySelector(".wp-back")).toBeNull()
+  square(3).click()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(clicks).toEqual([PATH, `${PATH}#message-${id(3)}`])
+  expect(fixture.scrollTop).toBe(2 * 155)
+  const back = rail()!.querySelector<HTMLButtonElement>(".wp-back")!
+  back.click()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(fixture.scrollTop).toBe(9 * 155 + 40)
+  expect(rail()!.querySelector(".wp-back")).toBeNull()
+})
+
+test("the back command returns too, and is disabled with nowhere to go", async () => {
+  const { square, env, fixture } = await open({ prompts: 30, scrollTop: 9 * 155 + 40 })
+  const command = () => env.of(Command).map((item) => item()).find((item) => item.id === "back")
+  expect(command().enabled).toBe(false)
+  square(3).click()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(command().enabled).toBe(true)
+  command().run()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(fixture.scrollTop).toBe(9 * 155 + 40)
+})
+
+test("a jump that fails says so and leaves no way back", async () => {
+  const { square, env, rail } = await open({ followsLinks: false, scrollTop: 9 * 155 })
+  env.run.mockReturnValue(false)
+  square(3).click()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(env.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't go to message 3.", variant: "error" }))
+  expect(rail()!.querySelector(".wp-back")).toBeNull()
+  expect(square(3).classList.contains("wp-seeking")).toBe(false)
+})
+
+test("a second click on the square being looked for cancels the jump", async () => {
+  const { square, env, rail } = await open({ followsLinks: false, scrollTop: 9 * 155 })
+  square(3).click()
+  await vi.advanceTimersByTimeAsync(300)
+  expect(square(3).classList.contains("wp-seeking")).toBe(true)
+  square(3).click()
+  await vi.advanceTimersByTimeAsync(4000)
+  expect(square(3).classList.contains("wp-seeking")).toBe(false)
+  expect(env.toast).not.toHaveBeenCalled()
+  expect(rail()!.querySelector(".wp-back")).toBeNull()
+})
+
+test("marking a square stores the mark for the session and shows it on the strip and the message", async () => {
+  const { square, env, rail, numbers } = await open()
+  square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+  rail()!.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+  expect(env.marksOf("sidecar\nses_1").value).toEqual({ version: 1, marks: { [id(2)]: "green" } })
+  expect(square(2).dataset.mark).toBe("green")
+  expect(numbers()).toContain(`[id="message-${id(2)}"]::before{content:"2";--wp-mark:var(--wp-green)`)
+  const filter = rail()!.querySelector<HTMLButtonElement>(".wp-filter")!
+  filter.click()
+  expect([...document.querySelectorAll("button.wp-waypoint")].map((button) => button.textContent)).toEqual(["2"])
+})
+
+test("removing the last mark brings every square back", async () => {
+  const { square, rail } = await open()
+  square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+  rail()!.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+  rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
+  square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+  rail()!.querySelector<HTMLButtonElement>(".wp-remove")!.click()
+  expect(document.querySelectorAll("button.wp-waypoint")).toHaveLength(12)
+  expect(rail()!.querySelector(".wp-filter")).toBeNull()
+})
+
+test("marks of messages that no longer exist are dropped, marks of hidden ones are kept", async () => {
+  const { env, fake } = await open()
+  const store = env.marksOf("sidecar\nses_1")
+  store.set({ version: 1, marks: { [id(11)]: "red", msg_gone: "blue" } })
+  await vi.advanceTimersByTimeAsync(50)
+  expect(store.value.marks).toEqual({ [id(11)]: "red" })
+  fake.setInfo({ id: "ses_1", revert: { messageID: id(10) } })
+  await vi.advanceTimersByTimeAsync(50)
+  expect(store.value.marks).toEqual({ [id(11)]: "red" })
+})
+
+test("the toggle command shows and hides the strip", async () => {
+  const { env, rail } = await open()
+  const toggle = env.of(Command).map((item) => item()).find((item) => item.id === "toggle")
+  toggle.run()
+  expect(rail()).toBeNull()
+  toggle.run()
+  expect(rail()).not.toBeNull()
+})
+
+test("the diagnostics command reports which hooks were found", async () => {
+  const { env } = await open()
+  env.of(Command).map((item) => item()).find((item) => item.id === "diagnose").run()
+  expect(env.alert).toHaveBeenCalledTimes(1)
+  const { title, description } = env.alert.mock.calls[0]![0]
+  expect(title).toBe("Waypoints: diagnostics")
+  expect(description).toContain("OpenCode 2.5.1")
+  expect(description).toContain("timeline: ok")
+  expect(description).toContain("jumpLink: untested")
+})
+
+test("a subagent session shows no strip and no numbers", async () => {
+  const { rail, numbers, fake } = await open()
+  fake.setInfo({ id: "ses_1", parentID: "ses_parent" })
+  expect(rail()).toBeNull()
+  expect(numbers()).not.toContain('[id="message-')
+})
+
+test("a missing timeline hides the strip instead of throwing", async () => {
+  const { rail, fixture } = await open()
+  fixture.root.remove()
+  await vi.advanceTimersByTimeAsync(1100)
+  expect(rail()).toBeNull()
+})
+
+test("a throw inside the app's data does not escape the slot or the stylesheet", async () => {
+  const { rail, numbers, fake } = await open()
+  fake.session.server.data.session.get = () => {
+    throw new Error("changed in a release")
+  }
+  expect(() => fake.setLive([...transcript(12), user("msg_900", 9000)])).not.toThrow()
+  expect(rail()).toBeNull()
+  expect(() => numbers()).not.toThrow()
+  expect(numbers()).toBeUndefined()
+})
+
+test("the cleanup removes the strip and every timer", async () => {
+  const { rail, disposeSlot } = await open()
+  expect(rail()).not.toBeNull()
+  disposeSlot()
+  cleanups.toReversed().forEach((cleanup) => cleanup())
+  cleanups = []
+  expect(rail()).toBeNull()
+  expect(document.querySelector(".wp-rail, .wp-preview, .wp-menu")).toBeNull()
+  expect(vi.getTimerCount()).toBe(0)
+})

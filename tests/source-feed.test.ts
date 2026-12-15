@@ -255,3 +255,35 @@ test("the model keeps its identity while a reply streams in", async () => {
   expect(feed.model()).not.toBe(before)
   expect(feed.model()!.count).toBe(4)
 })
+
+test("existing lists every message of the user, also hidden and pending ones", async () => {
+  const transcript = turns(4)
+  const fake = fakeSession("ses_1", transcript)
+  const { feed } = mount(fake)
+  await settle()
+  fake.setInfo({ id: "ses_1", revert: { messageID: "msg_u003" } })
+  fake.setLive([...transcript, user("msg_wait", 500)])
+  fake.setPending([{ id: "msg_wait", type: "user", delivery: "queue", payload: { text: "x" } }])
+  expect(feed.model()!.count).toBe(2)
+  expect([...feed.existing()!].sort()).toEqual(["msg_u001", "msg_u002", "msg_u003", "msg_u004", "msg_wait"])
+})
+
+test("existing is undefined until the list is whole", async () => {
+  const pending = gate()
+  const { feed } = mount(fakeSession("ses_1", turns(60), { window: 10, lister: pending }))
+  await settle()
+  expect(feed.existing()).toBeUndefined()
+})
+
+test("a server object that throws gives no model, not an exception", async () => {
+  const fake = fakeSession("ses_1", turns(3))
+  const { feed } = mount(fake)
+  await settle()
+  fake.session.server.data.session.get = () => {
+    throw new Error("changed in a release")
+  }
+  fake.setLive([...turns(3), user("msg_more", 900)])
+  expect(() => feed.model()).not.toThrow()
+  expect(feed.model()).toBeUndefined()
+  expect(feed.existing()).toBeUndefined()
+})

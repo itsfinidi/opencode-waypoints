@@ -1,4 +1,5 @@
-import type { CompactionInput, PendingInput, UserInput } from "../model/types"
+import { preview } from "../model/build"
+import type { CompactionInput, MessageID, PendingInput, UserInput } from "../model/types"
 
 /** The most the server returns in one page. */
 export const PAGE_LIMIT = 200
@@ -109,4 +110,23 @@ export function toPendingInput(item: unknown): PendingInput | undefined {
 export function mergeOrder<T extends { id: string }>(fetched: readonly T[], live: readonly T[]): readonly T[] {
   const loaded = new Set(live.map((item) => item.id))
   return [...fetched.filter((item) => !loaded.has(item.id)), ...live]
+}
+
+/**
+ * The start of the reply to a user's message, from the messages the app has loaded:
+ * the first text of the first assistant message before the user's next message.
+ */
+export function replyStart(live: readonly unknown[], id: MessageID): string | undefined {
+  const start = live.findIndex((message) => shape(message)?.id === id)
+  if (start < 0) return undefined
+  for (const message of live.slice(start + 1)) {
+    const value = shape(message)
+    if (!value || value.type === "user") return undefined
+    if (value.type !== "assistant" || !Array.isArray(value.content)) continue
+    for (const part of value.content) {
+      const piece = shape(part)
+      if (piece?.type === "text" && typeof piece.text === "string" && piece.text.trim()) return preview(piece.text)
+    }
+  }
+  return undefined
 }
