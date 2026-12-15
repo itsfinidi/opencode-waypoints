@@ -13,8 +13,10 @@ export interface FakeHostOptions {
   loaded?: number
   /** Prompts each loadMore adds. */
   page?: number
-  /** Whether the app follows a link to a message by scrolling it under the header. */
+  /** Whether the app follows a link to a message by scrolling to it. */
   followsLinks?: boolean
+  /** Where the app leaves the row: under the header, or 64 px higher, hidden behind it. */
+  landing?: "top" | "behindHeader"
   /** Whether the step commands move the view. */
   stepsMove?: boolean
   /** What the step commands return. */
@@ -24,20 +26,34 @@ export interface FakeHostOptions {
 
 export const id = (number: number) => `msg_${String(number).padStart(3, "0")}`
 
+/**
+ * The app as a jump sees it: a virtual list that only mounts rows near the viewport, and a
+ * router that ignores a link to the anchor it is already on and goes to the end of the
+ * session when the anchor is cleared.
+ */
 export function fakeHost(options: FakeHostOptions = {}) {
   const count = options.count ?? 30
   const ids = Array.from({ length: count }, (_, index) => id(index + 1))
-  const fixture = makeTimeline({ rows: turns(ids), scrollTop: options.scrollTop ?? 0 })
+  const all = turns(ids)
+  const fixture = makeTimeline({ rows: all, scrollTop: options.scrollTop ?? 0, scrollHeight: all.at(-1)!.top + all.at(-1)!.height })
   let firstLoaded = count - (options.loaded ?? count)
   let key: string | undefined = "sidecar\nses_1"
+  let anchor = ""
   const clicks: string[] = []
   const commands: string[] = []
   let loads = 0
   let onLoad: (() => void) | undefined
 
+  /** Mounts only the rows near the viewport, as the virtual list does. */
+  const mount = () => fixture.setRows(all.filter((row) => row.top + row.height > fixture.scrollTop - 300 && row.top < fixture.scrollTop + 711 + 300))
+  const scrollTo = (top: number) => {
+    fixture.scrollTop = top
+    mount()
+  }
   /** Scrolls so prompt `number` sits right under the header, like the app after a jump. */
-  const show = (number: number) => (fixture.scrollTop = (number - 1) * 155)
+  const show = (number: number) => scrollTo((number - 1) * 155)
   const numberInView = () => Math.round(fixture.scrollTop / 155) + 1
+  mount()
 
   const onClick = (event: MouseEvent) => {
     const link = (event.target as Element | null)?.closest?.("a")
@@ -45,8 +61,13 @@ export function fakeHost(options: FakeHostOptions = {}) {
     event.preventDefault()
     const href = link.getAttribute("href") ?? ""
     clicks.push(`${href}${link.hasAttribute("replace") ? " replace" : ""}${link.hasAttribute("noscroll") ? " noscroll" : ""}`)
-    const target = href.match(/#message-(msg_\d+)$/)?.[1]
-    if (target && options.followsLinks !== false && ids.indexOf(target) >= firstLoaded) show(ids.indexOf(target) + 1)
+    const hash = href.split("#")[1] ?? ""
+    if (hash === anchor) return
+    anchor = hash
+    if (!hash) return scrollTo(fixture.viewport.scrollHeight)
+    const target = hash.match(/^message-(msg_\d+)$/)?.[1]
+    if (!target || options.followsLinks === false || ids.indexOf(target) < firstLoaded) return
+    scrollTo(ids.indexOf(target) * 155 + (options.landing === "behindHeader" ? 64 : 0))
   }
   document.addEventListener("click", onClick)
 
@@ -66,6 +87,7 @@ export function fakeHost(options: FakeHostOptions = {}) {
       signal.throwIfAborted()
       firstLoaded = Math.max(0, firstLoaded - (options.page ?? 5))
     },
+    neighbour: (target) => ids[ids.indexOf(target) + 1] ?? ids[ids.indexOf(target) - 1],
     timeline: () => findTimeline(fixture.anchor),
     sessionKey: () => key,
   }
@@ -76,11 +98,15 @@ export function fakeHost(options: FakeHostOptions = {}) {
     clicks,
     commands,
     show,
+    scrollTo,
     numberInView,
+    /** The app moved its own anchor, as its previous/next commands do. */
+    setAnchor: (number: number) => (anchor = `message-${id(number)}`),
     get loads() {
       return loads
     },
     hashClicks: () => clicks.filter((click) => click.includes("#message-")),
+    bareClicks: () => clicks.filter((click) => !click.includes("#")),
     switchSession: () => (key = "sidecar\nses_2"),
     whenLoading: (callback: () => void) => (onLoad = callback),
     dispose: () => document.removeEventListener("click", onClick),

@@ -5,7 +5,7 @@ import { createStore } from "solid-js/store"
 import { render } from "solid-js/web"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import definition from "../src/gui"
-import { resetHealth } from "../src/host/jump"
+import { forgetAnchors, resetHealth } from "../src/host/jump"
 import { fakeContext } from "./fixtures/ctx"
 import { assistant, fakeSession, user } from "./fixtures/server"
 import { makeTimeline, turns as rows } from "./fixtures/timeline"
@@ -57,6 +57,7 @@ async function open(options: { prompts?: number; active?: boolean; followsLinks?
 beforeEach(() => {
   vi.useFakeTimers()
   resetHealth()
+  forgetAnchors()
 })
 afterEach(() => {
   cleanups.toReversed().forEach((cleanup) => cleanup())
@@ -149,7 +150,7 @@ test("clicking a square asks the app to go to that message and offers the way ba
   expect(rail()!.querySelector(".wp-back")).toBeNull()
   square(3).click()
   await vi.advanceTimersByTimeAsync(500)
-  expect(clicks).toEqual([PATH, `${PATH}#message-${id(3)}`])
+  expect(clicks).toEqual([`${PATH}#message-${id(3)}`])
   expect(fixture.scrollTop).toBe(2 * 155)
   const back = rail()!.querySelector<HTMLButtonElement>(".wp-back")!
   back.click()
@@ -171,8 +172,10 @@ test("the back command returns too, and is disabled with nowhere to go", async (
 })
 
 test("a jump that fails says so and leaves no way back", async () => {
-  const { square, env, rail } = await open({ followsLinks: false, scrollTop: 9 * 155 })
+  const { square, env, rail, fixture } = await open({ followsLinks: false, scrollTop: 9 * 155 })
   env.run.mockReturnValue(false)
+  // The virtual list does not have the row, and nothing the plugin asks for brings it.
+  fixture.row(id(3))!.closest("[data-timeline-key]")!.remove()
   square(3).click()
   await vi.advanceTimersByTimeAsync(4000)
   expect(env.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Couldn't go to message 3.", variant: "error" }))
@@ -181,7 +184,8 @@ test("a jump that fails says so and leaves no way back", async () => {
 })
 
 test("a second click on the square being looked for cancels the jump", async () => {
-  const { square, env, rail } = await open({ followsLinks: false, scrollTop: 9 * 155 })
+  const { square, env, rail, fixture } = await open({ followsLinks: false, scrollTop: 9 * 155 })
+  fixture.row(id(3))!.closest("[data-timeline-key]")!.remove()
   square(3).click()
   await vi.advanceTimersByTimeAsync(300)
   expect(square(3).classList.contains("wp-seeking")).toBe(true)

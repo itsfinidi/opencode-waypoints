@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { health, jump, resetHealth, STEP_LIMIT } from "../src/host/jump"
+import { forgetAnchors, health, jump, resetHealth, STEP_LIMIT } from "../src/host/jump"
 import { fakeHost, finish, id, PATH } from "./fixtures/host"
 
 const KEY = "sidecar\nses_1"
 const never = () => new AbortController().signal
+const link = (number: number) => `${PATH}#message-${id(number)} replace noscroll`
 let current: ReturnType<typeof fakeHost> | undefined
 const make = (options?: Parameters<typeof fakeHost>[0]) => (current = fakeHost(options))
 
 beforeEach(() => {
   vi.useFakeTimers()
   resetHealth()
+  forgetAnchors()
 })
 afterEach(() => {
   current?.dispose()
@@ -23,18 +25,52 @@ test("pages history until the target is loaded, then navigates to it once", asyn
   const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(12), steps: -18 }, never()))
   expect(result).toBe("arrived")
   expect(fake.loads).toBe(3)
-  expect(fake.hashClicks()).toEqual([`${PATH}#message-${id(12)} replace noscroll`])
+  expect(fake.clicks).toEqual([link(12)])
   expect(fake.numberInView()).toBe(12)
   expect(health.jumpLink).toBe("ok")
 })
 
-test("clears the anchor before every navigation, so the same target works twice", async () => {
+test("never clears the anchor: the app would go to the end of the session", async () => {
   const fake = make()
   await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: 7 }, never()))
-  fake.show(20)
+  fake.scrollTo(20 * 155)
+  await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: -12 }, never()))
+  await finish(jump(fake.host, { sessionKey: KEY, id: id(3), steps: -5 }, never()))
+  expect(fake.bareClicks()).toEqual([])
+})
+
+test("jumping again to the message the anchor is on goes through its neighbour", async () => {
+  const fake = make()
+  await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: 7 }, never()))
+  fake.scrollTo(20 * 155)
   const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: -12 }, never()))
   expect(result).toBe("arrived")
-  expect(fake.clicks).toEqual([`${PATH} replace noscroll`, `${PATH}#message-${id(8)} replace noscroll`, `${PATH} replace noscroll`, `${PATH}#message-${id(8)} replace noscroll`])
+  expect(fake.clicks).toEqual([link(8), link(9), link(8)])
+  expect(fake.numberInView()).toBe(8)
+})
+
+test("the last message hops through the one before it", async () => {
+  const fake = make({ count: 40 })
+  await finish(jump(fake.host, { sessionKey: KEY, id: id(40), steps: 39 }, never()))
+  fake.scrollTo(0)
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(40), steps: 39 }, never()))
+  expect(result).toBe("arrived")
+  expect(fake.clicks.slice(1)).toEqual([link(39), link(40)])
+})
+
+test("finds out by itself when the app moved the anchor onto the target", async () => {
+  const fake = make({ scrollTop: 20 * 155 })
+  fake.setAnchor(8)
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: -12 }, never()))
+  expect(result).toBe("arrived")
+  expect(fake.clicks).toEqual([link(8), link(9), link(8)])
+})
+
+test("pulls a row the app left behind the header down under it", async () => {
+  const fake = make({ landing: "behindHeader", scrollTop: 20 * 155 })
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: -12 }, never()))
+  expect(result).toBe("arrived")
+  expect(fake.fixture.scrollTop).toBe(7 * 155)
 })
 
 test("arrives without navigating when the row is already under the header", async () => {
@@ -44,40 +80,42 @@ test("arrives without navigating when the row is already under the header", asyn
   expect(fake.clicks).toEqual([])
 })
 
-test("navigates when the row is on screen but not at the top", async () => {
+test("brings a row that is on screen, but lower, to the top", async () => {
   const fake = make({ scrollTop: 5 * 155 })
   const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: 2 }, never()))
   expect(result).toBe("arrived")
-  expect(fake.hashClicks()).toHaveLength(1)
-  expect(fake.numberInView()).toBe(8)
+  expect(fake.clicks).toEqual([link(8)])
+  expect(fake.fixture.scrollTop).toBe(7 * 155)
 })
 
 test("the last message counts as arrived when the session cannot scroll further", async () => {
-  const fake = make({ followsLinks: false, scrollTop: 0 })
-  fake.fixture.scrollTop = fake.fixture.viewport.scrollHeight
+  const fake = make({ followsLinks: false })
+  fake.scrollTo(fake.fixture.viewport.scrollHeight)
   const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(30), steps: 0 }, never()))
   expect(result).toBe("arrived")
+  expect(fake.clicks).toEqual([])
 })
 
-test("falls back to stepping when the link does not bring the row", async () => {
+test("falls back to stepping when links do not bring the row", async () => {
   const fake = make({ followsLinks: false, stepsMove: true, scrollTop: 3 * 155 })
-  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(9), steps: 5 }, never()))
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(20), steps: 16 }, never()))
   expect(result).toBe("arrived")
-  expect(fake.commands).toEqual(Array(5).fill("message.next"))
+  expect(fake.clicks).toEqual([link(20), link(21), link(20)])
+  expect(fake.commands).toEqual(Array(16).fill("message.next"))
   expect(health.jumpLink).toBe("missing")
   expect(health.commands).toBe("ok")
 })
 
 test("steps backwards for an earlier message", async () => {
-  const fake = make({ followsLinks: false, stepsMove: true, scrollTop: 9 * 155 })
-  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(7), steps: -3 }, never()))
+  const fake = make({ followsLinks: false, stepsMove: true, scrollTop: 19 * 155 })
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(7), steps: -13 }, never()))
   expect(result).toBe("arrived")
-  expect(fake.commands).toEqual(Array(3).fill("message.previous"))
+  expect(fake.commands).toEqual(Array(13).fill("message.previous"))
 })
 
 test("gives up as failed after the step limit", async () => {
   const fake = make({ followsLinks: false, stepsMove: false, scrollTop: 0 })
-  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(16), steps: 500 }, never()), 120_000)
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(26), steps: 500 }, never()), 120_000)
   expect(result).toBe("failed")
   expect(fake.commands).toHaveLength(STEP_LIMIT)
   expect(health.commands).toBe("missing")
@@ -85,7 +123,7 @@ test("gives up as failed after the step limit", async () => {
 
 test("stops stepping when the app refuses the command", async () => {
   const fake = make({ followsLinks: false, stepsReturn: false, scrollTop: 0 })
-  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(16), steps: 15 }, never()))
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(26), steps: 25 }, never()))
   expect(result).toBe("failed")
   expect(fake.commands).toHaveLength(1)
 })
@@ -123,10 +161,11 @@ test("is cancelled when aborted while paging", async () => {
 test("is cancelled when aborted while waiting for the row", async () => {
   const fake = make({ followsLinks: false, scrollTop: 0 })
   const controller = new AbortController()
-  const pending = jump(fake.host, { sessionKey: KEY, id: id(16), steps: 15 }, controller.signal)
-  await vi.advanceTimersByTimeAsync(500)
+  const pending = jump(fake.host, { sessionKey: KEY, id: id(26), steps: 25 }, controller.signal)
+  await vi.advanceTimersByTimeAsync(300)
   controller.abort()
   expect(await finish(pending)).toBe("cancelled")
+  expect(fake.clicks).toEqual([link(26)])
   expect(fake.commands).toEqual([])
 })
 

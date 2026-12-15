@@ -108,6 +108,11 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
         const session = current()
         if (session) await session.server.data.session.message.loadMore(session.id, { signal })
       },
+      neighbour: (id) => {
+        const waypoints = feed.model()?.items.filter((item) => item.kind === "waypoint") ?? []
+        const index = waypoints.findIndex((item) => item.id === id)
+        return index < 0 ? undefined : (waypoints[index + 1] ?? waypoints[index - 1])?.id
+      },
       timeline: () => shown()?.timeline(),
       sessionKey: () => current()?.key,
     }
