@@ -242,3 +242,16 @@ test("a remembered list is not trusted when its tail is no longer loaded", async
   await settle()
   expect(feed.model()!.count).toBe(90)
 })
+
+test("the model keeps its identity while a reply streams in", async () => {
+  const transcript = turns(3)
+  const fake = fakeSession("ses_1", transcript)
+  const { feed } = mount(fake)
+  await settle()
+  const before = feed.model()
+  fake.setLive([...transcript, assistant("msg_stream", 9000)])
+  expect(feed.model()).toBe(before)
+  fake.setLive([...transcript, assistant("msg_stream", 9000), user("msg_next", 9100)])
+  expect(feed.model()).not.toBe(before)
+  expect(feed.model()!.count).toBe(4)
+})

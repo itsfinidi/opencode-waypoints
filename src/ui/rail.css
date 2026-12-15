@@ -1,0 +1,227 @@
+/* OpenCode Waypoints: the strip of numbered squares. It follows the app's theme through
+   the app's own colour variables, with a fallback for each in case a release renames one. */
+:root {
+  --wp-red: #e5484d;
+  --wp-orange: #f76b15;
+  --wp-green: #30a46c;
+  --wp-blue: #3e63dd;
+  --wp-purple: #8e4ec6;
+  --wp-on-mark: #fff;
+}
+
+.wp-rail {
+  position: fixed;
+  top: var(--wp-top);
+  right: var(--wp-right);
+  max-height: var(--wp-height);
+  /* Under the app's dialogs (50 and up) and its composer (70). */
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 28px;
+  font: 600 11px/1 var(--font-family-sans, system-ui, sans-serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--v2-text-text-muted, #8a8a8a);
+  --wp-square: 26px;
+}
+.wp-rail[data-side=left] {
+  right: auto;
+  left: var(--wp-left);
+}
+/* No free margin beside the text: smaller and see-through until the pointer comes. */
+.wp-rail[data-compact] {
+  --wp-square: 20px;
+  width: 22px;
+  font-size: 10px;
+  opacity: 0.45;
+  transition: opacity 120ms;
+}
+.wp-rail[data-compact]:hover,
+.wp-rail[data-compact]:focus-within {
+  opacity: 1;
+}
+
+.wp-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding: 1px;
+}
+.wp-list::-webkit-scrollbar {
+  display: none;
+}
+
+.wp-square {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--wp-square);
+  height: var(--wp-square);
+  border-radius: 5px;
+  border: 1px solid var(--v2-border-border-base, rgba(128, 128, 128, 0.35));
+  background: var(--v2-background-bg-layer-02, rgba(128, 128, 128, 0.12));
+  color: inherit;
+  cursor: pointer;
+  user-select: none;
+}
+.wp-square:hover {
+  color: var(--v2-text-text-base, #e6e6e6);
+  border-color: var(--v2-border-border-strong, rgba(128, 128, 128, 0.7));
+}
+.wp-square:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #5b9dff);
+  outline-offset: 1px;
+}
+.wp-square[aria-current="true"] {
+  background: var(--v2-text-text-base, #e6e6e6);
+  border-color: var(--v2-text-text-base, #e6e6e6);
+  color: var(--v2-background-bg-base, #141414);
+}
+/* A mark is a bar on the outer edge, so it shows on the active square too. */
+.wp-square[data-mark] {
+  box-shadow: inset -4px 0 0 var(--wp-mark-color);
+  border-color: var(--wp-mark-color);
+}
+.wp-rail[data-side=left] .wp-square[data-mark] {
+  box-shadow: inset 4px 0 0 var(--wp-mark-color);
+}
+.wp-square[data-mark="red"] { --wp-mark-color: var(--wp-red); }
+.wp-square[data-mark="orange"] { --wp-mark-color: var(--wp-orange); }
+.wp-square[data-mark="green"] { --wp-mark-color: var(--wp-green); }
+.wp-square[data-mark="blue"] { --wp-mark-color: var(--wp-blue); }
+.wp-square[data-mark="purple"] { --wp-mark-color: var(--wp-purple); }
+
+.wp-seeking {
+  animation: wp-pulse 0.9s ease-in-out infinite;
+}
+.wp-pending {
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.7;
+}
+.wp-back,
+.wp-filter {
+  font-size: 13px;
+}
+.wp-filter[aria-pressed="true"] {
+  color: var(--v2-text-text-base, #e6e6e6);
+  border-color: var(--v2-text-text-base, #e6e6e6);
+}
+
+.wp-compaction {
+  flex: none;
+  width: calc(var(--wp-square) - 6px);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--v2-border-border-strong, rgba(128, 128, 128, 0.7));
+}
+.wp-compaction.wp-running {
+  animation: wp-pulse 0.9s ease-in-out infinite;
+}
+
+.wp-preview,
+.wp-menu {
+  position: absolute;
+  top: var(--wp-anchor);
+  right: calc(100% + 8px);
+  box-sizing: border-box;
+  border: 1px solid var(--v2-border-border-base, rgba(128, 128, 128, 0.35));
+  border-radius: 8px;
+  background: var(--v2-background-bg-layer-03, #232323);
+  color: var(--v2-text-text-base, #e6e6e6);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  font-weight: 400;
+}
+.wp-rail[data-side=left] .wp-preview,
+.wp-rail[data-side=left] .wp-menu {
+  right: auto;
+  left: calc(100% + 8px);
+}
+.wp-preview {
+  width: max-content;
+  max-width: min(320px, 60vw);
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.wp-preview-head {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: var(--v2-text-text-muted, #8a8a8a);
+}
+.wp-preview-text,
+.wp-preview-reply {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.wp-preview-reply {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--v2-border-border-muted, rgba(128, 128, 128, 0.2));
+  color: var(--v2-text-text-muted, #8a8a8a);
+  -webkit-line-clamp: 3;
+}
+.wp-preview-label {
+  display: block;
+  font-weight: 600;
+}
+
+.wp-menu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.wp-dot {
+  all: unset;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--wp-dot);
+  cursor: pointer;
+}
+.wp-dot[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--v2-background-bg-layer-03, #232323), 0 0 0 4px var(--wp-dot);
+}
+.wp-dot:focus-visible,
+.wp-remove:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #5b9dff);
+  outline-offset: 2px;
+}
+.wp-remove {
+  all: unset;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--v2-text-text-muted, #8a8a8a);
+  cursor: pointer;
+}
+.wp-remove:hover {
+  color: var(--v2-text-text-base, #e6e6e6);
+}
+
+@keyframes wp-pulse {
+  50% { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-rail, .wp-rail * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
