@@ -1,8 +1,9 @@
 # OpenCode Waypoints · diseño
 
-Fecha: 15/12/2026 · Estado: aprobado por el usuario el 15/12/2026 · Probado contra: nada todavía
-(todo lo que se afirma sobre OpenCode sale de leer la documentación, los tipos de
-`@opencode/plugin` 2.5.1 y el código de Desktop 2.5.1; ninguna pieza se ha ejecutado).
+Fecha: 15/12/2026 · Estado: aprobado por el usuario el 15/12/2026 · Probado contra: OpenCode
+Desktop 2.5.1 en Linux, solo los enganches de la sección 11 (prueba inicial del 15/12/2026,
+con un perfil desechable y sesiones sembradas). El resto sale de leer la documentación,
+los tipos de `@opencode/plugin` 2.5.1 y el código de la app.
 
 ## 1. Qué es y por qué
 
@@ -277,3 +278,58 @@ Por eso `model` no depende de nada de Desktop desde el primer día.
 Medidas exactas, colores de las marcas, tiempos de espera y reintentos, forma del menú
 de colores, nombres internos, y cómo se organiza la caché, siempre que se cumplan las
 secciones 2, 4 y 5.
+
+## 11. Resultados de la prueba inicial (15/12/2026)
+
+Hecha en OpenCode Desktop 2.5.1 real (Linux, ventana de 1280×763, idioma español, tema
+oscuro), con un perfil desechable, un proveedor de modelos falso y dos sesiones
+sembradas: una de 230 mensajes y otra de 12 con una compactación manual. Las
+comprobaciones las ejecutó un plugin desechable desde dentro de la ventana, tres veces.
+Se repitieron con el ajuste «Nueva cronología» activado.
+
+| Enganche | Clásica | Nueva cronología | Valores que funcionan |
+| --- | --- | --- | --- |
+| Localizar y medir | Sí | Sí | El ancla del hueco `session.header` queda dentro de `[data-session-title]` (fijo arriba, 64 px, capa 30). Se sube desde el ancla hasta el primer antepasado que contenga `[data-slot="session-timeline-scroll"]`. El visor es su hijo `.scroll-view__viewport`. La zona no tapada por el compositor es `[data-slot="session-timeline-visible"]`, que contiene la barra de desplazamiento (`.scroll-view__thumb`, 12 px, pegada a la derecha). Al abrir el panel lateral la zona pasó de 1264 a 456 px de ancho y volvió |
+| Salto por enlace | Sí | Sí | Primero cargar historial con `data.session.message.loadMore(id)` hasta que `get(id, mensaje)` exista (15 páginas en 125 ms; no mueve al lector). Después un clic en `<a href="${ctx.router.path()}#message-<id>" replace noscroll>`: llega en unos 100 ms con la fila a 64 px del borde, justo bajo el título |
+| Salto sin cargar antes | **No** | — | La app pagina sola hacia el destino, pero con pausa entre páginas: en 15 s no llegó al mensaje 3 ni al 120 desde el final |
+| Repetir el mismo destino | Sí | Sí | El enlace repetido no hace nada. Navegar antes a `ctx.router.path()` sin ancla, esperar 40 ms y repetir: llega en 55 ms |
+| Salto por pasos | Sí | Sí | `ctx.commands.run("message.next" \| "message.previous")` devuelve `true` y avanza exactamente un mensaje del usuario cada vez (con 350 ms entre llamadas) |
+| Número por CSS | Sí | Sí | `[id="message-<id>"]{position:relative}` y `[id="message-<id>"]::before{content:"N";position:absolute}`. La fila no tenía `::before` ni `::after`, su altura no cambia (65 px; 97 en la nueva) y el número sigue ahí cuando la lista virtual destruye y recrea la fila |
+| Mensaje a la vista | Sí | Sí | El `data-message-id` de la primera fila que no sea `TurnGap` y cuyo borde inferior quede más de 8 px por debajo del título. La regla prevista (línea a 100 px) falló en mensajes con respuestas cortas, porque la línea caía en la fila del turno siguiente |
+| Altura de lectura | Sí | Sí | Guardar la clave `data-timeline-key` de la primera fila visible y su distancia al título; para volver, saltar al turno y corregir `scrollTop` con esa distancia. Resultado exacto (−635 px guardado, −635 px al volver) |
+
+Otros hechos comprobados:
+
+- `ctx.router.path()` devuelve `/server/<servidor>/session/<id>`, sin ancla. La dirección
+  de la ventana es siempre `oc://renderer/index.html`.
+- La columna de texto mide 744 px y va centrada; con la ventana a 1280 px quedan 260 px
+  libres a su derecha. La burbuja del mensaje deja 24 px de margen a cada lado dentro
+  de la fila.
+- La sesión de 230 mensajes abre con 40 mensajes cargados (13 del usuario). La consulta
+  al servidor con `type: "user"` y `limit: 200` devolvió los 230 en tres peticiones,
+  del más nuevo al más antiguo, y aceptó `cursor` junto con `type` y `limit`.
+- Tras una compactación completada el servidor sigue listando los 12 mensajes del
+  usuario. En la lista en vivo la compactación es un mensaje `type: "compaction"`; en
+  pantalla es una fila `Notice` sin `id`.
+- Un paquete en una carpeta local con `name` y `exports["./gui-experimental"]`, sin
+  parte de servidor, carga su parte de Desktop, y su parte del proceso principal se
+  comunica con la ventana por `Ipc`.
+- Los identificadores de los 230 mensajes eran ascendentes; los casos en que no lo son
+  (bifurcación, cola) no se han probado en real.
+
+Límite del banco de pruebas: la app empaquetada bloquea a propósito el puerto de
+depuración remota (solo lo admite sin empaquetar o en el canal beta), y no se ha
+intentado saltar ese bloqueo. Por eso las comprobaciones reales las dirige un plugin
+auxiliar cargado únicamente en el perfil desechable. Las acciones que necesitan un
+gesto real del sistema (clic derecho, redimensionar la ventana) se simulan con eventos
+o quedan para comprobación manual.
+
+Consecuencias para el plan:
+
+- El salto siempre carga antes el historial; el salto que deja paginar a la app queda
+  descartado.
+- «↩» vuelve a la altura exacta de lectura.
+- El mensaje a la vista usa la regla de la primera fila bajo el título, no la línea a
+  100 px.
+- La «Nueva cronología» no necesita trabajo propio.
+
