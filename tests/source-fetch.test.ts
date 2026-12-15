@@ -103,3 +103,22 @@ test("mergeOrder takes the live copy of a message that is in both", () => {
   const live = [{ id: "a", created: 99 }]
   expect(mergeOrder(fetched, live)).toEqual([{ id: "a", created: 99 }])
 })
+
+test("replyStart gives the first text of the reply to a message", async () => {
+  const { replyStart } = await import("../src/source/fetch")
+  const live = [
+    user("msg_1", 1),
+    { id: "msg_a1", type: "assistant", time: { created: 2 }, content: [{ type: "reasoning", text: "thinking" }, { type: "text", text: "  Sure,\n here it is " }] },
+    user("msg_2", 3),
+    assistant("msg_a2", 4),
+  ]
+  expect(replyStart(live, "msg_1")).toBe("Sure, here it is")
+  expect(replyStart(live, "msg_2")).toBe("ok")
+})
+
+test("replyStart is undefined when the reply is not loaded or has no text yet", async () => {
+  const { replyStart } = await import("../src/source/fetch")
+  expect(replyStart([user("msg_1", 1), user("msg_2", 2), assistant("msg_a", 3)], "msg_1")).toBeUndefined()
+  expect(replyStart([user("msg_1", 1)], "msg_gone")).toBeUndefined()
+  expect(replyStart([user("msg_1", 1), { id: "msg_a", type: "assistant", time: { created: 2 }, content: [] }], "msg_1")).toBeUndefined()
+})

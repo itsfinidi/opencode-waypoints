@@ -29,6 +29,11 @@ export interface SessionFeed {
   status(): "idle" | "loading" | "ready" | "error"
   /** Undefined until the complete list of the routed session is known. */
   model(): Model | undefined
+  /**
+   * The ids of every message of the user that exists, including those a staged revert
+   * hides and those still pending. Undefined until the list is whole.
+   */
+  existing(): ReadonlySet<MessageID> | undefined
   /** The ids of every message the app has loaded, in transcript order. */
   loadedOrder(): readonly MessageID[]
   retry(): void
@@ -178,39 +183,57 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
     if (current && now.key === current.key && now.status === "ready" && !now.fetched && current.server.data.session.message.more(current.id)) load(current, false)
   })
 
-  const model = createMemo((): Model | undefined => {
-    const current = session()
-    const now = state()
-    if (!current || now.key !== current.key || now.status !== "ready") return undefined
-    const data = current.server.data.session
-    const live = data.message.list(current.id)
-    const whole = !data.message.more(current.id)
-    if (!whole && !now.fetched) return undefined
-    const liveUsers = live.map(toUserInput).filter(defined)
-    const liveCompactions = live.map(toCompactionInput).filter(defined)
-    const info = data.get(current.id)
-    return buildModel({
-      users: whole || !now.fetched ? liveUsers : mergeOrder(now.fetched.users, liveUsers),
-      compactions: whole || !now.fetched ? liveCompactions : mergeOrder(now.fetched.compactions, liveCompactions),
-      pending: data.pending.list(current.id).map(toPendingInput).filter(defined),
-      revertMessageID: stringOrUndefined(info?.revert?.messageID),
-      child: typeof info?.parentID === "string",
-    })
-    // The app's list changes with every streamed token; the same list must stay the same object.
-  }, undefined, { equals: sameModel })
+  // What the app exposes here is not a stable API. If a release changes it, there is no list
+  // rather than an exception in the app.
+  const view = createMemo(() => {
+    try {
+      const current = session()
+      const now = state()
+      if (!current || now.key !== current.key || now.status !== "ready") return undefined
+      const data = current.server.data.session
+      const live = data.message.list(current.id)
+      const whole = !data.message.more(current.id)
+      if (!whole && !now.fetched) return undefined
+      const liveUsers = live.map(toUserInput).filter(defined)
+      const liveCompactions = live.map(toCompactionInput).filter(defined)
+      const users = whole || !now.fetched ? liveUsers : mergeOrder(now.fetched.users, liveUsers)
+      const pending = data.pending.list(current.id).map(toPendingInput).filter(defined)
+      const info = data.get(current.id)
+      const model = buildModel({
+        users,
+        compactions: whole || !now.fetched ? liveCompactions : mergeOrder(now.fetched.compactions, liveCompactions),
+        pending,
+        revertMessageID: stringOrUndefined(info?.revert?.messageID),
+        child: typeof info?.parentID === "string",
+      })
+      return { model, existing: new Set([...users.map((user) => user.id), ...pending.map((item) => item.id)]) }
+    } catch {
+      return undefined
+    }
+  })
+  // The app's list changes with every streamed token; the same list must stay the same object.
+  const model = createMemo(() => view()?.model, undefined, { equals: sameModel })
+  const existing = createMemo(() => view()?.existing, undefined, {
+    equals: (left, right) => left === right || (!!left && !!right && left.size === right.size && [...left].every((id) => right.has(id))),
+  })
 
   const loadedOrder = createMemo(() => {
-    const current = session()
-    if (!current) return []
-    return current.server.data.session.message
-      .list(current.id)
-      .map((message) => stringOrUndefined((message as { id?: unknown } | null)?.id))
-      .filter(defined)
+    try {
+      const current = session()
+      if (!current) return []
+      return current.server.data.session.message
+        .list(current.id)
+        .map((message) => stringOrUndefined((message as { id?: unknown } | null)?.id))
+        .filter(defined)
+    } catch {
+      return []
+    }
   })
 
   return {
     status: () => state().status,
     model,
+    existing,
     loadedOrder,
     retry() {
       const current = untrack(session)
