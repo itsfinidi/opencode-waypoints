@@ -1,0 +1,372 @@
+// @vitest-environment jsdom
+import { createStore } from "solid-js/store"
+import { render } from "solid-js/web"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { buildModel } from "../src/model/build"
+import type { MarkColor, Marks } from "../src/model/marks"
+import type { MessageID } from "../src/model/types"
+import css from "../src/ui/rail.css?inline"
+import { PREVIEW_DELAY, Rail, type RailProps } from "../src/ui/Rail"
+
+const model = buildModel({
+  users: [
+    { id: "msg_1", created: 1000, text: "first question", files: 0 },
+    { id: "msg_2", created: 2000, text: '<img src=x onerror=alert(1)> "quoted"', files: 0 },
+    { id: "msg_3", created: 4000, text: "", files: 2 },
+    { id: "msg_4", created: 5000, text: "x".repeat(5000), files: 0 },
+  ],
+  compactions: [{ id: "msg_c", created: 3000, status: "completed", reason: "auto" }],
+  pending: [{ id: "msg_5", delivery: "queue", text: "later" }],
+  child: false,
+})
+const none: Marks = { version: 1, marks: {} }
+const words: Record<string, string> = {
+  "rail.label": "Your messages",
+  "square.label": "Message {{number}}",
+  "square.pending.steer": "Will be sent as soon as the agent can take it",
+  "square.pending.queue": "Queued",
+  "preview.reply": "Reply",
+  "compaction.auto": "Context compacted automatically · {{time}}",
+  "compaction.manual": "Context compacted manually · {{time}}",
+  "compaction.running": "Compacting the context…",
+  "mark.menu": "Mark message {{number}}",
+  "mark.red": "Red",
+  "mark.orange": "Orange",
+  "mark.green": "Green",
+  "mark.blue": "Blue",
+  "mark.purple": "Purple",
+  "mark.remove": "Remove mark",
+  "filter.on": "Show only marked messages",
+  "filter.off": "Show all messages",
+  back: "Go back to where you were",
+  "jump.seeking": "Looking for message {{number}}…",
+}
+const t = (key: string, params: Record<string, string | number> = {}) => (words[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => String(params[name]))
+
+let dispose: (() => void) | undefined
+function mount(overrides: Partial<RailProps> = {}) {
+  const calls = { jump: [] as MessageID[], cancel: 0, back: 0, mark: [] as [MessageID, MarkColor | undefined][], toggle: 0 }
+  const [props, setProps] = createStore<RailProps>({
+    items: model.items,
+    marks: none,
+    active: "msg_2",
+    box: { top: 116, height: 531, right: 28, left: 28, room: 248 },
+    compact: false,
+    rtl: false,
+    canGoBack: false,
+    hasMarks: false,
+    onlyMarked: false,
+    seeking: undefined,
+    reply: () => undefined,
+    t,
+    plural: (_key, count) => `${count} attachment${count === 1 ? "" : "s"}`,
+    time: (created) => `t${created}`,
+    onJump: (id) => calls.jump.push(id),
+    onCancelJump: () => calls.cancel++,
+    onBack: () => calls.back++,
+    onMark: (id, color) => calls.mark.push([id, color]),
+    onToggleOnlyMarked: () => calls.toggle++,
+    ...overrides,
+  })
+  dispose = render(() => <Rail {...props} />, document.body)
+  const rail = document.querySelector<HTMLElement>(".wp-rail")!
+  const square = (number: number) => [...rail.querySelectorAll<HTMLButtonElement>("button.wp-waypoint")].find((button) => button.textContent === String(number))!
+  return { calls, setProps, rail, square }
+}
+const hover = (element: Element) => element.dispatchEvent(new MouseEvent("pointerenter"))
+const leave = (element: Element) => element.dispatchEvent(new MouseEvent("pointerleave"))
+const contextMenu = (element: Element) => element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+const key = (element: Element, name: string, init: KeyboardEventInit = {}) => element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }))
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+afterEach(() => {
+  dispose?.()
+  dispose = undefined
+  document.body.replaceChildren()
+  vi.useRealTimers()
+})
+
+test("renders one numbered button per waypoint, oldest first", () => {
+  const { rail } = mount()
+  expect([...rail.querySelectorAll("button.wp-waypoint")].map((button) => button.textContent)).toEqual(["1", "2", "3", "4"])
+  expect(rail.getAttribute("aria-label")).toBe("Your messages")
+})
+
+test("each square is labelled with its number and the start of the message", () => {
+  const { square } = mount()
+  expect(square(1).getAttribute("aria-label")).toBe("Message 1: first question")
+  expect(square(3).getAttribute("aria-label")).toBe("Message 3: 2 attachments")
+})
+
+test("the active waypoint has aria-current, and only it", () => {
+  const { rail, square, setProps } = mount()
+  expect(square(2).getAttribute("aria-current")).toBe("true")
+  expect(rail.querySelectorAll('[aria-current="true"]')).toHaveLength(1)
+  setProps("active", "msg_4")
+  expect(square(4).getAttribute("aria-current")).toBe("true")
+  expect(square(2).hasAttribute("aria-current")).toBe(false)
+})
+
+test("clicking a square calls onJump with its id", () => {
+  const { square, calls } = mount()
+  square(3).click()
+  expect(calls.jump).toEqual(["msg_3"])
+})
+
+test("pending prompts are not buttons", () => {
+  const { rail } = mount()
+  const pending = rail.querySelector(".wp-pending")!
+  expect(pending.tagName).toBe("SPAN")
+  expect(pending.getAttribute("title")).toBe("Queued")
+  expect(rail.querySelectorAll("button.wp-waypoint")).toHaveLength(4)
+})
+
+test("a compaction renders as a separator between its messages, with its title", () => {
+  const { rail } = mount()
+  const separator = rail.querySelector('[role="separator"]')!
+  expect(separator.getAttribute("title")).toBe("Context compacted automatically · t3000")
+  expect(separator.previousElementSibling?.textContent).toBe("2")
+  expect(separator.nextElementSibling?.textContent).toBe("3")
+  expect(separator.classList.contains("wp-running")).toBe(false)
+})
+
+test("a running compaction says so and pulses", () => {
+  const running = buildModel({ users: [{ id: "msg_1", created: 1, text: "a", files: 0 }], compactions: [{ id: "msg_c", created: 2, status: "running", reason: "manual" }], pending: [], child: false })
+  const { rail } = mount({ items: running.items, active: "msg_1" })
+  const separator = rail.querySelector('[role="separator"]')!
+  expect(separator.getAttribute("title")).toBe("Compacting the context…")
+  expect(separator.classList.contains("wp-running")).toBe(true)
+})
+
+test("the seeking square says so, and a second click or Escape cancels the jump", () => {
+  const { square, calls, rail } = mount({ seeking: "msg_1" })
+  expect(square(1).classList.contains("wp-seeking")).toBe(true)
+  expect(square(1).getAttribute("title")).toBe("Looking for message 1…")
+  square(1).click()
+  expect(calls.cancel).toBe(1)
+  expect(calls.jump).toEqual([])
+  key(rail, "Escape")
+  expect(calls.cancel).toBe(2)
+})
+
+test("the back square only shows when there is somewhere to go back to", () => {
+  const { rail, setProps, calls } = mount()
+  expect(rail.querySelector(".wp-back")).toBeNull()
+  setProps("canGoBack", true)
+  const back = rail.querySelector<HTMLButtonElement>(".wp-back")!
+  expect(back.getAttribute("aria-label")).toBe("Go back to where you were")
+  back.click()
+  expect(calls.back).toBe(1)
+})
+
+test("the filter square only shows when a mark exists and reflects aria-pressed", () => {
+  const { rail, setProps, calls } = mount()
+  expect(rail.querySelector(".wp-filter")).toBeNull()
+  setProps({ hasMarks: true, marks: { version: 1, marks: { msg_1: "red" } } })
+  const filter = rail.querySelector<HTMLButtonElement>(".wp-filter")!
+  expect(filter.getAttribute("aria-pressed")).toBe("false")
+  expect(filter.getAttribute("aria-label")).toBe("Show only marked messages")
+  filter.click()
+  expect(calls.toggle).toBe(1)
+  setProps("onlyMarked", true)
+  expect(filter.getAttribute("aria-pressed")).toBe("true")
+  expect(filter.getAttribute("aria-label")).toBe("Show all messages")
+})
+
+test("a marked square carries its colour", () => {
+  const { square } = mount({ marks: { version: 1, marks: { msg_3: "green" } } })
+  expect(square(3).dataset.mark).toBe("green")
+  expect(square(1).hasAttribute("data-mark")).toBe(false)
+})
+
+test("the context menu marks a waypoint and returns focus to it", () => {
+  const { rail, square, calls } = mount()
+  const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true })
+  square(3).dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(true)
+  const menu = rail.querySelector('[role="menu"]')!
+  expect(menu.getAttribute("aria-label")).toBe("Mark message 3")
+  expect([...menu.querySelectorAll('[role="menuitemradio"]')].map((item) => item.getAttribute("aria-label"))).toEqual(["Red", "Orange", "Green", "Blue", "Purple"])
+  expect(menu.contains(document.activeElement)).toBe(true)
+  menu.querySelector<HTMLButtonElement>('[aria-label="Blue"]')!.click()
+  expect(calls.mark).toEqual([["msg_3", "blue"]])
+  expect(rail.querySelector('[role="menu"]')).toBeNull()
+  expect(document.activeElement).toBe(square(3))
+})
+
+test("the menu of a marked waypoint shows its colour and can remove the mark", () => {
+  const { rail, square, calls } = mount({ marks: { version: 1, marks: { msg_1: "red" } }, hasMarks: true })
+  contextMenu(square(1))
+  const menu = rail.querySelector('[role="menu"]')!
+  expect(menu.querySelector('[aria-label="Red"]')!.getAttribute("aria-checked")).toBe("true")
+  expect(menu.querySelector('[aria-label="Blue"]')!.getAttribute("aria-checked")).toBe("false")
+  ;[...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((item) => item.textContent === "Remove mark")!.click()
+  expect(calls.mark).toEqual([["msg_1", undefined]])
+})
+
+test("an unmarked waypoint has nothing to remove", () => {
+  const { rail, square } = mount()
+  contextMenu(square(1))
+  expect(rail.querySelector('[role="menu"] [role="menuitem"]')).toBeNull()
+})
+
+test("the keyboard opens the mark menu", () => {
+  const { rail, square } = mount()
+  key(square(2), "F10", { shiftKey: true })
+  expect(rail.querySelector('[role="menu"]')!.getAttribute("aria-label")).toBe("Mark message 2")
+  key(rail.querySelector('[role="menu"]')!, "Escape")
+  key(square(2), "ContextMenu")
+  expect(rail.querySelector('[role="menu"]')).not.toBeNull()
+})
+
+test("Escape closes the mark menu without marking", () => {
+  const { rail, square, calls } = mount()
+  contextMenu(square(2))
+  key(rail.querySelector('[role="menu"]')!, "Escape")
+  expect(rail.querySelector('[role="menu"]')).toBeNull()
+  expect(calls.mark).toEqual([])
+  expect(calls.cancel).toBe(0)
+  expect(document.activeElement).toBe(square(2))
+})
+
+test("pressing outside the mark menu closes it", () => {
+  const { rail, square } = mount()
+  contextMenu(square(2))
+  document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }))
+  expect(rail.querySelector('[role="menu"]')).toBeNull()
+})
+
+test("the preview appears after a moment and goes when the pointer leaves", () => {
+  const { rail, square } = mount()
+  hover(square(1))
+  expect(rail.querySelector(".wp-preview")).toBeNull()
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  const card = rail.querySelector(".wp-preview")!
+  expect(card.querySelector(".wp-preview-head")!.textContent).toBe("#1 · t1000")
+  expect(card.querySelector(".wp-preview-text")!.textContent).toBe("first question")
+  leave(square(1))
+  expect(rail.querySelector(".wp-preview")).toBeNull()
+})
+
+test("a square that was only brushed past shows no preview", () => {
+  const { rail, square } = mount()
+  hover(square(1))
+  vi.advanceTimersByTime(PREVIEW_DELAY - 10)
+  leave(square(1))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(rail.querySelector(".wp-preview")).toBeNull()
+})
+
+test("keyboard focus shows the preview at once", () => {
+  const { rail, square } = mount()
+  square(1).dispatchEvent(new FocusEvent("focus"))
+  expect(rail.querySelector(".wp-preview")).not.toBeNull()
+  square(1).dispatchEvent(new FocusEvent("blur"))
+  expect(rail.querySelector(".wp-preview")).toBeNull()
+})
+
+test("the preview shows hostile text literally and creates no elements from it", () => {
+  const { rail, square } = mount()
+  hover(square(2))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  const card = rail.querySelector(".wp-preview")!
+  expect(card.querySelector("img")).toBeNull()
+  expect(card.querySelector(".wp-preview-text")!.textContent).toBe('<img src=x onerror=alert(1)> "quoted"')
+})
+
+test("an attachment-only waypoint previews the attachment count", () => {
+  const { rail, square } = mount()
+  hover(square(3))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(rail.querySelector(".wp-preview-text")!.textContent).toBe("2 attachments")
+})
+
+test("the preview shows the start of the reply when it is loaded", () => {
+  const { rail, square } = mount({ reply: (id) => (id === "msg_1" ? "<b>Sure</b>, here it is" : undefined) })
+  hover(square(1))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  const reply = rail.querySelector(".wp-preview-reply")!
+  expect(reply.querySelector("b")).toBeNull()
+  expect(reply.textContent).toBe("Reply<b>Sure</b>, here it is")
+  leave(square(1))
+  hover(square(4))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(rail.querySelector(".wp-preview-reply")).toBeNull()
+})
+
+test("a very long single line stays inside the card", () => {
+  const { rail, square } = mount()
+  hover(square(4))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(rail.querySelector(".wp-preview-text")!.textContent!.length).toBeLessThanOrEqual(281)
+  expect(css).toMatch(/\.wp-preview\s*\{[^}]*max-width\s*:/)
+  expect(css).toMatch(/\.wp-preview-text\s*,\s*\.wp-preview-reply\s*\{[^}]*overflow-wrap\s*:\s*anywhere/)
+})
+
+test("no preview while the mark menu is open", () => {
+  const { rail, square } = mount()
+  contextMenu(square(2))
+  hover(square(1))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(rail.querySelector(".wp-preview")).toBeNull()
+})
+
+test("the active square is centred in the strip unless the pointer is over it", () => {
+  const { rail, setProps, square } = mount()
+  const list = rail.querySelector<HTMLElement>(".wp-list")!
+  let top = 0
+  Object.defineProperties(list, { scrollTop: { get: () => top, set: (value) => (top = value) }, clientHeight: { get: () => 200 }, offsetTop: { get: () => 30 } })
+  Object.defineProperties(square(4), { offsetTop: { get: () => 530 }, offsetHeight: { get: () => 26 } })
+  Object.defineProperties(square(1), { offsetTop: { get: () => 30 }, offsetHeight: { get: () => 26 } })
+  setProps("active", "msg_4")
+  expect(top).toBe(530 - 30 - (200 - 26) / 2)
+  rail.dispatchEvent(new MouseEvent("pointerenter"))
+  setProps("active", "msg_1")
+  expect(top).toBe(530 - 30 - (200 - 26) / 2)
+  rail.dispatchEvent(new MouseEvent("pointerleave"))
+  setProps("active", "msg_4")
+  setProps("active", "msg_1")
+  expect(top).toBe(30 - 30 - (200 - 26) / 2)
+})
+
+test("only one square is in the tab order, and the arrows move between squares", () => {
+  const { rail, square } = mount()
+  expect([...rail.querySelectorAll("button.wp-waypoint")].map((button) => button.getAttribute("tabindex"))).toEqual(["-1", "0", "-1", "-1"])
+  square(2).focus()
+  key(square(2), "ArrowDown")
+  expect(document.activeElement).toBe(square(3))
+  key(square(3), "ArrowUp")
+  key(square(2), "ArrowUp")
+  expect(document.activeElement).toBe(square(1))
+  key(square(1), "End")
+  expect(document.activeElement).toBe(square(4))
+  key(square(4), "Home")
+  expect(document.activeElement).toBe(square(1))
+})
+
+test("the box and the layout options reach the element", () => {
+  const { rail, setProps } = mount()
+  expect(rail.style.getPropertyValue("--wp-top")).toBe("116px")
+  expect(rail.style.getPropertyValue("--wp-height")).toBe("531px")
+  expect(rail.style.getPropertyValue("--wp-right")).toBe("28px")
+  expect(rail.hasAttribute("data-compact")).toBe(false)
+  setProps({ compact: true, rtl: true })
+  expect(rail.hasAttribute("data-compact")).toBe(true)
+  expect(rail.dataset.side).toBe("left")
+})
+
+test("nothing in the rail carries the attributes the app counts as timeline rows", () => {
+  const { rail, square } = mount({ canGoBack: true, hasMarks: true })
+  contextMenu(square(1))
+  expect(rail.querySelector("[data-message-id],[data-timeline-row]")).toBeNull()
+  expect(rail.matches("[data-message-id],[data-timeline-row]")).toBe(false)
+})
+
+test("the stylesheet respects reduced motion, stays under the app's dialogs and mirrors for right-to-left", () => {
+  expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\{[^}]*animation\s*:\s*none/)
+  expect(css).toMatch(/\.wp-rail\s*\{[^}]*z-index\s*:\s*40/)
+  expect(css).toMatch(/\.wp-rail\[data-side="?left"?\]\s*\{[^}]*left\s*:\s*var\(--wp-left\)/)
+  for (const color of ["red", "orange", "green", "blue", "purple"]) expect(css).toContain(`--wp-${color}:`)
+})

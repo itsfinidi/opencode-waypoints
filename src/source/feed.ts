@@ -53,6 +53,19 @@ const RETRY_MAX = 60_000
 const defined = <T>(value: T | undefined): value is T => value !== undefined
 const stringOrUndefined = (value: unknown) => (typeof value === "string" ? value : undefined)
 
+function sameModel(left: Model | undefined, right: Model | undefined): boolean {
+  if (left === right) return true
+  if (!left || !right || left.items.length !== right.items.length) return false
+  return left.items.every((item, index) => {
+    const other = right.items[index]!
+    if (item.kind !== other.kind || item.id !== other.id) return false
+    if (item.kind === "waypoint" && other.kind === "waypoint") return item.number === other.number && item.preview === other.preview && item.files === other.files && item.created === other.created
+    if (item.kind === "compaction" && other.kind === "compaction") return item.status === other.status && item.reason === other.reason && item.created === other.created
+    if (item.kind === "pending" && other.kind === "pending") return item.delivery === other.delivery && item.preview === other.preview
+    return false
+  })
+}
+
 /**
  * Keeps the numbered list of the routed session. The app only loads the newest part of a
  * long transcript, so the complete list of the user's messages comes from the server and
@@ -165,7 +178,7 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
     if (current && now.key === current.key && now.status === "ready" && !now.fetched && current.server.data.session.message.more(current.id)) load(current, false)
   })
 
-  const model = createMemo(() => {
+  const model = createMemo((): Model | undefined => {
     const current = session()
     const now = state()
     if (!current || now.key !== current.key || now.status !== "ready") return undefined
@@ -183,7 +196,8 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
       revertMessageID: stringOrUndefined(info?.revert?.messageID),
       child: typeof info?.parentID === "string",
     })
-  })
+    // The app's list changes with every streamed token; the same list must stay the same object.
+  }, undefined, { equals: sameModel })
 
   const loadedOrder = createMemo(() => {
     const current = session()
