@@ -22,6 +22,7 @@ test("reports missing hooks without throwing on an empty document", () => {
     loaded: () => false,
     more: () => false,
     loadMore: async () => {},
+    neighbour: () => undefined,
     timeline: () => undefined,
     sessionKey: () => undefined,
   }
@@ -40,6 +41,6 @@ test("reports what it can see before any jump", () => {
 test("reports a link that did not work and commands that did", async () => {
   vi.useFakeTimers()
   current = fakeHost({ followsLinks: false, stepsMove: true, scrollTop: 3 * 155 })
-  await finish(jump(current.host, { sessionKey: "sidecar\nses_1", id: id(9), steps: 5 }, new AbortController().signal))
+  await finish(jump(current.host, { sessionKey: "sidecar\nses_1", id: id(20), steps: 16 }, new AbortController().signal))
   expect(diagnose(current.host, "2.5.1").hooks).toMatchObject({ jumpLink: "missing", commands: "ok" })
 })

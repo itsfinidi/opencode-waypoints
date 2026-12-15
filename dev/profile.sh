@@ -3,7 +3,7 @@
 # It never touches your real profile: everything lives under one temporary folder
 # with its own HOME, configuration, database and background service.
 #
-# Usage:  bash dev/profile.sh [--plugin <dir>]     # creates the profile, prints its folder
+# Usage:  bash dev/profile.sh [--plugin <dir>]...  # creates the profile, prints its folder
 #         source <folder>/env.sh                   # enters it
 #         bash dev/profile.sh --remove <folder>    # stops its service and deletes it
 set -euo pipefail
@@ -20,8 +20,15 @@ if [[ "${1:-}" == "--remove" ]]; then
   exit 0
 fi
 
-plugin="$repo"
-if [[ "${1:-}" == "--plugin" ]]; then plugin="$(cd "${2:?Give the plugin folder}" && pwd)"; fi
+# Plugins to load, as local folders. Default: this checkout. Repeat --plugin for more than one.
+plugins=()
+while [[ "${1:-}" == "--plugin" ]]; do
+  plugins+=("$(cd "${2:?Give the plugin folder}" && pwd)")
+  shift 2
+done
+[[ ${#plugins[@]} -gt 0 ]] || plugins=("$repo")
+plugin_list="$(printf '"%s", ' "${plugins[@]}")"
+plugin_list="${plugin_list%, }"
 
 free_port() { node -e 'const s=require("net").createServer().listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
 
@@ -59,7 +66,7 @@ cat > "$XDG_CONFIG_HOME/opencode/opencode.json" <<JSON
 {
   "\$schema": "https://opencode.ai/config.json",
   "model": "mock/echo",
-  "plugins": ["$plugin"],
+  "plugins": [$plugin_list],
   "providers": {
     "mock": {
       "name": "Mock",

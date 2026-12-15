@@ -16,6 +16,8 @@ export interface JumpHost {
   more(): boolean
   /** Loads one more page of older messages into the app. */
   loadMore(signal: AbortSignal): Promise<void>
+  /** A message of the user next to this one: the one after it, or the one before the last. */
+  neighbour(id: MessageID): MessageID | undefined
   timeline(): Timeline | undefined
   /** The key of the session on screen. */
   sessionKey(): string | undefined
@@ -27,15 +29,18 @@ export type JumpResult = "arrived" | "failed" | "cancelled"
 export const JUMP_TIMEOUT = 20_000
 /** Most step commands sent as a fallback. */
 export const STEP_LIMIT = 200
-// Measured on Desktop 2.5.1: a navigation lands in about 100 ms once the message is loaded,
-// the router needs a moment between clearing the anchor and setting it again, and a step
-// command needs about a third of a second before the next one.
-const ARRIVE_TIMEOUT = 2_500
-const CLEAR_WAIT = 40
+// Measured on Desktop 2.5.1: once the message is loaded the app lands on it 70 to 190 ms
+// after the navigation; a step command needs about a third of a second before the next.
+const FIRST_WAIT = 600
+const HOP_WAIT = 1_500
+const HOP_GAP = 40
 const STEP_WAIT = 350
+const STEP_SETTLE = 600
 const POLL = 50
-/** How far from the header a row may sit and still count as brought to the top. */
+/** How far from the header a row may sit and still count as already at the top. */
 const TOP_REACH = 24
+/** The row must hold its place this many checks in a row: the app may still be moving it. */
+const STEADY = 5
 
 /** Whether each way of jumping worked the last time it was used, for the diagnostics. */
 export const health: { jumpLink: "ok" | "missing" | "untested"; commands: "ok" | "missing" | "untested" } = { jumpLink: "untested", commands: "untested" }
@@ -44,35 +49,43 @@ export function resetHealth() {
   health.commands = "untested"
 }
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
-/** Where the row of a user's message is: under the header, elsewhere on screen, or not on screen. */
-function place(timeline: Timeline, id: MessageID): "top" | "visible" | "absent" {
-  const row = document.getElementById(rowID(id))
-  if (!row || !timeline.viewport.contains(row)) return "absent"
-  const box = row.getBoundingClientRect()
-  const top = timeline.viewport.getBoundingClientRect().top + titleHeight(timeline)
-  if (Math.abs(box.top - top) <= TOP_REACH) return "top"
-  return box.bottom > top + TOP_SLACK && box.top < timeline.visible.getBoundingClientRect().bottom ? "visible" : "absent"
+// The anchor last navigated to in each session. The app's router keeps the anchor and
+// ignores a navigation to the one it is already on; it cannot be read from a plugin.
+const anchors = new Map<string, MessageID>()
+export function forgetAnchors() {
+  anchors.clear()
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** How far the row of a user's message is from its place under the header, and whether it is on screen. */
+function locate(timeline: Timeline, id: MessageID): { delta: number; visible: boolean } | undefined {
+  const row = document.getElementById(rowID(id))
+  if (!row || !timeline.viewport.contains(row)) return undefined
+  const box = row.getBoundingClientRect()
+  const top = timeline.viewport.getBoundingClientRect().top + titleHeight(timeline)
+  return { delta: box.top - top, visible: box.bottom > top + TOP_SLACK && box.top < timeline.visible.getBoundingClientRect().bottom }
+}
+
+const atEnd = (timeline: Timeline) => timeline.viewport.scrollHeight - timeline.viewport.scrollTop - timeline.viewport.clientHeight < END_SLACK
+
 /** A message is reached when it sits under the header, or is on screen and the session cannot scroll further. */
-function reached(host: JumpHost, id: MessageID): boolean {
+function reached(host: JumpHost, id: MessageID, reach: number): boolean {
   const timeline = host.timeline()
-  if (!timeline) return false
-  const where = place(timeline, id)
-  if (where === "top") return true
-  const viewport = timeline.viewport
-  return where === "visible" && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < END_SLACK
+  const place = timeline && locate(timeline, id)
+  if (!timeline || !place) return false
+  return Math.abs(place.delta) <= reach || (place.visible && place.delta > 0 && atEnd(timeline))
 }
 
 /**
- * Asks the app's own router to go somewhere, the way a click on a link in a message does.
- * The window's location and history are never written: Desktop routes in memory.
+ * Asks the app's own router to go to a message, the way a click on a link in a message
+ * does. The window's location and history are never written: Desktop routes in memory.
+ * The anchor is never cleared either: the app answers that by going to the end of the session.
  */
-function follow(href: string) {
+function follow(host: JumpHost, sessionKey: string, id: MessageID) {
+  anchors.set(sessionKey, id)
   const link = document.createElement("a")
-  link.href = href
+  link.href = `${host.path()}#${rowID(id)}`
   link.setAttribute("replace", "")
   link.setAttribute("noscroll", "")
   link.hidden = true
@@ -87,55 +100,85 @@ function follow(href: string) {
 /**
  * Brings a user's message to the top of the timeline.
  *
- * It first makes the app load history up to the message, then navigates to the message's
- * anchor through the app's router, and if that does not bring the row it steps with the
- * app's previous/next commands. `steps` is how many of the user's messages the target is
- * after (positive) or before (negative) the one being read, for that fallback.
+ * It makes the app load history up to the message, then navigates to the message's
+ * anchor through the app's router. The app mounts the row but may leave it behind the
+ * header, so the row is then put in its place. If the anchor was already on this message
+ * the navigation does nothing, and the jump goes through a neighbouring message instead.
+ * As a last resort it steps with the app's previous/next commands: `steps` is how many
+ * of the user's messages the target is after (positive) or before (negative) the one
+ * being read.
  */
 export async function jump(host: JumpHost, target: { sessionKey: string; id: MessageID; steps: number }, signal: AbortSignal): Promise<JumpResult> {
-  const stopped = () => signal.aborted || host.sessionKey() !== target.sessionKey
+  const { sessionKey, id } = target
+  const stopped = () => signal.aborted || host.sessionKey() !== sessionKey
+
+  /** Waits for the row, puts it under the header, and is true once it has stayed there. */
+  const settle = async (ms: number) => {
+    let steady = 0
+    for (let waited = 0; ; waited += POLL) {
+      const timeline = host.timeline()
+      const place = timeline && locate(timeline, id)
+      if (timeline && place) {
+        if (reached(host, id, 2)) {
+          if (++steady >= STEADY) return true
+        } else {
+          steady = 0
+          timeline.viewport.scrollTop += place.delta
+        }
+      } else steady = 0
+      if (waited >= ms && steady === 0) return false
+      await sleep(POLL)
+      if (stopped()) return false
+    }
+  }
+
   try {
     if (stopped()) return "cancelled"
 
     const deadline = Date.now() + JUMP_TIMEOUT
-    for (let pages = 0; !host.loaded(target.id) && host.more(); pages++) {
+    for (let pages = 0; !host.loaded(id) && host.more(); pages++) {
       if (pages >= MAX_PAGES || Date.now() > deadline) return "failed"
       await host.loadMore(signal)
       if (stopped()) return "cancelled"
     }
-    if (!host.loaded(target.id) || !host.timeline()) return "failed"
-    if (reached(host, target.id)) return "arrived"
+    if (!host.loaded(id) || !host.timeline()) return "failed"
+    if (reached(host, id, TOP_REACH)) return "arrived"
 
-    const waitFor = async (ms: number) => {
-      for (let waited = 0; waited < ms; waited += POLL) {
-        if (reached(host, target.id)) return true
-        await sleep(POLL)
-        if (stopped()) return false
+    if (anchors.get(sessionKey) !== id) {
+      follow(host, sessionKey, id)
+      if (await settle(FIRST_WAIT)) {
+        health.jumpLink = "ok"
+        return "arrived"
       }
-      return reached(host, target.id)
+      if (stopped()) return "cancelled"
     }
 
-    // The router ignores a navigation to the anchor it is already on, so clear it first.
-    const path = host.path()
-    follow(path)
-    await sleep(CLEAR_WAIT)
-    if (stopped()) return "cancelled"
-    follow(`${path}#${rowID(target.id)}`)
-    if (await waitFor(ARRIVE_TIMEOUT)) {
-      health.jumpLink = "ok"
-      return "arrived"
+    // The anchor is, or seems to be, on this message already: go there from next door.
+    const neighbour = host.neighbour(id)
+    if (neighbour !== undefined && host.loaded(neighbour)) {
+      follow(host, sessionKey, neighbour)
+      await sleep(HOP_GAP)
+      if (stopped()) return "cancelled"
+      follow(host, sessionKey, id)
+      if (await settle(HOP_WAIT)) {
+        health.jumpLink = "ok"
+        return "arrived"
+      }
+      if (stopped()) return "cancelled"
     }
-    if (stopped()) return "cancelled"
     health.jumpLink = "missing"
 
     const command = target.steps < 0 ? COMMAND.previous : COMMAND.next
     for (let step = 0; step < Math.min(Math.abs(target.steps), STEP_LIMIT); step++) {
       if (!host.run(command)) break
+      // The app moves its own anchor when it steps.
+      anchors.delete(sessionKey)
       await sleep(STEP_WAIT)
       if (stopped()) return "cancelled"
-      if (reached(host, target.id)) break
+      if (reached(host, id, TOP_REACH)) break
     }
-    const arrived = reached(host, target.id)
+    const arrived = await settle(STEP_SETTLE)
+    if (stopped()) return "cancelled"
     health.commands = arrived ? "ok" : "missing"
     return arrived ? "arrived" : "failed"
   } catch {

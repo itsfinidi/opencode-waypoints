@@ -1,0 +1,424 @@
+"use strict"
+// Dev-only: checks OpenCode Waypoints inside a real OpenCode Desktop window.
+//
+// The packaged app refuses a remote debugging port on purpose, so the check runs from
+// here, a second plugin loaded next to Waypoints in a disposable profile. The window
+// part acts on what Waypoints draws and reads the result; the main-process part writes
+// the report and screenshots, and talks to the profile's own server. It does nothing
+// unless WAYPOINTS_PROFILE points at a folder made by dev/profile.sh.
+const { Plugin, Ipc } = require("@opencode/plugin/gui")
+const { Schema } = require("effect")
+
+const Report = Ipc.define({
+  id: "waypoints-check.report",
+  methods: {
+    input: { output: Schema.String },
+    write: { input: Schema.String },
+    phase: { input: Schema.String },
+    shot: { input: Schema.String },
+    api: { input: Schema.String, output: Schema.String },
+    resize: { input: Schema.String },
+    delay: { input: Schema.String },
+  },
+})
+
+function main(ctx) {
+  const fs = require("node:fs")
+  const path = require("node:path")
+  const { execFile } = require("node:child_process")
+  const folder = process.env.WAYPOINTS_PROFILE
+  if (!folder || !fs.existsSync(path.join(folder, ".waypoints-test-profile"))) return
+  fs.mkdirSync(path.join(folder, "shots"), { recursive: true })
+  const file = (name) => path.join(folder, name)
+  ctx.provide(Report, {
+    input: () => {
+      const input = JSON.parse(fs.readFileSync(file("check-input.json"), "utf8"))
+      return JSON.stringify({ ...input, phase: fs.existsSync(file("check-phase.json")) ? JSON.parse(fs.readFileSync(file("check-phase.json"), "utf8")) : null })
+    },
+    write: (json) => {
+      fs.writeFileSync(file("check-progress.json"), json)
+      if (JSON.parse(json).done) fs.writeFileSync(file("check-result.json"), json)
+    },
+    phase: (json) => fs.writeFileSync(file("check-phase.json"), json),
+    shot: async (name) => {
+      const window = ctx.windows.list()[0]
+      if (window) fs.writeFileSync(path.join(folder, "shots", `${name}.png`), (await window.webContents.capturePage()).toPNG())
+    },
+    api: (json) =>
+      new Promise((resolve, reject) => {
+        const { method, path: route, body } = JSON.parse(json)
+        const args = ["api", method, route]
+        if (body !== undefined) args.push("--data", JSON.stringify(body))
+        execFile("opencode", args, { env: process.env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
+      }),
+    resize: (json) => {
+      const { width, height } = JSON.parse(json)
+      ctx.windows.list()[0]?.setSize(width, height)
+    },
+    delay: async (ms) => {
+      await fetch(`http://127.0.0.1:${process.env.WAYPOINTS_MOCK_PORT}/v1/delay`, { method: "POST", body: ms })
+    },
+  })
+}
+
+function setup(ctx) {
+  const report = ctx.main(Report)
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const until = async (probe, ms = 8000, step = 50) => {
+    const start = performance.now()
+    for (;;) {
+      let value
+      try { value = probe() } catch {}
+      if (value) return { value, ms: Math.round(performance.now() - start) }
+      if (performance.now() - start > ms) return { value: undefined, ms: Math.round(performance.now() - start) }
+      await wait(step)
+    }
+  }
+  const errors = []
+  const mine = (text) => /waypoints|wp-|opencode-waypoints/i.test(String(text))
+  window.addEventListener("error", (event) => { if (mine(event.error?.stack ?? event.message)) errors.push(String(event.error?.stack ?? event.message).slice(0, 400)) })
+  window.addEventListener("unhandledrejection", (event) => { if (mine(event.reason?.stack ?? event.reason)) errors.push(String(event.reason?.stack ?? event.reason).slice(0, 400)) })
+  const consoleError = console.error
+  console.error = (...args) => { if (args.some((arg) => mine(arg?.stack ?? arg))) errors.push(args.map((arg) => String(arg?.stack ?? arg)).join(" ").slice(0, 400)); return consoleError.apply(console, args) }
+
+  const api = async (method, path, body) => {
+    const text = await report.api(JSON.stringify({ method, path, body }))
+    return text.trim() ? JSON.parse(text).data ?? JSON.parse(text) : undefined
+  }
+  const idle = (sessionID) => api("post", `/api/experimental/session/${sessionID}/wait`)
+  const viewport = () => document.querySelector('[data-slot="session-timeline-scroll"] .scroll-view__viewport')
+  const titleHeight = () => document.querySelector("[data-session-title]")?.offsetHeight ?? 0
+  const rail = () => document.querySelector(".wp-rail")
+  const squares = () => [...document.querySelectorAll("button.wp-waypoint")]
+  const square = (number) => squares().find((button) => button.textContent === String(number))
+  const activeNumber = () => Number(document.querySelector('button.wp-waypoint[aria-current="true"]')?.textContent ?? 0)
+  const rowTop = (id) => {
+    const row = document.getElementById(`message-${id}`)
+    return row && viewport() ? Math.round(row.getBoundingClientRect().top - viewport().getBoundingClientRect().top - titleHeight()) : null
+  }
+  const atTop = (id) => { const top = rowTop(id); return top !== null && Math.abs(top) <= 24 }
+  const remaining = () => { const v = viewport(); return v ? Math.round(v.scrollHeight - v.scrollTop - v.clientHeight) : null }
+  const badge = (id) => { const row = document.getElementById(`message-${id}`); return row ? getComputedStyle(row, "::before").content : null }
+  const mountedBadges = () => [...document.querySelectorAll('[data-timeline-row="UserMessage"][id^="message-"]')].map((row) => [row.id.slice(8), getComputedStyle(row, "::before").content])
+
+  async function open(id) {
+    ctx.tabs.open({ server: ctx.servers.list()[0], id }, { focus: true })
+    const opened = await until(() => (ctx.sessions.current()?.id === id ? true : undefined), 20000)
+    await until(() => viewport()?.querySelector("[data-timeline-row]"), 20000)
+    await wait(1200)
+    return !!opened.value
+  }
+  async function users(session = ctx.sessions.current()) {
+    const all = []
+    let cursor, pages = 0
+    do {
+      const page = await session.server.client.message.list(cursor ? { sessionID: session.id, type: "user", limit: 200, cursor } : { sessionID: session.id, type: "user", limit: 200 })
+      pages++
+      all.push(...page.data)
+      cursor = page.data.length ? page.cursor?.next ?? undefined : undefined
+    } while (cursor && pages < 10)
+    return all.reverse()
+  }
+  const settingsSwitch = async (page, pattern) => {
+    ctx.layout.settings(page)
+    await wait(1500)
+    for (const element of document.querySelectorAll('[role="switch"], input[type="checkbox"]')) {
+      let row = element
+      for (let i = 0; i < 7 && row.parentElement; i++) { row = row.parentElement; if ((row.textContent ?? "").trim().length > 8) break }
+      if (pattern.test(row.textContent ?? "")) return element
+    }
+    return undefined
+  }
+  const leaveSettings = async (id) => { await open(id) }
+
+  const result = { started: new Date().toISOString(), steps: {}, failed: [], errors }
+  const save = (done) => report.write(JSON.stringify({ ...result, done: !!done }))
+  const step = async (name, fn) => {
+    try {
+      const outcome = await fn()
+      result.steps[name] = outcome
+      if (!outcome.ok) result.failed.push(name)
+    } catch (error) {
+      result.steps[name] = { ok: false, error: String(error?.stack ?? error).slice(0, 500) }
+      result.failed.push(name)
+    }
+    await save(false)
+  }
+
+  async function first(input) {
+    let ids
+    await step("R1 open the long session", async () => {
+      await open(input.long)
+      const shown = await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      ids = (await users()).map((message) => message.id)
+      const badges = mountedBadges()
+      const expected = badges.map(([id]) => `"${ids.indexOf(id) + 1}"`)
+      return { ok: squares().length === 230 && activeNumber() === 230 && badges.length > 0 && badges.every(([, content], index) => content === expected[index]), squares: squares().length, shownMs: shown.ms, active: activeNumber(), badges: badges.map(([, content]) => content), room: rail()?.hasAttribute("data-compact") ? "compact" : "normal" }
+    })
+    await report.shot("R1-open")
+
+    await step("R2 click square 3", async () => {
+      square(3).click()
+      const arrived = await until(() => (atTop(ids[2]) ? true : undefined), 10000)
+      await wait(400)
+      return { ok: !!arrived.value && activeNumber() === 3 && !!rail().querySelector(".wp-back") && badge(ids[2]) === '"3"', ms: arrived.ms, active: activeNumber(), back: !!rail().querySelector(".wp-back"), badge: badge(ids[2]), rowTop: rowTop(ids[2]) }
+    })
+    await report.shot("R2-jump-3")
+
+    await step("R3 go back to the end", async () => {
+      rail().querySelector(".wp-back").click()
+      const back = await until(() => (remaining() !== null && remaining() < 12 ? true : undefined), 6000)
+      await wait(400)
+      return { ok: !!back.value && activeNumber() === 230 && !rail().querySelector(".wp-back"), remaining: remaining(), active: activeNumber() }
+    })
+
+    await step("R3b go back to the same reading height", async () => {
+      square(220).click()
+      await until(() => (atTop(ids[219]) ? true : undefined), 10000)
+      await wait(400)
+      viewport().scrollTop += 700
+      await wait(600)
+      const before = { top: Math.round(viewport().scrollTop), active: activeNumber() }
+      square(3).click()
+      await until(() => (atTop(ids[2]) ? true : undefined), 10000)
+      await wait(400)
+      rail().querySelector(".wp-back").click()
+      await wait(1500)
+      const after = { top: Math.round(viewport().scrollTop), active: activeNumber() }
+      return { ok: Math.abs(after.top - before.top) <= 40 && after.active === before.active, before, after }
+    })
+
+    await step("R4 the same square twice", async () => {
+      square(60).click()
+      const one = await until(() => (atTop(ids[59]) ? true : undefined), 10000)
+      await wait(400)
+      viewport().scrollTop += 2500
+      await wait(600)
+      const moved = !atTop(ids[59])
+      square(60).click()
+      const two = await until(() => (atTop(ids[59]) ? true : undefined), 10000)
+      await wait(400)
+      square(61).click()
+      const next = await until(() => (atTop(ids[60]) ? true : undefined), 10000)
+      return { ok: !!one.value && moved && !!two.value && !!next.value, firstMs: one.ms, secondMs: two.ms, differentMs: next.ms }
+    })
+
+    await step("R4b preview on hover", async () => {
+      square(60).dispatchEvent(new MouseEvent("pointerenter"))
+      const card = await until(() => document.querySelector(".wp-preview"), 2000)
+      const text = card.value?.textContent ?? ""
+      await report.shot("R4b-preview")
+      square(60).dispatchEvent(new MouseEvent("pointerleave"))
+      await wait(100)
+      return { ok: /#60/.test(text) && /message 60/.test(text) && /long reply/i.test(text) === true && !document.querySelector(".wp-preview"), text: text.slice(0, 160) }
+    })
+
+    await step("R5 mark square 3 red", async () => {
+      square(3).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+      const menu = await until(() => document.querySelector(".wp-menu"), 2000)
+      await report.shot("R5-menu")
+      menu.value?.querySelector(".wp-dot")?.click()
+      await wait(400)
+      const filter = rail().querySelector(".wp-filter")
+      filter?.click()
+      await wait(300)
+      const only = squares().map((button) => button.textContent)
+      filter?.click()
+      await wait(300)
+      return { ok: square(3).dataset.mark === "red" && !!filter && only.join() === "3" && squares().length === 230, mark: square(3).dataset.mark, filtered: only }
+    })
+    await report.phase(JSON.stringify({ result: { ...result, errors: [...errors] }, ids }))
+    await wait(600)
+    location.reload()
+  }
+
+  async function second(input) {
+    const ids = input.phase.ids
+    Object.assign(result, input.phase.result, { errors })
+    errors.unshift(...input.phase.result.errors)
+
+    await step("R5b the mark survives a reload", async () => {
+      await open(input.long)
+      await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      square(3).click()
+      await until(() => (atTop(ids[2]) ? true : undefined), 10000)
+      await wait(500)
+      await report.shot("R5b-marked")
+      return { ok: square(3)?.dataset.mark === "red" && !!rail().querySelector(".wp-filter") && /--wp-mark/.test([...document.querySelectorAll("style")].map((style) => style.textContent).join("")), mark: square(3)?.dataset.mark, badge: badge(ids[2]) }
+    })
+
+    let compacted
+    await step("R6 the compacted session", async () => {
+      await open(input.compacted)
+      await until(() => (squares().length >= 12 ? true : undefined), 10000)
+      compacted = (await users()).map((message) => message.id)
+      const separator = rail().querySelector('[role="separator"]')
+      await report.shot("R6-compacted")
+      return { ok: squares().length === 12 && separator?.previousElementSibling?.textContent === "6" && separator?.nextElementSibling?.textContent === "7", squares: squares().length, before: separator?.previousElementSibling?.textContent, after: separator?.nextElementSibling?.textContent, title: separator?.getAttribute("title") }
+    })
+
+    await step("R7 rewind and redo", async () => {
+      await api("post", `/api/session/${input.compacted}/revert/stage`, { messageID: compacted[9] })
+      const hidden = await until(() => (squares().length === 9 ? true : undefined), 6000)
+      await api("delete", `/api/session/${input.compacted}/revert`)
+      const shown = await until(() => (squares().length === 12 ? true : undefined), 6000)
+      return { ok: !!hidden.value && !!shown.value, afterRewind: hidden.value ? 9 : squares().length, afterRedo: squares().length }
+    })
+
+    await step("R8 rewind, then a new message", async () => {
+      square(11).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+      ;(await until(() => document.querySelector(".wp-menu"), 2000)).value?.querySelectorAll(".wp-dot")[3]?.click()
+      await wait(400)
+      const marked = square(11)?.dataset.mark
+      await api("post", `/api/session/${input.compacted}/revert/stage`, { messageID: compacted[9] })
+      await until(() => (squares().length === 9 ? true : undefined), 6000)
+      const keptWhileHidden = !!rail().querySelector(".wp-filter") === false
+      await api("post", `/api/session/${input.compacted}/revert/commit`)
+      await api("post", `/api/session/${input.compacted}/prompt`, { text: "a new tenth message" })
+      await idle(input.compacted)
+      const ten = await until(() => (squares().length === 10 ? true : undefined), 8000)
+      await wait(600)
+      const now = (await users()).map((message) => message.id)
+      return { ok: marked === "blue" && !!ten.value && now.length === 10 && !rail().querySelector(".wp-filter") && squares().every((button) => !button.dataset.mark), marked, squares: squares().length, serverUsers: now.length, filterWhileHidden: !keptWhileHidden }
+    })
+
+    await step("R9 a message sent while the agent is busy", async () => {
+      await report.delay("2500")
+      await api("post", `/api/session/${input.compacted}/prompt`, { text: "eleventh, slow" })
+      await wait(300)
+      await api("post", `/api/session/${input.compacted}/prompt`, { text: "twelfth, queued", delivery: "queue" })
+      const pending = await until(() => rail()?.querySelector(".wp-pending"), 4000)
+      const during = { pending: !!pending.value, numbered: squares().length, title: pending.value?.getAttribute("title") }
+      await report.shot("R9-pending")
+      await report.delay("0")
+      await idle(input.compacted)
+      const done = await until(() => (squares().length === 12 && !rail().querySelector(".wp-pending") ? true : undefined), 15000)
+      return { ok: during.pending && during.numbered === 11 && !!done.value, during, after: squares().length }
+    })
+
+    await step("R10 switching sessions quickly", async () => {
+      const seen = new Set()
+      const server = ctx.servers.list()[0]
+      ctx.tabs.open({ server, id: input.short }, { focus: true })
+      ctx.tabs.open({ server, id: input.long }, { focus: true })
+      const end = performance.now() + 3000
+      while (performance.now() < end) {
+        seen.add(`${ctx.sessions.current()?.id === input.long ? "long" : ctx.sessions.current()?.id === input.short ? "short" : "other"}:${squares().length}`)
+        await wait(16)
+      }
+      const wrong = [...seen].filter((entry) => !["long:0", "long:230", "short:0", "short:3", "other:0", "other:12"].includes(entry))
+      return { ok: wrong.length === 0 && seen.has("long:230"), seen: [...seen], wrong }
+    })
+
+    await step("R10b a session with one attachment-only message", async () => {
+      await open(input.attachments)
+      await until(() => (squares().length === 2 ? true : undefined), 8000)
+      const label = square(1)?.getAttribute("aria-label")
+      return { ok: squares().length === 2 && /1 (attachment|adjunto)/.test(label ?? ""), squares: squares().length, label }
+    })
+
+    await step("R11 a subagent session", async () => {
+      const child = await api("post", "/api/session", { title: "waypoints · child", parentID: input.short })
+      await api("post", `/api/session/${child.id}/prompt`, { text: "first task for the subagent" })
+      await idle(child.id)
+      await api("post", `/api/session/${child.id}/prompt`, { text: "second task for the subagent" })
+      await idle(child.id)
+      const opened = await open(child.id)
+      await wait(1000)
+      const badges = mountedBadges()
+      await report.shot("R11-subagent")
+      return { ok: opened && !rail() && badges.length > 0 && badges.every(([, content]) => content === "none"), opened, current: ctx.sessions.current()?.id === child.id, rail: !!rail(), badges: badges.map(([, content]) => content) }
+    })
+
+    await step("R12 side panel and narrow window", async () => {
+      await open(input.long)
+      await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      const before = rail().getBoundingClientRect().right
+      ctx.commands.run("review.toggle")
+      await wait(1500)
+      const during = rail()?.getBoundingClientRect().right
+      const compact = rail()?.hasAttribute("data-compact")
+      await report.shot("R12-side-panel")
+      ctx.commands.run("review.toggle")
+      await wait(1200)
+      const after = rail()?.getBoundingClientRect().right
+      const size = { width: window.outerWidth, height: window.outerHeight }
+      await report.resize(JSON.stringify({ width: 700, height: size.height }))
+      const gone = await until(() => (!rail() ? true : undefined), 5000)
+      const narrowWidth = window.innerWidth
+      await report.resize(JSON.stringify(size))
+      const again = await until(() => rail(), 5000)
+      return { ok: during < before - 100 && Math.abs(after - before) <= 2 && !!gone.value && !!again.value, before: Math.round(before), during: Math.round(during ?? 0), compactDuring: compact, after: Math.round(after ?? 0), narrowWidth, hiddenWhenNarrow: !!gone.value, backWhenWide: !!again.value }
+    })
+
+    await step("R13 the two settings", async () => {
+      const id = `${[...squares()].length}`
+      const users230 = (await users()).map((message) => message.id)
+      square(229).click()
+      await until(() => (atTop(users230[228]) ? true : undefined), 10000)
+      const numbered = badge(users230[228])
+      ctx.commands.run("opencode-waypoints.toggle")
+      const hidden = await until(() => (!rail() ? true : undefined), 3000)
+      const numbersStay = badge(users230[228])
+      ctx.commands.run("opencode-waypoints.toggle")
+      const shown = await until(() => rail(), 3000)
+      const toggle = await settingsSwitch("general", /Show the number on each message|Mostrar el número en cada mensaje/)
+      await report.shot("R13-settings")
+      toggle?.click()
+      await wait(600)
+      await leaveSettings(input.long)
+      const off = mountedBadges().map(([, content]) => content)
+      const again = await settingsSwitch("general", /Show the number on each message|Mostrar el número en cada mensaje/)
+      again?.click()
+      await wait(600)
+      await leaveSettings(input.long)
+      const on = mountedBadges().map(([, content]) => content)
+      return { ok: numbered === '"229"' && !!hidden.value && numbersStay === '"229"' && !!shown.value && !!toggle && off.length > 0 && off.every((content) => content === "none") && on.every((content) => content !== "none") && !!rail(), squaresBefore: id, numbered, railHidden: !!hidden.value, numbersStay, switchFound: !!toggle, off: off.slice(0, 3), on: on.slice(0, 3) }
+    })
+
+    await step("R14 the New timeline", async () => {
+      const toggle = await settingsSwitch("experimental", /Nueva cronología|New timeline(?! )/i)
+      toggle?.click()
+      await wait(800)
+      const on = toggle?.getAttribute("aria-checked") ?? String(toggle?.checked)
+      await leaveSettings(input.long)
+      await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      const ids2 = (await users()).map((message) => message.id)
+      const next = document.querySelector('[data-timeline-row="UserMessage"]')?.getAttribute("data-timeline")
+      square(100).click()
+      const arrived = await until(() => (atTop(ids2[99]) ? true : undefined), 10000)
+      await wait(500)
+      await report.shot("R14-new-timeline")
+      return { ok: on === "true" && next === "next" && squares().length === 230 && !!arrived.value && activeNumber() === 100 && badge(ids2[99]) === '"100"', switched: on, timeline: next, squares: squares().length, arrivedMs: arrived.ms, active: activeNumber(), badge: badge(ids2[99]) }
+    })
+
+    await step("R15 turning the plugin off", async () => {
+      const toggle = await settingsSwitch("plugins", /opencode-waypoints/)
+      await report.shot("R15-plugins")
+      if (!toggle) return { ok: false, note: "could not find the plugin's switch in Settings; not checked" }
+      toggle.click()
+      await wait(1500)
+      await leaveSettings(input.long)
+      await wait(1000)
+      const left = document.querySelectorAll(".wp-rail, .wp-preview, .wp-menu").length
+      const styles = [...document.querySelectorAll("style")].filter((style) => /\.wp-rail|--wp-mark/.test(style.textContent ?? "")).length
+      const badges = mountedBadges().map(([, content]) => content)
+      return { ok: left === 0 && styles === 0 && badges.every((content) => content === "none"), elements: left, styles, badges: badges.slice(0, 3) }
+    })
+
+    await step("R16 no errors from the plugin", async () => ({ ok: errors.length === 0, errors }))
+    result.finished = new Date().toISOString()
+    await save(true)
+  }
+
+  ;(async () => {
+    const input = JSON.parse(await report.input())
+    await wait(2500)
+    await (input.phase ? second(input) : first(input))
+  })().catch((error) => {
+    result.fatal = String(error?.stack ?? error).slice(0, 800)
+    save(true)
+  })
+}
+
+module.exports = { default: Plugin.define({ i18n: { en: {} }, setup, main }) }

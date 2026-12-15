@@ -1,0 +1,7 @@
+{
+  "name": "waypoints-check",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Dev-only driver that checks OpenCode Waypoints inside a real OpenCode Desktop window. Only for the disposable test profile.",
+  "exports": { "./gui-experimental": "./gui-experimental.cjs" }
+}

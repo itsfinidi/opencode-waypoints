@@ -292,7 +292,7 @@ Se repitieron con el ajuste «Nueva cronología» activado.
 | Localizar y medir | Sí | Sí | El ancla del hueco `session.header` queda dentro de `[data-session-title]` (fijo arriba, 64 px, capa 30). Se sube desde el ancla hasta el primer antepasado que contenga `[data-slot="session-timeline-scroll"]`. El visor es su hijo `.scroll-view__viewport`. La zona no tapada por el compositor es `[data-slot="session-timeline-visible"]`, que contiene la barra de desplazamiento (`.scroll-view__thumb`, 12 px, pegada a la derecha). Al abrir el panel lateral la zona pasó de 1264 a 456 px de ancho y volvió |
 | Salto por enlace | Sí | Sí | Primero cargar historial con `data.session.message.loadMore(id)` hasta que `get(id, mensaje)` exista (15 páginas en 125 ms; no mueve al lector). Después un clic en `<a href="${ctx.router.path()}#message-<id>" replace noscroll>`: llega en unos 100 ms con la fila a 64 px del borde, justo bajo el título |
 | Salto sin cargar antes | **No** | — | La app pagina sola hacia el destino, pero con pausa entre páginas: en 15 s no llegó al mensaje 3 ni al 120 desde el final |
-| Repetir el mismo destino | Sí | Sí | El enlace repetido no hace nada. Navegar antes a `ctx.router.path()` sin ancla, esperar 40 ms y repetir: llega en 55 ms |
+| Repetir el mismo destino | Sí | Sí | El enlace repetido no hace nada. **Corregido el 15/12 tras la comprobación completa:** navegar antes a la ruta sin ancla no sirve, porque la app responde a un ancla vacía yendo al final de la sesión y a veces anula el salto siguiente (en la primera prueba funcionó por coincidencia de tiempos). Lo que funciona es navegar al mensaje vecino y, 40 ms después, al destino |
 | Salto por pasos | Sí | Sí | `ctx.commands.run("message.next" \| "message.previous")` devuelve `true` y avanza exactamente un mensaje del usuario cada vez (con 350 ms entre llamadas) |
 | Número por CSS | Sí | Sí | `[id="message-<id>"]{position:relative}` y `[id="message-<id>"]::before{content:"N";position:absolute}`. La fila no tenía `::before` ni `::after`, su altura no cambia (65 px; 97 en la nueva) y el número sigue ahí cuando la lista virtual destruye y recrea la fila |
 | Mensaje a la vista | Sí | Sí | El `data-message-id` de la primera fila que no sea `TurnGap` y cuyo borde inferior quede más de 8 px por debajo del título. La regla prevista (línea a 100 px) falló en mensajes con respuestas cortas, porque la línea caía en la fila del turno siguiente |
@@ -328,8 +328,52 @@ Consecuencias para el plan:
 
 - El salto siempre carga antes el historial; el salto que deja paginar a la app queda
   descartado.
+- El ancla nunca se borra. Para repetir destino se pasa por el mensaje vecino.
+- Tras navegar, la app a veces deja la fila 64 px más arriba, tapada por la cabecera
+  (visto después de usar sus propios comandos «anterior/siguiente» y en los saltos
+  por el vecino). El plugin recoloca la fila bajo la cabecera y espera a que se quede
+  quieta 250 ms antes de dar el salto por hecho.
 - «↩» vuelve a la altura exacta de lectura.
 - El mensaje a la vista usa la regla de la primera fila bajo el título, no la línea a
   100 px.
 - La «Nueva cronología» no necesita trabajo propio.
+
+## 12. Comprobación del plugin completo (15/12/2026)
+
+`node dev/check.mjs` abre OpenCode Desktop 2.5.1 real con un perfil desechable que carga
+este plugin y un segundo plugin auxiliar, que actúa sobre lo que Waypoints dibuja y
+anota el resultado. Sesiones sembradas con un proveedor de modelos falso: 230 mensajes,
+12 con una compactación, 3, y 2 con un mensaje de solo adjunto. Resultado: 20 de 20.
+
+| # | Comprobación | Resultado |
+| --- | --- | --- |
+| R1 | Sesión de 230 mensajes: 230 cuadrados, el último activo, número en cada mensaje visible | Correcto |
+| R2 | Pulsar el cuadrado 3 (historial sin cargar): llega en 0,4 s, queda activo y aparece «↩» | Correcto |
+| R3 | «↩» vuelve al final | Correcto |
+| R3b | «↩» vuelve a la misma altura a mitad de una respuesta larga (diferencia de 0 px) | Correcto |
+| R4 | El mismo cuadrado dos veces tras desplazarse, y luego otro distinto | Correcto |
+| R4b | Vista previa con número, hora, texto e inicio de la respuesta | Correcto |
+| R5 | Marcar en rojo, filtrar con «★», y la marca sigue tras recargar la ventana | Correcto |
+| R6 | Sesión compactada: 12 cuadrados y la línea entre el 6 y el 7 | Correcto |
+| R7 | Rebobinar al 10 deja 9 cuadrados; rehacer devuelve 12 | Correcto |
+| R8 | Rebobinar, confirmar y enviar: 10 cuadrados y la marca del 11 desaparece | Correcto |
+| R9 | Mensaje en cola con el agente ocupado: cuadrado punteado, luego numerado | Correcto |
+| R10 | Cambiar de sesión deprisa: nunca se ven cuadrados de la otra sesión | Correcto |
+| R10b | Mensaje de solo adjunto: cuenta y se describe como «1 adjunto» | Correcto |
+| R11 | Sesión de subagente: sin tira ni números | Correcto |
+| R12 | Panel lateral: la tira se recoloca y pasa a modo compacto; ventana a 700 px: desaparece y vuelve | Correcto |
+| R13 | Comando de mostrar u ocultar la tira; interruptor de números en Ajustes | Correcto |
+| R14 | «Nueva cronología» activada: 230 cuadrados, salto y número | Correcto |
+| R15 | Desactivar el plugin en Ajustes: no queda ningún elemento ni estilo | Correcto |
+| R16 | Errores del plugin en la ventana durante todo lo anterior | Ninguno |
+
+Lo que esta comprobación **no** cubre:
+
+- Ninguna persona lo ha usado todavía a mano, ni se ha cargado en un perfil real.
+- Los gestos son eventos simulados: el clic derecho y el paso del ratón se envían como
+  eventos, y el desplazamiento se hace escribiendo la posición, no con la rueda.
+- Windows y macOS, temas claros, idiomas de derecha a izquierda y servidores remotos.
+- Sesiones bifurcadas y sesiones con respuestas reales de un modelo (herramientas,
+  errores, reintentos).
+- Versiones de OpenCode distintas de la 2.5.1.
 
