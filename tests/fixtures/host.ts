@@ -15,6 +15,8 @@ export interface FakeHostOptions {
   page?: number
   /** Whether the app follows a link to a message by scrolling to it. */
   followsLinks?: boolean
+  /** Whether the app's router handles link clicks at all. False after a release that changed it. */
+  interceptsLinks?: boolean
   /** Where the app leaves the row: under the header, or 64 px higher, hidden behind it. */
   landing?: "top" | "behindHeader"
   /** Whether the step commands move the view. */
@@ -40,6 +42,8 @@ export function fakeHost(options: FakeHostOptions = {}) {
   let key: string | undefined = "sidecar\nses_1"
   let anchor = ""
   const clicks: string[] = []
+  /** Links the router did not handle; the browser would navigate the window to them. */
+  const unhandled: string[] = []
   const commands: string[] = []
   let loads = 0
   let onLoad: (() => void) | undefined
@@ -58,6 +62,7 @@ export function fakeHost(options: FakeHostOptions = {}) {
   const onClick = (event: MouseEvent) => {
     const link = (event.target as Element | null)?.closest?.("a")
     if (!link) return
+    if (options.interceptsLinks === false) return void unhandled.push(link.getAttribute("href") ?? "")
     event.preventDefault()
     const href = link.getAttribute("href") ?? ""
     clicks.push(`${href}${link.hasAttribute("replace") ? " replace" : ""}${link.hasAttribute("noscroll") ? " noscroll" : ""}`)
@@ -96,6 +101,7 @@ export function fakeHost(options: FakeHostOptions = {}) {
     host,
     fixture,
     clicks,
+    unhandled,
     commands,
     show,
     scrollTo,

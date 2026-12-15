@@ -118,47 +118,65 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
     }
   }
 
+  // Nothing below may throw or reject into the app: these run from clicks and commands.
   async function go(id: MessageID) {
-    const session = current()
-    const model = feed.model()
-    const host = jumpHost()
-    const timeline = host.timeline()
-    const number = model?.numbers.get(id)
-    if (!session || !model || !timeline || number === undefined) return
-    controller?.abort()
-    const mine = (controller = new AbortController())
-    const from = active()
-    const point = capture(timeline)
-    setSeeking({ key: session.key, id })
-    const result = await jump(host, { sessionKey: session.key, id, steps: number - (model.numbers.get(from ?? id) ?? number) }, mine.signal)
-    if (controller === mine) setSeeking(undefined)
-    shown()?.refresh()
-    if (result === "failed") ctx.toast.show({ title: ctx.t("jump.failed", { number }), variant: "error" })
-    if (result !== "arrived") return
-    // Only a jump that moved the view leaves a point to go back to.
-    const after = host.timeline()
-    if (after && JSON.stringify(capture(after)) !== JSON.stringify(point)) setStack(session.key, pushBack(untrack(stacks).get(session.key) ?? [], point))
+    let mine: AbortController | undefined
+    try {
+      const session = current()
+      const model = feed.model()
+      const host = jumpHost()
+      const timeline = host.timeline()
+      const number = model?.numbers.get(id)
+      if (!session || !model || !timeline || number === undefined) return
+      controller?.abort()
+      mine = controller = new AbortController()
+      const from = active()
+      const point = capture(timeline)
+      setSeeking({ key: session.key, id })
+      const result = await jump(host, { sessionKey: session.key, id, steps: number - (model.numbers.get(from ?? id) ?? number) }, mine.signal)
+      if (controller === mine) setSeeking(undefined)
+      shown()?.refresh()
+      if (result === "failed") ctx.toast.show({ title: ctx.t("jump.failed", { number }), variant: "error" })
+      if (result !== "arrived") return
+      // Only a jump that moved the view leaves a point to go back to.
+      const after = host.timeline()
+      if (after && JSON.stringify(capture(after)) !== JSON.stringify(point)) setStack(session.key, pushBack(untrack(stacks).get(session.key) ?? [], point))
+    } catch {
+      if (!mine || controller === mine) setSeeking(undefined)
+    }
   }
 
   async function back() {
-    const session = current()
-    if (!session) return
-    const { point, rest } = popBack(untrack(stacks).get(session.key) ?? [])
-    if (!point) return
-    setStack(session.key, rest)
-    controller?.abort()
-    const mine = (controller = new AbortController())
-    setSeeking(undefined)
-    const result = await restore(jumpHost(), point, mine.signal, session.key)
-    shown()?.refresh()
-    if (result === "failed") ctx.toast.show({ title: ctx.t("back.failed"), variant: "error" })
+    try {
+      const session = current()
+      if (!session) return
+      const { point, rest } = popBack(untrack(stacks).get(session.key) ?? [])
+      if (!point) return
+      setStack(session.key, rest)
+      controller?.abort()
+      const mine = (controller = new AbortController())
+      setSeeking(undefined)
+      const result = await restore(jumpHost(), point, mine.signal, session.key)
+      shown()?.refresh()
+      if (result === "failed") ctx.toast.show({ title: ctx.t("back.failed"), variant: "error" })
+    } catch {}
   }
 
   const cancel = () => {
     controller?.abort()
     setSeeking(undefined)
   }
-  const mark = (id: MessageID, color: MarkColor | undefined) => marksStore()?.set(setMark(marks(), id, color))
+  // Marks are changed one at a time in what is stored, never written whole from what this
+  // window last saw: another window may have changed them, or they may not have loaded yet.
+  const mark = (id: MessageID, color: MarkColor | undefined) =>
+    void attempt(() => {
+      const store = marksStore()
+      if (!store?.ready() || setMark(marks(), id, color) === marks()) return
+      store.update((draft) => {
+        if (color) draft.marks[id] = color
+        else delete draft.marks[id]
+      })
+    })
   const toggleFilter = () => {
     const key = current()?.key
     if (key === undefined) return
@@ -175,8 +193,12 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
     const store = marksStore()
     if (!existing || !store || feed.status() !== "ready" || !attempt(() => store.ready())) return
     const now = marks()
-    const pruned = pruneMarks(now, existing)
-    if (pruned !== now) store.set(pruned)
+    if (pruneMarks(now, existing) === now) return
+    attempt(() =>
+      store.update((draft) => {
+        for (const id of Object.keys(draft.marks)) if (!existing.has(id)) delete draft.marks[id]
+      }),
+    )
   })
 
   const time = (created: number) => {

@@ -47,7 +47,8 @@ export function Rail(props: RailProps): JSX.Element {
   const squares = new Map<MessageID, HTMLButtonElement>()
   const [previewed, setPreviewed] = createSignal<MessageID>()
   const [menu, setMenu] = createSignal<MessageID>()
-  const [anchor, setAnchor] = createSignal(0)
+  // Where a card hangs from: a square in the lower half of the strip opens it upwards, so it stays on screen.
+  const [anchor, setAnchor] = createSignal({ offset: 0, up: false })
   let pointerInside = false
   let timer: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => clearTimeout(timer))
@@ -67,7 +68,11 @@ export function Rail(props: RailProps): JSX.Element {
   }
   const place = (id: MessageID) => {
     const square = squares.get(id)
-    if (square) setAnchor(Math.round(square.getBoundingClientRect().top - nav.getBoundingClientRect().top))
+    if (!square) return
+    const box = square.getBoundingClientRect()
+    const strip = nav.getBoundingClientRect()
+    const up = box.top + box.height / 2 > strip.top + strip.height / 2
+    setAnchor({ offset: Math.round(up ? strip.bottom - box.bottom : box.top - strip.top), up })
   }
 
   const preview = (id: MessageID, show: boolean, now: boolean) => {
@@ -222,7 +227,8 @@ export function Rail(props: RailProps): JSX.Element {
             text={summary(item())}
             reply={props.reply(item().id)}
             replyLabel={props.t("preview.reply")}
-            top={anchor()}
+            anchor={anchor().offset}
+            up={anchor().up}
           />
         )}
       </Show>
@@ -233,7 +239,8 @@ export function Rail(props: RailProps): JSX.Element {
             current={props.marks.marks[item().id]}
             colorLabel={(color) => props.t(`mark.${color}`)}
             removeLabel={props.t("mark.remove")}
-            top={anchor()}
+            anchor={anchor().offset}
+            up={anchor().up}
             onPick={(color) => {
               props.onMark(item().id, color)
               closeMenu()

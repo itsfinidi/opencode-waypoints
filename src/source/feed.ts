@@ -49,6 +49,8 @@ interface State {
   readonly status: "idle" | "loading" | "ready" | "error"
   /** The complete lists from the server; absent when the app has the whole transcript loaded. */
   readonly fetched?: Fetched
+  /** The list was confirmed by a load that finished after the session was shown or reconnected. */
+  readonly verified?: boolean
 }
 
 const REMEMBERED = 8
@@ -56,6 +58,14 @@ const RETRY_FIRST = 2_000
 const RETRY_MAX = 60_000
 
 const defined = <T>(value: T | undefined): value is T => value !== undefined
+/** What the app exposes is not a stable API: a failure gives nothing rather than an exception in the app. */
+function attempt<T>(probe: () => T): T | undefined {
+  try {
+    return probe()
+  } catch {
+    return undefined
+  }
+}
 const stringOrUndefined = (value: unknown) => (typeof value === "string" ? value : undefined)
 
 function sameModel(left: Model | undefined, right: Model | undefined): boolean {
@@ -125,7 +135,7 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
       }
       failures = 0
       remember(key, fetched)
-      setState({ key, status: "ready", fetched })
+      setState({ key, status: "ready", fetched, verified: true })
     }
     work().catch(() => {
       if (mine !== run) return
@@ -149,18 +159,19 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
           return
         }
         const known = remembered.get(key)
-        if (known && trusted(known, current)) {
+        if (known && attempt(() => trusted(known, current))) {
           setState({ key, status: "ready", fetched: known })
           load(current, true)
         } else load(current, false)
         // Committing a revert deletes messages for good: every number after it may change.
-        onCleanup(
+        const off = attempt(() =>
           current.server.data.on("session.revert.committed", (event) => {
             if (event.data.sessionID !== current.id) return
             remembered.delete(key)
             load(current, false)
           }),
         )
+        if (off) onCleanup(off)
       },
     ),
   )
@@ -168,10 +179,15 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
   // Messages may have come and gone while the server was unreachable.
   createEffect(
     on(
-      () => session()?.server.connected,
+      () => attempt(() => session()?.server.connected),
       (connected, before) => {
         const current = untrack(session)
-        if (current && connected && before === false) load(current, true)
+        if (!current || !connected || before !== false) return
+        // What was known may be out of date. Keep showing it only if it still fits what the app has loaded.
+        const now = untrack(state)
+        const keep = now.key === current.key && now.status === "ready" && (!now.fetched || !!attempt(() => trusted(now.fetched!, current)))
+        if (keep) setState({ ...now, verified: false })
+        load(current, keep)
       },
     ),
   )
@@ -180,7 +196,7 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
   createEffect(() => {
     const current = session()
     const now = state()
-    if (current && now.key === current.key && now.status === "ready" && !now.fetched && current.server.data.session.message.more(current.id)) load(current, false)
+    if (current && now.key === current.key && now.status === "ready" && !now.fetched && attempt(() => current.server.data.session.message.more(current.id))) load(current, false)
   })
 
   // What the app exposes here is not a stable API. If a release changes it, there is no list
@@ -213,7 +229,8 @@ export function createSessionFeed(session: () => FeedSession | undefined): Sessi
   })
   // The app's list changes with every streamed token; the same list must stay the same object.
   const model = createMemo(() => view()?.model, undefined, { equals: sameModel })
-  const existing = createMemo(() => view()?.existing, undefined, {
+  // Only a list a finished load has confirmed says which messages exist: marks are deleted on its word.
+  const existing = createMemo(() => (state().verified ? view()?.existing : undefined), undefined, {
     equals: (left, right) => left === right || (!!left && !!right && left.size === right.size && [...left].every((id) => right.has(id))),
   })
 
