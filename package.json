@@ -1,0 +1,28 @@
+{
+  "name": "opencode-waypoints",
+  "version": "0.1.0",
+  "description": "OpenCode Waypoints — numbered squares for the messages you sent in OpenCode Desktop; click one to jump to it.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./gui-experimental": "./dist/gui-experimental.cjs"
+  },
+  "files": ["dist/gui-experimental.cjs", "LICENSE", "README.md"],
+  "scripts": {
+    "build:plugin": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vite build && vitest run"
+  },
+  "engines": { "node": ">=24" },
+  "devDependencies": {
+    "@opencode/plugin": "2.5.1",
+    "@types/node": "^24",
+    "jsdom": "^31",
+    "solid-js": "^1.9.0",
+    "typescript": "^5.9",
+    "vite": "^7",
+    "vite-plugin-solid": "^2.11",
+    "vitest": "^5"
+  }
+}
