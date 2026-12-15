@@ -8,14 +8,15 @@ export interface PreviewProps {
   /** The start of the reply, when that part of the session is loaded. */
   reply: string | undefined
   replyLabel: string
-  /** Distance from the top of the strip, in px. */
-  top: number
+  /** Distance from the top of the strip, or from its bottom when the card opens upwards, in px. */
+  anchor: number
+  up: boolean
 }
 
 /** The card beside a square. Everything in it is a text node: a message is never parsed as markup. */
 export function Preview(props: PreviewProps): JSX.Element {
   return (
-    <div class="wp-preview" role="tooltip" style={{ "--wp-anchor": `${props.top}px` }}>
+    <div class="wp-preview" role="tooltip" data-up={props.up ? "" : undefined} style={{ "--wp-anchor": `${props.anchor}px` }}>
       <div class="wp-preview-head">{props.head}</div>
       <div class="wp-preview-text" dir="auto">
         {props.text}

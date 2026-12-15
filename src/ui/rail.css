@@ -141,6 +141,11 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
   font-weight: 400;
 }
+.wp-preview[data-up],
+.wp-menu[data-up] {
+  top: auto;
+  bottom: var(--wp-anchor);
+}
 .wp-rail[data-side=left] .wp-preview,
 .wp-rail[data-side=left] .wp-menu {
   right: auto;

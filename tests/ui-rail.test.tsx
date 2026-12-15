@@ -370,3 +370,25 @@ test("the stylesheet respects reduced motion, stays under the app's dialogs and 
   expect(css).toMatch(/\.wp-rail\[data-side="?left"?\]\s*\{[^}]*left\s*:\s*var\(--wp-left\)/)
   for (const color of ["red", "orange", "green", "blue", "purple"]) expect(css).toContain(`--wp-${color}:`)
 })
+
+test("the preview and the menu of a square low in the strip open upwards", () => {
+  const { rail, square } = mount()
+  rail.getBoundingClientRect = () => ({ top: 100, bottom: 600, height: 500, left: 0, right: 28, width: 28, x: 0, y: 100, toJSON: () => ({}) })
+  square(1).getBoundingClientRect = () => ({ top: 130, bottom: 156, height: 26, left: 0, right: 26, width: 26, x: 0, y: 130, toJSON: () => ({}) })
+  square(4).getBoundingClientRect = () => ({ top: 520, bottom: 546, height: 26, left: 0, right: 26, width: 26, x: 0, y: 520, toJSON: () => ({}) })
+  hover(square(1))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  const high = rail.querySelector<HTMLElement>(".wp-preview")!
+  expect(high.hasAttribute("data-up")).toBe(false)
+  expect(high.style.getPropertyValue("--wp-anchor")).toBe("30px")
+  leave(square(1))
+  hover(square(4))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  const low = rail.querySelector<HTMLElement>(".wp-preview")!
+  expect(low.hasAttribute("data-up")).toBe(true)
+  expect(low.style.getPropertyValue("--wp-anchor")).toBe("54px")
+  leave(square(4))
+  contextMenu(square(4))
+  expect(rail.querySelector<HTMLElement>(".wp-menu")!.hasAttribute("data-up")).toBe(true)
+  expect(css).toMatch(/\.wp-preview\[data-up\]\s*,\s*\.wp-menu\[data-up\]\s*\{[^}]*top\s*:\s*auto[^}]*bottom\s*:\s*var\(--wp-anchor\)/)
+})

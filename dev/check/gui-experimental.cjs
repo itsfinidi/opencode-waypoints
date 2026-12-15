@@ -213,6 +213,19 @@ function setup(ctx) {
       return { ok: /#60/.test(text) && /message 60/.test(text) && /long reply/i.test(text) === true && !document.querySelector(".wp-preview"), text: text.slice(0, 160) }
     })
 
+    await step("R4c the preview of a square low in the strip stays on screen", async () => {
+      const strip = rail().getBoundingClientRect()
+      const low = squares().filter((button) => { const box = button.getBoundingClientRect(); return box.bottom <= strip.bottom && box.top >= strip.top }).at(-1)
+      low.dispatchEvent(new MouseEvent("pointerenter"))
+      const card = await until(() => document.querySelector(".wp-preview"), 2000)
+      const box = card.value?.getBoundingClientRect()
+      await report.shot("R4c-preview-low")
+      low.dispatchEvent(new MouseEvent("pointerleave"))
+      await wait(100)
+      const composer = document.querySelector('[data-component="composer"]')?.getBoundingClientRect()
+      return { ok: !!box && box.top >= 0 && box.bottom <= window.innerHeight && (!composer || box.bottom <= composer.top + 8), square: low.textContent, top: Math.round(box?.top ?? -1), bottom: Math.round(box?.bottom ?? -1), composerTop: Math.round(composer?.top ?? -1), up: card.value?.hasAttribute("data-up") }
+    })
+
     await step("R5 mark square 3 red", async () => {
       square(3).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
       const menu = await until(() => document.querySelector(".wp-menu"), 2000)

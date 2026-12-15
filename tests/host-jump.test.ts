@@ -191,3 +191,36 @@ test("fails, without throwing, when the timeline is not there", async () => {
   fake.fixture.root.remove()
   expect(await finish(jump(fake.host, { sessionKey: KEY, id: id(8), steps: 0 }, never()))).toBe("failed")
 })
+
+test("a link the app does not handle never navigates the window, and the jump steps instead", async () => {
+  const fake = make({ interceptsLinks: false, stepsMove: true, scrollTop: 3 * 155 })
+  const prevented: boolean[] = []
+  const watch = (event: Event) => queueMicrotask(() => prevented.push(event.defaultPrevented))
+  window.addEventListener("click", watch)
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(20), steps: 16 }, never()))
+  window.removeEventListener("click", watch)
+  expect(result).toBe("arrived")
+  expect(fake.unhandled).toEqual([`${PATH}#message-${id(20)}`])
+  expect(prevented).toEqual([true])
+  expect(fake.commands).toEqual(Array(16).fill("message.next"))
+  expect(health.jumpLink).toBe("missing")
+})
+
+test("a route that is not a path is never followed", async () => {
+  const fake = make({ stepsMove: true, scrollTop: 3 * 155 })
+  fake.host.path = () => "oc://renderer/index.html"
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(20), steps: 16 }, never()))
+  expect(result).toBe("arrived")
+  expect(fake.clicks).toEqual([])
+  expect(health.jumpLink).toBe("missing")
+})
+
+test("the user's own scrolling stops a jump instead of fighting it", async () => {
+  const fake = make({ followsLinks: false, stepsMove: true, scrollTop: 0 })
+  const pending = jump(fake.host, { sessionKey: KEY, id: id(26), steps: 25 }, never())
+  await vi.advanceTimersByTimeAsync(300)
+  fake.fixture.viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: 40, bubbles: true }))
+  expect(await finish(pending)).toBe("cancelled")
+  expect(fake.commands).toEqual([])
+  expect(fake.clicks).toEqual([link(26)])
+})

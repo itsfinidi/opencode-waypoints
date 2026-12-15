@@ -287,3 +287,71 @@ test("a server object that throws gives no model, not an exception", async () =>
   expect(feed.model()).toBeUndefined()
   expect(feed.existing()).toBeUndefined()
 })
+
+test("a remembered list does not count as existing until it has been fetched again", async () => {
+  const pending = gate()
+  const transcript = turns(60, "msg_x")
+  const first = fakeSession("ses_1", transcript, { window: 10 })
+  const second = fakeSession("ses_2", turns(2, "msg_y"))
+  const { feed, show } = mount(first)
+  await settle()
+  expect(feed.existing()!.size).toBe(60)
+  show(second)
+  await settle()
+  first.session.server.client.message.list = pending.list
+  show(first)
+  expect(feed.model()!.count).toBe(60)
+  expect(feed.existing()).toBeUndefined()
+  await settle()
+  expect(feed.existing()).toBeUndefined()
+  const users = transcript.filter((message) => message.type === "user").toReversed()
+  for (const request of pending.waiting.splice(0)) request.resolve({ data: request.input.type === "user" ? users : [], cursor: {} })
+  await settle()
+  expect(feed.existing()!.size).toBe(60)
+})
+
+test("after a reconnect, a list whose newest message is no longer loaded is hidden until fetched again", async () => {
+  const transcript = turns(60)
+  const fake = fakeSession("ses_1", transcript, { window: 10 })
+  const { feed } = mount(fake)
+  await settle()
+  expect(feed.model()!.count).toBe(60)
+  fake.setConnected(false)
+  await settle()
+  // While offline another client rewound and sent more than a page of new prompts.
+  transcript.splice(100)
+  transcript.push(...turns(30, "msg_z").map((message) => ({ ...message, time: { created: message.time.created + 5000 } })))
+  fake.setLive(transcript.slice(-10))
+  fake.setConnected(true)
+  expect(feed.model()).toBeUndefined()
+  expect(feed.existing()).toBeUndefined()
+  await settle()
+  expect(feed.model()!.count).toBe(80)
+  expect(feed.existing()!.size).toBe(80)
+})
+
+test("after a reconnect, a list that is still trusted stays shown but does not count as existing until fetched", async () => {
+  const pending = gate()
+  const transcript = turns(60)
+  const fake = fakeSession("ses_1", transcript, { window: 10 })
+  const { feed } = mount(fake)
+  await settle()
+  fake.setConnected(false)
+  await settle()
+  fake.session.server.client.message.list = pending.list
+  fake.setConnected(true)
+  await settle()
+  expect(feed.model()!.count).toBe(60)
+  expect(feed.existing()).toBeUndefined()
+})
+
+test("an app object that throws while a session is set up gives no list, not an exception", async () => {
+  const fake = fakeSession("ses_1", turns(60), { window: 10 })
+  fake.session.server.data.on = () => {
+    throw new Error("changed in a release")
+  }
+  let feed: SessionFeed | undefined
+  expect(() => (feed = mount(fake).feed)).not.toThrow()
+  await settle()
+  expect(() => feed!.model()).not.toThrow()
+})

@@ -59,8 +59,8 @@ No command has a shortcut by default. Assign one in **Settings › Shortcuts**.
 
 ## How it was checked
 
-- `npm test`: 188 simulated tests.
-- `node dev/check.mjs`: 20 checks inside a real OpenCode Desktop 2.5.1 window on Linux, with a disposable profile, a fake model provider and seeded sessions. A helper plugin clicks the squares and reads the result. The gestures are simulated events.
+- `npm test`: 199 simulated tests.
+- `node dev/check.mjs`: 21 checks inside a real OpenCode Desktop 2.5.1 window on Linux, with a disposable profile, a fake model provider and seeded sessions. A helper plugin clicks the squares and reads the result. The gestures are simulated events.
 
 Not checked: use by a person in a real profile, Windows, macOS, light themes, right-to-left languages, remote servers, forked sessions, and any OpenCode version other than 2.5.1.
 

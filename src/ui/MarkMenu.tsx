@@ -6,8 +6,9 @@ export interface MarkMenuProps {
   current: MarkColor | undefined
   colorLabel(color: MarkColor): string
   removeLabel: string
-  /** Distance from the top of the strip, in px. */
-  top: number
+  /** Distance from the top of the strip, or from its bottom when the menu opens upwards, in px. */
+  anchor: number
+  up: boolean
   onPick(color: MarkColor | undefined): void
   onClose(): void
 }
@@ -42,7 +43,7 @@ export function MarkMenu(props: MarkMenuProps): JSX.Element {
   }
 
   return (
-    <div ref={menu} class="wp-menu" role="menu" aria-label={props.label} style={{ "--wp-anchor": `${props.top}px` }} onKeyDown={onKeyDown}>
+    <div ref={menu} class="wp-menu" role="menu" aria-label={props.label} data-up={props.up ? "" : undefined} style={{ "--wp-anchor": `${props.anchor}px` }} onKeyDown={onKeyDown}>
       <For each={MARK_COLORS}>
         {(color) => (
           <button

@@ -19,7 +19,19 @@ export function persisted<T>(initial: T, ready = true) {
   }
 }
 
-export function fakeContext(initial: { session?: any; path?: string }) {
+/** A stored value that has not loaded yet: it has no value, and writes are recorded. */
+export function notLoaded() {
+  const writes: unknown[] = []
+  return {
+    value: undefined as any,
+    ready: () => false,
+    update: (mutate: (draft: any) => void) => void writes.push(mutate),
+    set: (next: unknown) => void writes.push(next),
+    writes,
+  }
+}
+
+export function fakeContext(initial: { session?: any; path?: string; marksReady?: boolean }) {
   const added: { token: unknown; item: any; removed: boolean }[] = []
   const [session, setSession] = createSignal<any>(initial.session)
   const [narrow, setNarrow] = createSignal(false)
@@ -41,7 +53,7 @@ export function fakeContext(initial: { session?: any; path?: string }) {
     stores: {
       prefs,
       marks: (ref: { key: string }) => {
-        if (!marks.has(ref.key)) marks.set(ref.key, persisted({ version: 1, marks: {} }))
+        if (!marks.has(ref.key)) marks.set(ref.key, initial.marksReady === false ? notLoaded() : persisted({ version: 1, marks: {} }))
         return marks.get(ref.key)!
       },
     },

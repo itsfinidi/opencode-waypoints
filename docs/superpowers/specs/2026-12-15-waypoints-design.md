@@ -343,7 +343,8 @@ Consecuencias para el plan:
 `node dev/check.mjs` abre OpenCode Desktop 2.5.1 real con un perfil desechable que carga
 este plugin y un segundo plugin auxiliar, que actúa sobre lo que Waypoints dibuja y
 anota el resultado. Sesiones sembradas con un proveedor de modelos falso: 230 mensajes,
-12 con una compactación, 3, y 2 con un mensaje de solo adjunto. Resultado: 20 de 20.
+12 con una compactación, 3, y 2 con un mensaje de solo adjunto. Resultado: 21 de 21
+(última ejecución tras las correcciones de la revisión final).
 
 | # | Comprobación | Resultado |
 | --- | --- | --- |
@@ -353,6 +354,7 @@ anota el resultado. Sesiones sembradas con un proveedor de modelos falso: 230 me
 | R3b | «↩» vuelve a la misma altura a mitad de una respuesta larga (diferencia de 0 px) | Correcto |
 | R4 | El mismo cuadrado dos veces tras desplazarse, y luego otro distinto | Correcto |
 | R4b | Vista previa con número, hora, texto e inicio de la respuesta | Correcto |
+| R4c | La vista previa de un cuadrado bajo de la tira se abre hacia arriba y queda en pantalla | Correcto |
 | R5 | Marcar en rojo, filtrar con «★», y la marca sigue tras recargar la ventana | Correcto |
 | R6 | Sesión compactada: 12 cuadrados y la línea entre el 6 y el 7 | Correcto |
 | R7 | Rebobinar al 10 deja 9 cuadrados; rehacer devuelve 12 | Correcto |
@@ -376,4 +378,34 @@ Lo que esta comprobación **no** cubre:
 - Sesiones bifurcadas y sesiones con respuestas reales de un modelo (herramientas,
   errores, reintentos).
 - Versiones de OpenCode distintas de la 2.5.1.
+
+## 13. Revisión final y pendientes conocidos (15/12/2026)
+
+Un revisor independiente leyó toda la rama. No encontró fallos críticos. Se corrigió,
+con una prueba que antes fallaba para cada cosa:
+
+- Un salto ya no puede navegar la ventana si la app deja de interceptar el enlace: el
+  clic se anula y se pasa a los comandos de paso.
+- Tras reconectar con el servidor, una lista que ya no encaja con lo cargado se oculta
+  hasta volver a pedirla, y las marcas solo se limpian con una lista recién confirmada.
+- La vista previa y el menú de marcas se abren hacia arriba en la mitad inferior de la tira.
+- Ningún error de un clic o comando llega a la app como excepción o promesa rechazada.
+- Las marcas se cambian una a una en lo guardado, y no se escriben antes de que carguen.
+- Mover la rueda del ratón detiene un salto en curso.
+
+Pendientes menores, sin corregir:
+
+- Con miles de mensajes la tira rehace cálculos en cada fotograma de desplazamiento
+  (medido en simulación: 1 ms por fotograma con 1000 cuadrados, 5 ms con 3000).
+- El texto de cada mensaje se vuelve a recortar cada vez que cambia la lista, y se
+  guardan en memoria los textos de hasta 8 sesiones.
+- El diagnóstico puede decir «missing» para los comandos de paso cuando no llegó a
+  hacer falta ninguno, y para el enlace cuando el usuario interrumpió el salto.
+- «↩» falla con aviso si se estaba leyendo un turno que empezó con una orden de consola.
+- Las fechas de otro año no muestran el año.
+- Accesibilidad: «buscando el mensaje N» solo se anuncia como texto emergente; los
+  cuadrados pendientes no tienen rol; los puntos de color no se distinguen en modo de
+  colores forzados.
+- El modo compacto se decide mal en idiomas de derecha a izquierda.
+- Dos pruebas comprueban el texto de la hoja de estilos, no el resultado en pantalla.
 

@@ -82,19 +82,32 @@ function reached(host: JumpHost, id: MessageID, reach: number): boolean {
  * does. The window's location and history are never written: Desktop routes in memory.
  * The anchor is never cleared either: the app answers that by going to the end of the session.
  */
-function follow(host: JumpHost, sessionKey: string, id: MessageID) {
-  anchors.set(sessionKey, id)
+function follow(host: JumpHost, sessionKey: string, id: MessageID): boolean {
+  const path = host.path()
+  if (typeof path !== "string" || !path.startsWith("/")) return false
   const link = document.createElement("a")
-  link.href = `${host.path()}#${rowID(id)}`
+  link.href = `${path}#${rowID(id)}`
   link.setAttribute("replace", "")
   link.setAttribute("noscroll", "")
   link.hidden = true
+  // If a release stops the app's router from taking the click, the browser must not take
+  // it either: it would navigate the whole window. The window is the last to see the event.
+  let handled = true
+  const guard = (event: Event) => {
+    if (event.defaultPrevented) return
+    event.preventDefault()
+    handled = false
+  }
+  window.addEventListener("click", guard)
   document.body.append(link)
   try {
     link.click()
   } finally {
+    window.removeEventListener("click", guard)
     link.remove()
   }
+  if (handled) anchors.set(sessionKey, id)
+  return handled
 }
 
 /**
@@ -106,11 +119,14 @@ function follow(host: JumpHost, sessionKey: string, id: MessageID) {
  * the navigation does nothing, and the jump goes through a neighbouring message instead.
  * As a last resort it steps with the app's previous/next commands: `steps` is how many
  * of the user's messages the target is after (positive) or before (negative) the one
- * being read.
+ * being read. The user's own scrolling stops a jump.
  */
 export async function jump(host: JumpHost, target: { sessionKey: string; id: MessageID; steps: number }, signal: AbortSignal): Promise<JumpResult> {
   const { sessionKey, id } = target
-  const stopped = () => signal.aborted || host.sessionKey() !== sessionKey
+  let interrupted = false
+  const interrupt = () => (interrupted = true)
+  let watched: HTMLElement | undefined
+  const stopped = () => interrupted || signal.aborted || host.sessionKey() !== sessionKey
 
   /** Waits for the row, puts it under the header, and is true once it has stayed there. */
   const settle = async (ms: number) => {
@@ -144,9 +160,15 @@ export async function jump(host: JumpHost, target: { sessionKey: string; id: Mes
     if (!host.loaded(id) || !host.timeline()) return "failed"
     if (reached(host, id, TOP_REACH)) return "arrived"
 
+    // From here on the view is being moved: the user turning the wheel takes it back.
+    watched = host.timeline()?.viewport
+    watched?.addEventListener("wheel", interrupt, { passive: true })
+    watched?.addEventListener("touchmove", interrupt, { passive: true })
+
+    let linked = true
     if (anchors.get(sessionKey) !== id) {
-      follow(host, sessionKey, id)
-      if (await settle(FIRST_WAIT)) {
+      linked = follow(host, sessionKey, id)
+      if (linked && (await settle(FIRST_WAIT))) {
         health.jumpLink = "ok"
         return "arrived"
       }
@@ -155,12 +177,10 @@ export async function jump(host: JumpHost, target: { sessionKey: string; id: Mes
 
     // The anchor is, or seems to be, on this message already: go there from next door.
     const neighbour = host.neighbour(id)
-    if (neighbour !== undefined && host.loaded(neighbour)) {
-      follow(host, sessionKey, neighbour)
+    if (linked && neighbour !== undefined && host.loaded(neighbour) && follow(host, sessionKey, neighbour)) {
       await sleep(HOP_GAP)
       if (stopped()) return "cancelled"
-      follow(host, sessionKey, id)
-      if (await settle(HOP_WAIT)) {
+      if (follow(host, sessionKey, id) && (await settle(HOP_WAIT))) {
         health.jumpLink = "ok"
         return "arrived"
       }
@@ -183,5 +203,8 @@ export async function jump(host: JumpHost, target: { sessionKey: string; id: Mes
     return arrived ? "arrived" : "failed"
   } catch {
     return signal.aborted ? "cancelled" : "failed"
+  } finally {
+    watched?.removeEventListener("wheel", interrupt)
+    watched?.removeEventListener("touchmove", interrupt)
   }
 }
