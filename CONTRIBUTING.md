@@ -68,7 +68,16 @@ own home, configuration, database and background service on a free port.
   plugin acts on what Waypoints draws and writes the result to the profile.
 
 It needs Linux and OpenCode Desktop at `/opt/OpenCode/ai.opencode` (set
-`WAYPOINTS_DESKTOP` for another path). Gestures are simulated events. Report
+`WAYPOINTS_DESKTOP` for another path). The test window must stay visible on an
+unlocked screen: a window the system is not drawing gets no animation frames
+and the app does not scroll in it, so the check stops with `NOT_DRAWN` instead
+of reporting failures. Gestures are simulated events.
+
+`node dev/check.mjs --via installer`, `--via github:itsfinidi/opencode-waypoints#v<version>`
+and `--via opencode-waypoints --tarball <archive>` first put Waypoints into the
+profile the way a user would (the local installer, a Git specifier, or npm from
+a throwaway local registry that serves the packed archive) and then run the
+same checks on that copy. Report
 what was run in the real app separately from the simulated tests, and say what
 was not checked.
 

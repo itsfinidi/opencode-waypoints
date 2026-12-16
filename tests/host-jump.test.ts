@@ -101,7 +101,11 @@ test("falls back to stepping when links do not bring the row", async () => {
   const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(20), steps: 16 }, never()))
   expect(result).toBe("arrived")
   expect(fake.clicks).toEqual([link(20), link(21), link(20)])
-  expect(fake.commands).toEqual(Array(16).fill("message.next"))
+  // Stepping stops once the row is mounted; it is then put in place directly.
+  expect(fake.commands.length).toBeGreaterThan(0)
+  expect(fake.commands.length).toBeLessThanOrEqual(16)
+  expect(new Set(fake.commands)).toEqual(new Set(["message.next"]))
+  expect(fake.numberInView()).toBe(20)
   expect(health.jumpLink).toBe("missing")
   expect(health.commands).toBe("ok")
 })
@@ -110,7 +114,9 @@ test("steps backwards for an earlier message", async () => {
   const fake = make({ followsLinks: false, stepsMove: true, scrollTop: 19 * 155 })
   const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(7), steps: -13 }, never()))
   expect(result).toBe("arrived")
-  expect(fake.commands).toEqual(Array(13).fill("message.previous"))
+  expect(fake.commands.length).toBeLessThanOrEqual(13)
+  expect(new Set(fake.commands)).toEqual(new Set(["message.previous"]))
+  expect(fake.numberInView()).toBe(7)
 })
 
 test("gives up as failed after the step limit", async () => {
@@ -202,7 +208,9 @@ test("a link the app does not handle never navigates the window, and the jump st
   expect(result).toBe("arrived")
   expect(fake.unhandled).toEqual([`${PATH}#message-${id(20)}`])
   expect(prevented).toEqual([true])
-  expect(fake.commands).toEqual(Array(16).fill("message.next"))
+  expect(fake.commands.length).toBeLessThanOrEqual(16)
+  expect(new Set(fake.commands)).toEqual(new Set(["message.next"]))
+  expect(fake.numberInView()).toBe(20)
   expect(health.jumpLink).toBe("missing")
 })
 
@@ -223,4 +231,14 @@ test("the user's own scrolling stops a jump instead of fighting it", async () =>
   expect(await finish(pending)).toBe("cancelled")
   expect(fake.commands).toEqual([])
   expect(fake.clicks).toEqual([link(26)])
+})
+
+test("stops stepping and puts the row in place as soon as the app has mounted it", async () => {
+  // The app accepted the link without scrolling, so its previous/next commands start from the target.
+  const fake = make({ followsLinks: false, stepsFromAnchor: true, scrollTop: 29 * 155 })
+  const result = await finish(jump(fake.host, { sessionKey: KEY, id: id(3), steps: -27 }, never()))
+  expect(result).toBe("arrived")
+  expect(fake.commands).toEqual(["message.previous"])
+  expect(fake.numberInView()).toBe(3)
+  expect(health.commands).toBe("ok")
 })

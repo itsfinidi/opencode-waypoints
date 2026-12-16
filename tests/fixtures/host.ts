@@ -23,6 +23,8 @@ export interface FakeHostOptions {
   stepsMove?: boolean
   /** What the step commands return. */
   stepsReturn?: boolean
+  /** The step commands move from the message the anchor is on, as the app does after it accepted a link it did not scroll to. */
+  stepsFromAnchor?: boolean
   scrollTop?: number
 }
 
@@ -46,6 +48,7 @@ export function fakeHost(options: FakeHostOptions = {}) {
   const unhandled: string[] = []
   const commands: string[] = []
   let loads = 0
+  let cursor: number | undefined
   let onLoad: (() => void) | undefined
 
   /** Mounts only the rows near the viewport, as the virtual list does. */
@@ -81,7 +84,11 @@ export function fakeHost(options: FakeHostOptions = {}) {
     run(command) {
       commands.push(command)
       if (options.stepsReturn === false) return false
-      if (options.stepsMove) show(Math.max(1, Math.min(count, numberInView() + (command === "message.next" ? 1 : -1))))
+      const delta = command === "message.next" ? 1 : -1
+      if (options.stepsFromAnchor) {
+        cursor = Math.max(1, Math.min(count, (cursor ?? ids.indexOf(anchor.replace("message-", "")) + 1) + delta))
+        show(cursor)
+      } else if (options.stepsMove) show(Math.max(1, Math.min(count, numberInView() + delta)))
       return true
     },
     loaded: (target) => ids.indexOf(target) >= firstLoaded,
