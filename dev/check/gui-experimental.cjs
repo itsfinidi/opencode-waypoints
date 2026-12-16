@@ -121,7 +121,8 @@ function setup(ctx) {
   const drawn = (number) => squares().find((button) => button.textContent === String(number))
   // The last message always shows, so its number is how many the strip knows about.
   const count = () => Number(squares().at(-1)?.textContent ?? 0)
-  const shown = () => [...document.querySelectorAll(".wp-list > *")].map((element) => (element.matches('[role="separator"]') ? "═" : element.textContent)).join(" ")
+  // A day line takes no room in the strip, so the checks that count what it draws leave it out.
+  const shown = () => [...document.querySelectorAll(".wp-list > *")].map((element) => (element.matches(".wp-day") ? "┄" : element.matches('[role="separator"]') ? "═" : element.textContent)).join(" ")
   // The square of a message. When the strip hides it, presses the gap over it until it shows, as a user would.
   const square = (number) => {
     for (let presses = 0; presses < 60 && !drawn(number); presses++)
@@ -294,7 +295,7 @@ function setup(ctx) {
       await wait(100)
       const pressed = shown()
       await report.shot("R4e-window")
-      return { ok: event.defaultPrevented && wheeled !== before && pressed !== wheeled && /\d+/.test(label ?? "") && document.querySelectorAll(".wp-list > *").length === 9, before, wheeled, pressed, label }
+      return { ok: event.defaultPrevented && wheeled !== before && pressed !== wheeled && /\d+/.test(label ?? "") && document.querySelectorAll(".wp-list > :not(.wp-day)").length === 9, before, wheeled, pressed, label }
     })
 
     await step("R4f the arrows reach a message the strip was hiding", async () => {
@@ -392,7 +393,7 @@ function setup(ctx) {
       await open(input.compacted)
       await until(() => (count() >= 12 ? true : undefined), 10000)
       compacted = (await users()).map((message) => message.id)
-      const separator = rail().querySelector('[role="separator"]')
+      const separator = rail().querySelector(".wp-compaction")
       await report.shot("R6-compacted")
       return { ok: count() === 12 && separator?.previousElementSibling?.textContent === "6" && separator?.nextElementSibling?.textContent === "7", squares: count(), before: separator?.previousElementSibling?.textContent, after: separator?.nextElementSibling?.textContent, title: separator?.getAttribute("title") }
     })
@@ -583,7 +584,7 @@ function setup(ctx) {
       await until(() => document.querySelector(".wp-preview"), 2000)
       await wait(300)
       await report.shot("readme")
-      return { ok: count() === 10 && !!document.querySelector("button.wp-gap") && !!document.querySelector(".wp-preview") && !!rail().querySelector('[role="separator"]'), locale: ctx.locale.locale(), squares: count(), marks: squares().filter((button) => button.dataset.mark).length }
+      return { ok: count() === 10 && !!document.querySelector("button.wp-gap") && !!document.querySelector(".wp-preview") && !!rail().querySelector(".wp-compaction"), locale: ctx.locale.locale(), squares: count(), marks: squares().filter((button) => button.dataset.mark).length }
     })
     result.finished = new Date().toISOString()
     await save(true)
