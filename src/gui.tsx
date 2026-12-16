@@ -259,9 +259,11 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
         <span ref={anchor} hidden />
         <Show when={visible()}>
           {(view) => {
+            // The list alone: what `view` gives changes with every scrolled frame, because the strip's place is in it.
+            const list = createMemo(() => view().list)
             // A memo: the strip reads its rows again each time the message being read changes.
             const rows = createMemo(() => {
-              const items = visibleItems(view().list, marks(), onlyMarked())
+              const items = visibleItems(list(), marks(), onlyMarked())
               // Without days rather than without a strip, should finding them ever fail.
               return attempt(() => withDays(items, dayOf)) ?? items
             })

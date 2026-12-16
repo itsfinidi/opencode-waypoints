@@ -10,6 +10,17 @@ import { fakeContext } from "./fixtures/ctx"
 import { assistant, fakeSession, user } from "./fixtures/server"
 import { makeTimeline, turns as rows } from "./fixtures/timeline"
 
+// Counts how often the day rows are worked out. The real function still does the work.
+const days = vi.hoisted(() => ({ calls: 0 }))
+vi.mock("../src/model/days", async (original) => {
+  const real = await original<typeof import("../src/model/days")>()
+  const withDays: typeof real.withDays = (items, dayOf) => {
+    days.calls++
+    return real.withDays(items, dayOf)
+  }
+  return { ...real, withDays }
+})
+
 const PATH = "/server/c2lkZWNhcg/session/ses_1"
 const id = (number: number) => `msg_${String(number).padStart(3, "0")}`
 /** One prompt at each of `times`, each with its reply. */
@@ -285,6 +296,36 @@ test("the preview of a message of another year says the year", async () => {
   expect(head).toContain("#1")
   expect(head).toContain("Jun 10")
   expect(head).toContain("2001")
+})
+
+test("the day rows are worked out again only when the list, the marks or the filter change", async () => {
+  // Twelve messages over two days, enough of them for the conversation to scroll.
+  const times = Array.from({ length: 12 }, (_, index) => at(2026, 11, index < 6 ? 15 : 16, 10, index))
+  const { square, rail, fixture, fake } = await open({ times })
+  expect(rail()!.querySelectorAll(".wp-day")).toHaveLength(1)
+
+  // Every scrolled frame measures the strip's place again and may change the message being read.
+  let before = days.calls
+  for (const top of [100, 200, 300, 400, 500]) {
+    fixture.scrollTop = top
+    fixture.viewport.dispatchEvent(new Event("scroll"))
+    await vi.advanceTimersByTimeAsync(50)
+  }
+  expect(fixture.scrollTop).toBe(500)
+  expect(days.calls).toBe(before)
+
+  square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+  rail()!.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+  expect(days.calls).toBeGreaterThan(before)
+
+  before = days.calls
+  rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
+  expect(days.calls).toBeGreaterThan(before)
+
+  before = days.calls
+  fake.setLive([...transcriptAt(times), user(id(13), at(2026, 11, 17, 10), "prompt 13")])
+  await vi.advanceTimersByTimeAsync(50)
+  expect(days.calls).toBeGreaterThan(before)
 })
 
 test("removing the last mark brings every square back", async () => {
