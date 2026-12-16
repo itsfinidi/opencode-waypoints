@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — not released yet
+## [0.1.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.1.0) — Numbered squares for the messages you sent
 
 The first version, for OpenCode Desktop 2.5.1 or later.
 

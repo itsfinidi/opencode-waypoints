@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
+  <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
   <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
@@ -28,33 +29,36 @@ Long session, and the thing you asked an hour ago is somewhere far above? This u
 
 *Sample session. The highlighted square is the message being read; the coloured edge is a mark.*
 
-## Install
-
-This is a preview of 0.1.0. There is no numbered release and no npm package yet, so the command below installs the current `main` branch.
+## Install · v0.1.0
 
 ### Desktop
 
-One global entry in `opencode.json(c)` adds the plugin to every window. If you are switching from a local copy, remove its path from `opencode.json(c)` first.
+Choose **one** command. One global entry in `opencode.json(c)` adds the plugin to every window. If you are switching from a local copy, remove its path from `opencode.json(c)` first.
 
-**GitHub**
+**[npm](https://www.npmjs.com/package/opencode-waypoints)**
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints
+opencode plugin add opencode-waypoints
 ```
 
-To uninstall, replace `add` with `remove`:
-
+**GitHub** (pinned to this release)
 ```sh
-opencode plugin remove github:itsfinidi/opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.1.0
 ```
 
-To get a newer version, remove the entry and add it again.
+To uninstall, replace `add` with `remove` in the command you used. The npm entry stays on the version it installed until you update it:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### Local alternative
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/heads/main.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.1.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.1.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -140,7 +144,7 @@ OpenCode has no public way to scroll to a message or to draw beside the conversa
 
 ## Project activity
 
-[Changelog](CHANGELOG.md) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
+[Changelog](CHANGELOG.md) · [Releases](https://github.com/itsfinidi/opencode-waypoints/releases) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
 
 [![Star History](https://api.star-history.com/svg?repos=itsfinidi/opencode-waypoints&type=Date)](https://star-history.com/#itsfinidi/opencode-waypoints&Date)
 

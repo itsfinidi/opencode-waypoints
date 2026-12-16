@@ -61,13 +61,26 @@ test.each(Object.entries(guides))("guide %s quotes the interface as its reader s
   expect(guide).toContain(`**${app[locale].newTimeline}**`)
 })
 
-test("the guides promise nothing that is not there yet", () => {
-  // Until 0.1.0 is released there is no tag, release or npm package to install from.
+test("every versioned item of the guides names the version of the package", () => {
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
   for (const code of Object.keys(guides)) {
     const guide = text(code)
-    expect(guide, file(code)).not.toMatch(/opencode plugin add opencode-waypoints\b/)
-    expect(guide, file(code)).not.toMatch(/#v\d|refs\/tags|releases\/(latest|tag|download)/)
+    const name = file(code)
+    expect(guide.match(/^## .*$/m)[0], name).toMatch(new RegExp(` · v${version.replaceAll(".", "\\.")}$`))
+    expect(guide, name).toContain(`opencode plugin add github:itsfinidi/opencode-waypoints#v${version}\n`)
+    expect(guide, name).toContain(`/archive/refs/tags/v${version}.zip`)
+    expect(guide, name).toContain(`git clone --branch v${version} https://github.com/itsfinidi/opencode-waypoints.git`)
+    expect(guide, name).toMatch(/^opencode plugin add opencode-waypoints$/m)
+    expect(guide, name).toMatch(/^opencode plugin update opencode-waypoints$/m)
+    // No other version, and nothing that installs an unpinned branch.
+    expect([...new Set(guide.match(/\bv\d+\.\d+\.\d+\b/g))], name).toEqual([`v${version}`])
+    expect(guide, name).not.toMatch(/refs\/heads|opencode-waypoints\n```\n\n.*main/)
   }
+})
+
+test("the changelog opens with the version of the package", () => {
+  const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
+  expect(readFileSync(join(root, "CHANGELOG.md"), "utf8")).toContain(`\n## [${version}](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v${version}) — `)
 })
 
 test("the interface languages the guides name are the dictionaries that exist", () => {

@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
+  <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
   <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
@@ -28,33 +29,36 @@
 
 *サンプルのセッション。強調表示されたマスが読んでいるメッセージで、色の付いた縁がマークです。*
 
-## インストール
-
-これは 0.1.0 のプレビューです。番号付きのリリースも npm パッケージもまだないため、下のコマンドは現在の `main` ブランチをインストールします。
+## インストール · v0.1.0
 
 ### デスクトップ
 
-`opencode.json(c)` のグローバル設定 1 件で、すべてのウィンドウにプラグインが追加されます。ローカル版から切り替える場合は、先に `opencode.json(c)` からそのパスを削除してください。
+次のコマンドの**どちらか一方**を実行します。`opencode.json(c)` のグローバル設定 1 件で、すべてのウィンドウにプラグインが追加されます。ローカル版から切り替える場合は、先に `opencode.json(c)` からそのパスを削除してください。
 
-**GitHub**
+**[npm](https://www.npmjs.com/package/opencode-waypoints)**
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints
+opencode plugin add opencode-waypoints
 ```
 
-アンインストールするには、`add` を `remove` に置き換えます：
-
+**GitHub** (このリリースに固定)
 ```sh
-opencode plugin remove github:itsfinidi/opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.1.0
 ```
 
-新しいバージョンを入手するには、設定項目を削除してから追加し直します。
+アンインストールするには、使用したコマンドの `add` を `remove` に置き換えます。npm の設定項目は、更新するまでインストールしたバージョンのままです：
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+GitHub の設定項目を新しいリリースに切り替えるには、削除してから新しいタグを追加します。
 
 ### ローカルインストール
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/heads/main.zip) を常設のフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.1.0.zip) を常設のフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
 
    ```sh
-   git clone https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.1.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. そのフォルダーでインストーラーを実行します（Node.js 24 以降）。プレビューを確認して確定します。
@@ -140,7 +144,7 @@ OpenCode には、メッセージまでスクロールしたり会話の横に�
 
 ## プロジェクトの動向
 
-[変更履歴](CHANGELOG.md) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
+[変更履歴](CHANGELOG.md) · [Releases](https://github.com/itsfinidi/opencode-waypoints/releases) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
 
 [![Star History](https://api.star-history.com/svg?repos=itsfinidi/opencode-waypoints&type=Date)](https://star-history.com/#itsfinidi/opencode-waypoints&Date)
 
