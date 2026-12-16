@@ -29,7 +29,7 @@
 
 *サンプルのセッション。強調表示されたマスが読んでいるメッセージで、色の付いたマスがマークです。*
 
-## インストール · v0.2.0
+## インストール · v0.2.1
 
 ### デスクトップ
 
@@ -42,7 +42,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (このリリースに固定)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 ```
 
 アンインストールするには、使用したコマンドの `add` を `remove` に置き換えます。npm の設定項目は、更新するまでインストールしたバージョンのままです：
@@ -55,10 +55,10 @@ GitHub の設定項目を新しいリリースに切り替えるには、削除�
 
 ### ローカルインストール
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.0.zip) を常設のフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip) を常設のフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
 
    ```sh
-   git clone --branch v0.2.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. そのフォルダーでインストーラーを実行します（Node.js 24 以降）。プレビューを確認して確定します。

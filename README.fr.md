@@ -29,7 +29,7 @@ Longue session, et ce que vous avez demandé il y a une heure se trouve quelque 
 
 *Session d’exemple. Le carré mis en évidence est le message en cours de lecture ; les carrés colorés sont des marques.*
 
-## Installation · v0.2.0
+## Installation · v0.2.1
 
 ### Desktop
 
@@ -42,7 +42,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (figé sur cette version)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 ```
 
 Pour désinstaller, remplacez `add` par `remove` dans la commande utilisée. L’entrée npm reste sur la version installée jusqu’à ce que vous la mettiez à jour :
@@ -55,10 +55,10 @@ Pour passer une entrée GitHub à une version plus récente, retirez-la puis ajo
 
 ### Alternative locale
 
-1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.0.zip) dans un dossier permanent ou clonez le dépôt. Le plugin compilé est inclus ; aucune installation avec npm n’est nécessaire.
+1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip) dans un dossier permanent ou clonez le dépôt. Le plugin compilé est inclus ; aucune installation avec npm n’est nécessaire.
 
    ```sh
-   git clone --branch v0.2.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Dans ce dossier, lancez l’installateur (Node.js 24 ou plus récent). Vérifiez l’aperçu et confirmez.
