@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
+  <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
   <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
@@ -28,33 +29,36 @@
 
 *示例会话。高亮的方块是正在阅读的消息；带颜色的边缘是标记。*
 
-## 安装
-
-这是 0.1.0 的预览版。目前还没有带版本号的发布，也没有 npm 包，所以下面的命令安装的是当前的 `main` 分支。
+## 安装 · v0.1.0
 
 ### 桌面端
 
-只需在 `opencode.json(c)` 中添加一个全局配置项，即可为每个窗口添加此插件。如果之前使用的是本地副本，请先从 `opencode.json(c)` 中移除其路径。
+**任选一条命令**。只需在 `opencode.json(c)` 中添加一个全局配置项，即可为每个窗口添加此插件。如果之前使用的是本地副本，请先从 `opencode.json(c)` 中移除其路径。
 
-**GitHub**
+**[npm](https://www.npmjs.com/package/opencode-waypoints)**
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints
+opencode plugin add opencode-waypoints
 ```
 
-卸载时，将 `add` 换成 `remove`：
-
+**GitHub** (固定为此版本)
 ```sh
-opencode plugin remove github:itsfinidi/opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.1.0
 ```
 
-要获取更新的版本，请先移除该配置项，再重新添加。
+卸载时，将之前命令中的 `add` 换成 `remove`。npm 配置项会保持安装时的版本，直到你更新它：
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+要将 GitHub 配置项切换到更新的版本，请先移除它，再添加新标签。
 
 ### 本地安装
 
-1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/heads/main.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需用 npm 安装。
+1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.1.0.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需用 npm 安装。
 
    ```sh
-   git clone https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.1.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 在该文件夹中运行安装程序（需要 Node.js 24 或更高版本）。检查预览后确认。
@@ -140,7 +144,7 @@ OpenCode 没有公开的方式来滚动到某条消息或在对话旁边绘制�
 
 ## 项目动态
 
-[更新日志](CHANGELOG.md) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
+[更新日志](CHANGELOG.md) · [Releases](https://github.com/itsfinidi/opencode-waypoints/releases) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
 
 [![Star History](https://api.star-history.com/svg?repos=itsfinidi/opencode-waypoints&type=Date)](https://star-history.com/#itsfinidi/opencode-waypoints&Date)
 

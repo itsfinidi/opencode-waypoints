@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
+  <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
   <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
@@ -28,33 +29,36 @@ Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo wei
 
 *Beispielsitzung. Das hervorgehobene Quadrat ist die Nachricht, die gerade gelesen wird; der farbige Rand ist eine Markierung.*
 
-## Installation
-
-Dies ist eine Vorschau auf 0.1.0. Es gibt noch kein nummeriertes Release und kein npm-Paket, daher installiert der Befehl unten den aktuellen Branch `main`.
+## Installation · v0.1.0
 
 ### Desktop
 
-Ein globaler Eintrag in `opencode.json(c)` fügt das Plugin jedem Fenster hinzu. Entferne bei einem Wechsel von einer lokalen Kopie zuerst deren Pfad aus `opencode.json(c)`.
+Wähle **einen der beiden Befehle**. Ein globaler Eintrag in `opencode.json(c)` fügt das Plugin jedem Fenster hinzu. Entferne bei einem Wechsel von einer lokalen Kopie zuerst deren Pfad aus `opencode.json(c)`.
 
-**GitHub**
+**[npm](https://www.npmjs.com/package/opencode-waypoints)**
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints
+opencode plugin add opencode-waypoints
 ```
 
-Ersetze zum Deinstallieren `add` durch `remove`:
-
+**GitHub** (auf diese Version festgelegt)
 ```sh
-opencode plugin remove github:itsfinidi/opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.1.0
 ```
 
-Für eine neuere Version entfernst du den Eintrag und fügst ihn erneut hinzu.
+Ersetze zum Deinstallieren `add` durch `remove` im verwendeten Befehl. Der npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+Um einen GitHub-Eintrag auf eine neuere Version umzustellen, entferne ihn und füge das neue Tag hinzu.
 
 ### Lokale Alternative
 
-1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/heads/main.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
+1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.1.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
 
    ```sh
-   git clone https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.1.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Führe in diesem Ordner das Installationsprogramm aus (Node.js 24 oder neuer). Prüfe die Vorschau und bestätige.
@@ -140,7 +144,7 @@ OpenCode bietet keinen öffentlichen Weg, zu einer Nachricht zu scrollen oder ne
 
 ## Projektaktivität
 
-[Änderungsverlauf](CHANGELOG.md) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
+[Änderungsverlauf](CHANGELOG.md) · [Releases](https://github.com/itsfinidi/opencode-waypoints/releases) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
 
 [![Star History](https://api.star-history.com/svg?repos=itsfinidi/opencode-waypoints&type=Date)](https://star-history.com/#itsfinidi/opencode-waypoints&Date)
 

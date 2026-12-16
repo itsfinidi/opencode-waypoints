@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
+  <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
   <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
@@ -28,33 +29,36 @@
 
 *예시 세션. 강조된 사각형이 지금 읽고 있는 메시지이고, 색이 있는 가장자리가 마크입니다.*
 
-## 설치
-
-0.1.0의 미리 보기 버전입니다. 아직 번호가 붙은 릴리스도 npm 패키지도 없으므로, 아래 명령은 현재 `main` 브랜치를 설치합니다.
+## 설치 · v0.1.0
 
 ### 데스크톱
 
-`opencode.json(c)`의 전역 항목 하나로 모든 창에 플러그인이 추가됩니다. 로컬 사본에서 전환할 때는 먼저 `opencode.json(c)`에서 해당 경로를 제거하세요.
+다음 명령 중 **하나만** 실행하세요. `opencode.json(c)`의 전역 항목 하나로 모든 창에 플러그인이 추가됩니다. 로컬 사본에서 전환할 때는 먼저 `opencode.json(c)`에서 해당 경로를 제거하세요.
 
-**GitHub**
+**[npm](https://www.npmjs.com/package/opencode-waypoints)**
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints
+opencode plugin add opencode-waypoints
 ```
 
-제거하려면 `add`를 `remove`로 바꾸세요:
-
+**GitHub** (이 릴리스에 고정)
 ```sh
-opencode plugin remove github:itsfinidi/opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.1.0
 ```
 
-새 버전을 받으려면 항목을 제거한 다음 다시 추가하세요.
+제거하려면 사용한 명령에서 `add`를 `remove`로 바꾸세요. npm 항목은 업데이트할 때까지 설치된 버전에 머무릅니다:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+GitHub 항목을 새 릴리스로 바꾸려면 항목을 제거하고 새 태그를 추가하세요.
 
 ### 로컬 설치
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/heads/main.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 npm으로 설치할 필요가 없습니다.
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.1.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 npm으로 설치할 필요가 없습니다.
 
    ```sh
-   git clone https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.1.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 해당 폴더에서 설치 프로그램을 실행하세요(Node.js 24 이상). 미리 보기를 확인한 후 확정하세요.
@@ -140,7 +144,7 @@ OpenCode에는 특정 메시지로 스크롤하거나 대화 옆에 무언가를
 
 ## 프로젝트 활동
 
-[변경 기록](CHANGELOG.md) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
+[변경 기록](CHANGELOG.md) · [Releases](https://github.com/itsfinidi/opencode-waypoints/releases) · [Commits](https://github.com/itsfinidi/opencode-waypoints/commits/main/) · [Pulse](https://github.com/itsfinidi/opencode-waypoints/pulse) · [★](https://github.com/itsfinidi/opencode-waypoints/stargazers)
 
 [![Star History](https://api.star-history.com/svg?repos=itsfinidi/opencode-waypoints&type=Date)](https://star-history.com/#itsfinidi/opencode-waypoints&Date)
 
