@@ -9,53 +9,54 @@
   --wp-on-mark: #fff;
 }
 
+/* The strip takes the whole height of the reading area and centres its block in it.
+   Only the block takes the pointer: what is above and below stays clickable. */
 .wp-rail {
   position: fixed;
   top: var(--wp-top);
-  right: var(--wp-right);
-  max-height: var(--wp-height);
+  left: var(--wp-left);
+  height: var(--wp-height);
   /* Under the app's dialogs (50 and up) and its composer (70). */
   z-index: 40;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  width: 28px;
-  font: 600 11px/1 var(--font-family-sans, system-ui, sans-serif);
+  justify-content: safe center;
+  width: 24px;
+  pointer-events: none;
+  font: 600 10px/1 var(--font-family-sans, system-ui, sans-serif);
   font-variant-numeric: tabular-nums;
   color: var(--v2-text-text-muted, #8a8a8a);
-  --wp-square: 26px;
+  --wp-square: 22px;
 }
-.wp-rail[data-side=left] {
-  right: auto;
-  left: var(--wp-left);
+/* Right-to-left interfaces: on the other side of the conversation. */
+.wp-rail[data-side=right] {
+  left: auto;
+  right: var(--wp-right);
 }
 /* No free margin beside the text: smaller and see-through until the pointer comes. */
 .wp-rail[data-compact] {
-  --wp-square: 20px;
-  width: 22px;
-  font-size: 10px;
+  --wp-square: 18px;
+  width: 20px;
+  font-size: 9px;
+}
+.wp-rail[data-compact] .wp-block {
   opacity: 0.45;
   transition: opacity 120ms;
 }
-.wp-rail[data-compact]:hover,
-.wp-rail[data-compact]:focus-within {
+.wp-rail[data-compact]:hover .wp-block,
+.wp-rail[data-compact]:focus-within .wp-block {
   opacity: 1;
 }
 
+.wp-block,
 .wp-list {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding: 1px;
 }
-.wp-list::-webkit-scrollbar {
-  display: none;
+.wp-block {
+  pointer-events: auto;
 }
 
 .wp-square {
@@ -86,19 +87,47 @@
   border-color: var(--v2-text-text-base, #e6e6e6);
   color: var(--v2-background-bg-base, #141414);
 }
-/* A mark is a bar on the outer edge, so it shows on the active square too. */
+/* A mark fills the square. The one being read keeps its mark and gets a ring around it. */
 .wp-square[data-mark] {
-  box-shadow: inset -4px 0 0 var(--wp-mark-color);
+  background: var(--wp-mark-color);
   border-color: var(--wp-mark-color);
+  color: var(--wp-on-mark);
 }
-.wp-rail[data-side=left] .wp-square[data-mark] {
-  box-shadow: inset 4px 0 0 var(--wp-mark-color);
+.wp-square[data-mark]:hover {
+  color: var(--wp-on-mark);
+  border-color: var(--v2-text-text-base, #e6e6e6);
+}
+.wp-square[data-mark][aria-current="true"] {
+  box-shadow: 0 0 0 1.5px var(--v2-background-bg-base, #141414), 0 0 0 3px var(--v2-text-text-base, #e6e6e6);
 }
 .wp-square[data-mark="red"] { --wp-mark-color: var(--wp-red); }
 .wp-square[data-mark="orange"] { --wp-mark-color: var(--wp-orange); }
 .wp-square[data-mark="green"] { --wp-mark-color: var(--wp-green); }
 .wp-square[data-mark="blue"] { --wp-mark-color: var(--wp-blue); }
 .wp-square[data-mark="purple"] { --wp-mark-color: var(--wp-purple); }
+
+/* A run of hidden messages: no frame, so it does not read as a message. */
+.wp-gap {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--wp-square);
+  height: var(--wp-square);
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.wp-gap:hover {
+  color: var(--v2-text-text-base, #e6e6e6);
+  background: var(--v2-background-bg-layer-02, rgba(128, 128, 128, 0.12));
+}
+.wp-gap:focus-visible {
+  outline: 2px solid var(--v2-border-border-focus, #5b9dff);
+  outline-offset: 1px;
+}
 
 .wp-seeking {
   animation: wp-pulse 0.9s ease-in-out infinite;
@@ -110,7 +139,7 @@
 }
 .wp-back,
 .wp-filter {
-  font-size: 13px;
+  font-size: 12px;
 }
 .wp-filter[aria-pressed="true"] {
   color: var(--v2-text-text-base, #e6e6e6);
@@ -132,7 +161,7 @@
 .wp-menu {
   position: absolute;
   top: var(--wp-anchor);
-  right: calc(100% + 8px);
+  left: calc(100% + 8px);
   box-sizing: border-box;
   border: 1px solid var(--v2-border-border-base, rgba(128, 128, 128, 0.35));
   border-radius: 8px;
@@ -146,10 +175,10 @@
   top: auto;
   bottom: var(--wp-anchor);
 }
-.wp-rail[data-side=left] .wp-preview,
-.wp-rail[data-side=left] .wp-menu {
-  right: auto;
-  left: calc(100% + 8px);
+.wp-rail[data-side=right] .wp-preview,
+.wp-rail[data-side=right] .wp-menu {
+  left: auto;
+  right: calc(100% + 8px);
 }
 .wp-preview {
   width: max-content;
@@ -186,6 +215,7 @@
 }
 
 .wp-menu {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 6px;

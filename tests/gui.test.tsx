@@ -46,7 +46,13 @@ async function open(options: { prompts?: number; active?: boolean; followsLinks?
   cleanups.push(disposeSlot)
   await vi.advanceTimersByTimeAsync(50)
   const rail = () => document.querySelector<HTMLElement>(".wp-rail")
-  const square = (number: number) => [...document.querySelectorAll<HTMLButtonElement>("button.wp-waypoint")].find((button) => button.textContent === String(number))!
+  const drawn = (number: number) => [...document.querySelectorAll<HTMLButtonElement>("button.wp-waypoint")].find((button) => button.textContent === String(number))
+  /** The square of a message. When the strip hides it, presses the gap over it until it shows, as a user would. */
+  const square = (number: number) => {
+    for (let presses = 0; presses < 20 && !drawn(number); presses++)
+      [...document.querySelectorAll<HTMLButtonElement>("button.wp-gap")].find((gap) => Number(gap.dataset.from) <= number && number <= Number(gap.dataset.to))?.click()
+    return drawn(number)!
+  }
   const numbers = () => {
     const dynamic = env.of(Style).find((item) => typeof item === "function")
     return dynamic()
@@ -79,7 +85,7 @@ test("registers one header slot, two styles, three commands and one settings sec
 test("shows a numbered square per message of the session", async () => {
   const { rail, square } = await open()
   expect(rail()).not.toBeNull()
-  expect(document.querySelectorAll("button.wp-waypoint")).toHaveLength(12)
+  expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("1 2 3 4 5 6 7 … 12")
   expect(square(1).getAttribute("aria-label")).toBe("Message 1: prompt 1")
   expect(rail()!.style.getPropertyValue("--wp-top")).toBe("116px")
 })
@@ -215,7 +221,7 @@ test("removing the last mark brings every square back", async () => {
   rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
   square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
   rail()!.querySelector<HTMLButtonElement>(".wp-remove")!.click()
-  expect(document.querySelectorAll("button.wp-waypoint")).toHaveLength(12)
+  expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("1 2 3 4 5 6 7 … 12")
   expect(rail()!.querySelector(".wp-filter")).toBeNull()
 })
 

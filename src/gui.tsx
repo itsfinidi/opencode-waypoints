@@ -266,7 +266,7 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
                 active={active()}
                 box={view().place}
                 compact={view().place.room < ROOM_NEEDED}
-                rtl={attempt(() => ctx.locale.direction()) === "rtl"}
+                side={attempt(() => ctx.locale.direction()) === "rtl" ? "right" : "left"}
                 canGoBack={stack().length > 0}
                 hasMarks={hasMarks()}
                 onlyMarked={onlyMarked()}

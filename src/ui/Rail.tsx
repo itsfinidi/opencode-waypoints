@@ -2,12 +2,19 @@ import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show
 import type { RailBox } from "../host/timeline"
 import type { MarkColor, Marks } from "../model/marks"
 import type { Item, MessageID } from "../model/types"
+import { clampFocus, slotsFor, windowItems, type Entry } from "../model/window"
 import { MarkMenu } from "./MarkMenu"
 import { Preview } from "./Preview"
 import { Square } from "./Square"
 
 /** How long the pointer rests on a square before its preview shows, in ms. */
 export const PREVIEW_DELAY = 150
+/** Side of a square and the space between two, in px. The stylesheet uses the same values. */
+const SQUARE = 22
+const COMPACT_SQUARE = 18
+const SPACE = 4
+/** How far the wheel turns over the strip to move the window by one message, in px. */
+const WHEEL_STEP = 40
 
 export interface RailProps {
   /** What to show, already filtered: waypoints, compaction marks and pending prompts. */
@@ -18,8 +25,8 @@ export interface RailProps {
   box: RailBox
   /** No free margin beside the text: smaller squares, see-through until hovered. */
   compact: boolean
-  /** Right-to-left interface: the strip goes on the left. */
-  rtl: boolean
+  /** The side of the conversation the strip is on: the left, or the right in a right-to-left interface. */
+  side: "left" | "right"
   canGoBack: boolean
   hasMarks: boolean
   onlyMarked: boolean
@@ -38,27 +45,66 @@ export interface RailProps {
 }
 
 type Waypoint = Extract<Item, { kind: "waypoint" }>
-const keyOf = (item: Item) => `${item.kind}:${item.id}`
+const isWaypoint = (entry: Entry): entry is Waypoint => entry.kind === "waypoint"
+const keyOf = (entry: Entry) => `${entry.kind}:${entry.id}`
 
-/** The strip of numbered squares beside the conversation. */
+/**
+ * The strip of numbered squares beside the conversation. A long session is cut the way a
+ * table's pagination is: the first message, the last one and those around the one being
+ * read, with a gap for each hidden run.
+ */
 export function Rail(props: RailProps): JSX.Element {
   let nav!: HTMLElement
-  let list!: HTMLDivElement
   const squares = new Map<MessageID, HTMLButtonElement>()
   const [previewed, setPreviewed] = createSignal<MessageID>()
   const [menu, setMenu] = createSignal<MessageID>()
   // Where a card hangs from: a square in the lower half of the strip opens it upwards, so it stays on screen.
   const [anchor, setAnchor] = createSignal({ offset: 0, up: false })
   let pointerInside = false
+  // The arrows are walking the strip: the window must not move away from the focused square.
+  let walking = false
+  let turned = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => clearTimeout(timer))
 
+  const waypoints = createMemo(() => props.items.filter(isWaypoint))
+  const indexOf = createMemo(() => new Map(waypoints().map((item, index) => [item.id, index])))
+  const pitch = () => (props.compact ? COMPACT_SQUARE : SQUARE) + SPACE
+  const pending = createMemo(() => props.items.reduce((count, item) => count + (item.kind === "pending" ? 1 : 0), 0))
+  // Room is kept for the two squares that come and go above and below, so the block does not grow past the box.
+  const slots = createMemo(() => slotsFor(props.box.height - (2 + pending()) * pitch(), pitch()))
+
+  // Where the window is. It follows the message being read; it holds still while the pointer
+  // is over the strip; and it goes where the user takes it with a gap, the wheel or the arrows.
+  const [mode, setMode] = createSignal<"follow" | "hold" | "browse">("follow")
+  const [position, setPosition] = createSignal(0)
+  const reading = createMemo<number>((previous) => {
+    const index = props.active === undefined ? undefined : indexOf().get(props.active)
+    // With only the marked messages showing, the one being read may not be among them: stay where it was.
+    return index ?? Math.max(0, Math.min(waypoints().length - 1, previous))
+  }, Infinity)
+  const focus = createMemo(() => clampFocus(waypoints().length, slots(), mode() === "follow" ? reading() : position()))
+  const browse = (index: number) => {
+    setPosition(clampFocus(waypoints().length, slots(), index))
+    setMode("browse")
+  }
+  createEffect(
+    on(
+      () => props.active,
+      () => {
+        if (!pointerInside && !walking) setMode("follow")
+      },
+      { defer: true },
+    ),
+  )
+
   // Rows are keyed by id, so a square keeps its element, focus and menu when the list is rebuilt.
-  const keys = createMemo(() => props.items.map(keyOf))
-  const byKey = createMemo(() => new Map(props.items.map((item) => [keyOf(item), item])))
-  const waypoints = createMemo(() => props.items.filter((item): item is Waypoint => item.kind === "waypoint"))
-  const byID = createMemo(() => new Map(waypoints().map((item) => [item.id, item])))
-  const tabbable = createMemo(() => (props.active !== undefined && byID().has(props.active) ? props.active : waypoints()[0]?.id))
+  const entries = createMemo(() => windowItems(props.items, focus(), slots()))
+  const keys = createMemo(() => entries().map(keyOf))
+  const byKey = createMemo(() => new Map(entries().map((entry) => [keyOf(entry), entry])))
+  const drawn = createMemo(() => entries().filter(isWaypoint))
+  const byID = createMemo(() => new Map(drawn().map((item) => [item.id, item])))
+  const tabbable = createMemo(() => (props.active !== undefined && byID().has(props.active) ? props.active : drawn()[0]?.id))
 
   const summary = (item: Waypoint) => item.preview || (item.files > 0 ? props.plural("preview.attachments", item.files) : "")
   const label = (item: Waypoint) => {
@@ -99,24 +145,27 @@ export function Rail(props: RailProps): JSX.Element {
   }
   const move = (from: MessageID, key: "ArrowUp" | "ArrowDown" | "Home" | "End") => {
     const all = waypoints()
-    const index = all.findIndex((item) => item.id === from)
-    const next = key === "Home" ? 0 : key === "End" ? all.length - 1 : index + (key === "ArrowDown" ? 1 : -1)
-    const target = all[Math.max(0, Math.min(all.length - 1, next))]
-    if (target) squares.get(target.id)?.focus()
+    const index = indexOf().get(from) ?? 0
+    const next = Math.max(0, Math.min(all.length - 1, key === "Home" ? 0 : key === "End" ? all.length - 1 : index + (key === "ArrowDown" ? 1 : -1)))
+    const target = all[next]
+    if (!target) return
+    walking = true
+    if (!squares.has(target.id)) browse(next)
+    squares.get(target.id)?.focus()
+  }
+  const turn = (event: WheelEvent) => {
+    const count = waypoints().length
+    if (count <= slots()) return
+    // The strip is not part of the conversation: turning the wheel over it never scrolls anything else.
+    event.preventDefault()
+    turned += event.deltaMode === 0 ? event.deltaY : event.deltaY * WHEEL_STEP
+    const steps = Math.trunc(turned / WHEEL_STEP)
+    if (steps === 0) return
+    turned -= steps * WHEEL_STEP
+    browse(focus() + steps)
   }
 
-  // Keep the square of the message being read in the middle of the strip, unless the user is using the strip.
-  createEffect(
-    on(
-      () => [props.active, keys()] as const,
-      ([active]) => {
-        const square = active === undefined ? undefined : squares.get(active)
-        if (!square || pointerInside) return
-        list.scrollTop = square.offsetTop - list.offsetTop - (list.clientHeight - square.offsetHeight) / 2
-      },
-    ),
-  )
-  // A waypoint that is gone takes its preview and menu with it.
+  // A square that is no longer drawn takes its preview and menu with it.
   createEffect(() => {
     const known = byID()
     const shown = menu()
@@ -140,7 +189,7 @@ export function Rail(props: RailProps): JSX.Element {
       class="wp-rail"
       aria-label={props.t("rail.label")}
       data-compact={props.compact ? "" : undefined}
-      data-side={props.rtl ? "left" : undefined}
+      data-side={props.side}
       style={{
         "--wp-top": `${props.box.top}px`,
         "--wp-height": `${props.box.height}px`,
@@ -150,76 +199,110 @@ export function Rail(props: RailProps): JSX.Element {
       onKeyDown={(event) => {
         if (event.key === "Escape" && props.seeking !== undefined) props.onCancelJump()
       }}
-      on:pointerenter={() => (pointerInside = true)}
-      on:pointerleave={() => (pointerInside = false)}
+      on:focusout={(event: FocusEvent) => {
+        if (!(event.relatedTarget instanceof Node) || !nav.contains(event.relatedTarget)) walking = false
+      }}
     >
-      <Show when={props.canGoBack}>
-        <button type="button" class="wp-square wp-back" aria-label={props.t("back")} title={props.t("back")} onClick={() => props.onBack()}>
-          ↩
-        </button>
-      </Show>
-      <div ref={list} class="wp-list">
-        <For each={keys()}>
-          {(key) => {
-            const item = () => byKey().get(key)
-            return (
-              <Switch>
-                <Match when={(() => { const it = item(); return it?.kind === "waypoint" ? it : undefined })()}>
-                  {(waypoint) => (
-                    <Square
-                      number={waypoint().number}
-                      label={label(waypoint())}
-                      seekingLabel={props.t("jump.seeking", { number: waypoint().number })}
-                      active={props.active === waypoint().id}
-                      seeking={props.seeking === waypoint().id}
-                      tabbable={tabbable() === waypoint().id}
-                      mark={props.marks.marks[waypoint().id]}
-                      ref={(element) => {
-                        const id = waypoint().id
-                        squares.set(id, element)
-                        onCleanup(() => squares.get(id) === element && squares.delete(id))
-                      }}
-                      onPress={() => (props.seeking === waypoint().id ? props.onCancelJump() : props.onJump(waypoint().id))}
-                      onMenu={() => openMenu(waypoint().id)}
-                      onMove={(direction) => move(waypoint().id, direction)}
-                      onPreview={(show, now) => preview(waypoint().id, show, now)}
-                    />
-                  )}
-                </Match>
-                <Match when={(() => { const it = item(); return it?.kind === "compaction" ? it : undefined })()}>
-                  {(compaction) => (
-                    <div
-                      class="wp-compaction"
-                      classList={{ "wp-running": compaction().status === "running" }}
-                      role="separator"
-                      title={compaction().status === "running" ? props.t("compaction.running") : props.t(`compaction.${compaction().reason}`, { time: props.time(compaction().created) })}
-                    />
-                  )}
-                </Match>
-                <Match when={(() => { const it = item(); return it?.kind === "pending" ? it : undefined })()}>
-                  {(pending) => (
-                    <span class="wp-square wp-pending" title={props.t(`square.pending.${pending().delivery}`)} aria-label={props.t(`square.pending.${pending().delivery}`)}>
-                      …
-                    </span>
-                  )}
-                </Match>
-              </Switch>
-            )
-          }}
-        </For>
+      <div
+        class="wp-block"
+        on:pointerenter={() => {
+          pointerInside = true
+          walking = false
+          if (mode() !== "follow") return
+          setPosition(focus())
+          setMode("hold")
+        }}
+        on:pointerleave={() => {
+          pointerInside = false
+          turned = 0
+          if (mode() === "hold") setMode("follow")
+        }}
+        on:wheel={turn}
+      >
+        <Show when={props.canGoBack}>
+          <button type="button" class="wp-square wp-back" aria-label={props.t("back")} title={props.t("back")} onClick={() => props.onBack()}>
+            ↩
+          </button>
+        </Show>
+        <div class="wp-list">
+          <For each={keys()}>
+            {(key) => {
+              const item = () => byKey().get(key)
+              return (
+                <Switch>
+                  <Match when={(() => { const it = item(); return it?.kind === "waypoint" ? it : undefined })()}>
+                    {(waypoint) => (
+                      <Square
+                        number={waypoint().number}
+                        label={label(waypoint())}
+                        seekingLabel={props.t("jump.seeking", { number: waypoint().number })}
+                        active={props.active === waypoint().id}
+                        seeking={props.seeking === waypoint().id}
+                        tabbable={tabbable() === waypoint().id}
+                        mark={props.marks.marks[waypoint().id]}
+                        ref={(element) => {
+                          const id = waypoint().id
+                          squares.set(id, element)
+                          onCleanup(() => squares.get(id) === element && squares.delete(id))
+                        }}
+                        onPress={() => (props.seeking === waypoint().id ? props.onCancelJump() : props.onJump(waypoint().id))}
+                        onMenu={() => openMenu(waypoint().id)}
+                        onMove={(direction) => move(waypoint().id, direction)}
+                        onPreview={(show, now) => preview(waypoint().id, show, now)}
+                      />
+                    )}
+                  </Match>
+                  <Match when={(() => { const it = item(); return it?.kind === "compaction" ? it : undefined })()}>
+                    {(compaction) => (
+                      <div
+                        class="wp-compaction"
+                        classList={{ "wp-running": compaction().status === "running" }}
+                        role="separator"
+                        title={compaction().status === "running" ? props.t("compaction.running") : props.t(`compaction.${compaction().reason}`, { time: props.time(compaction().created) })}
+                      />
+                    )}
+                  </Match>
+                  <Match when={(() => { const it = item(); return it?.kind === "gap" ? it : undefined })()}>
+                    {(gap) => (
+                      <button
+                        type="button"
+                        class="wp-gap"
+                        tabindex={-1}
+                        data-from={gap().from}
+                        data-to={gap().to}
+                        aria-label={props.t("gap.label", { from: gap().from, to: gap().to })}
+                        title={props.t("gap.label", { from: gap().from, to: gap().to })}
+                        onClick={() => browse(gap().target)}
+                      >
+                        …
+                      </button>
+                    )}
+                  </Match>
+                  <Match when={(() => { const it = item(); return it?.kind === "pending" ? it : undefined })()}>
+                    {(pending) => (
+                      <span class="wp-square wp-pending" title={props.t(`square.pending.${pending().delivery}`)} aria-label={props.t(`square.pending.${pending().delivery}`)}>
+                        …
+                      </span>
+                    )}
+                  </Match>
+                </Switch>
+              )
+            }}
+          </For>
+        </div>
+        <Show when={props.hasMarks}>
+          <button
+            type="button"
+            class="wp-square wp-filter"
+            aria-pressed={props.onlyMarked ? "true" : "false"}
+            aria-label={props.t(props.onlyMarked ? "filter.off" : "filter.on")}
+            title={props.t(props.onlyMarked ? "filter.off" : "filter.on")}
+            onClick={() => props.onToggleOnlyMarked()}
+          >
+            ★
+          </button>
+        </Show>
       </div>
-      <Show when={props.hasMarks}>
-        <button
-          type="button"
-          class="wp-square wp-filter"
-          aria-pressed={props.onlyMarked ? "true" : "false"}
-          aria-label={props.t(props.onlyMarked ? "filter.off" : "filter.on")}
-          title={props.t(props.onlyMarked ? "filter.off" : "filter.on")}
-          onClick={() => props.onToggleOnlyMarked()}
-        >
-          ★
-        </button>
-      </Show>
       <Show when={previewItem()}>
         {(item) => (
           <Preview

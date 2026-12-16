@@ -38,6 +38,7 @@ const words: Record<string, string> = {
   "mark.remove": "Remove mark",
   "filter.on": "Show only marked messages",
   "filter.off": "Show all messages",
+  "gap.label": "Show messages {{from}} to {{to}}",
   back: "Go back to where you were",
   "jump.seeking": "Looking for message {{number}}…",
 }
@@ -52,7 +53,7 @@ function mount(overrides: Partial<RailProps> = {}) {
     active: "msg_2",
     box: { top: 116, height: 531, right: 28, left: 28, room: 248 },
     compact: false,
-    rtl: false,
+    side: "left",
     canGoBack: false,
     hasMarks: false,
     onlyMarked: false,
@@ -313,22 +314,206 @@ test("no preview while the mark menu is open", () => {
   expect(rail.querySelector(".wp-preview")).toBeNull()
 })
 
-test("the active square is centred in the strip unless the pointer is over it", () => {
-  const { rail, setProps, square } = mount()
-  const list = rail.querySelector<HTMLElement>(".wp-list")!
-  let top = 0
-  Object.defineProperties(list, { scrollTop: { get: () => top, set: (value) => (top = value) }, clientHeight: { get: () => 200 }, offsetTop: { get: () => 30 } })
-  Object.defineProperties(square(4), { offsetTop: { get: () => 530 }, offsetHeight: { get: () => 26 } })
-  Object.defineProperties(square(1), { offsetTop: { get: () => 30 }, offsetHeight: { get: () => 26 } })
-  setProps("active", "msg_4")
-  expect(top).toBe(530 - 30 - (200 - 26) / 2)
-  rail.dispatchEvent(new MouseEvent("pointerenter"))
-  setProps("active", "msg_1")
-  expect(top).toBe(530 - 30 - (200 - 26) / 2)
-  rail.dispatchEvent(new MouseEvent("pointerleave"))
-  setProps("active", "msg_4")
-  setProps("active", "msg_1")
-  expect(top).toBe(30 - 30 - (200 - 26) / 2)
+/** Thirty messages: more than the strip shows at once. */
+const long = buildModel({
+  users: Array.from({ length: 30 }, (_, index) => ({ id: `m_${index + 1}`, created: (index + 1) * 1000, text: `message ${index + 1}`, files: 0 })),
+  compactions: [],
+  pending: [],
+  child: false,
+})
+const mountLong = (overrides: Partial<RailProps> = {}) => {
+  const mounted = mount({ items: long.items, active: "m_15", ...overrides })
+  const block = mounted.rail.querySelector<HTMLElement>(".wp-block")!
+  const shown = () => [...mounted.rail.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")
+  const gap = (index: number) => mounted.rail.querySelectorAll<HTMLButtonElement>("button.wp-gap")[index]!
+  const wheel = (deltaY: number, deltaMode = 0) => {
+    const event = new WheelEvent("wheel", { deltaY, deltaMode, bubbles: true, cancelable: true })
+    block.dispatchEvent(event)
+    return event
+  }
+  return { ...mounted, block, shown, gap, wheel }
+}
+
+test("a long session shows nine slots around the message being read", () => {
+  const { shown, rail } = mountLong()
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  expect(rail.querySelectorAll("button.wp-waypoint")).toHaveLength(7)
+})
+
+test("a session that fits shows every message and no gap", () => {
+  const { rail } = mount()
+  expect(rail.querySelectorAll("button.wp-waypoint")).toHaveLength(4)
+  expect(rail.querySelector(".wp-gap")).toBeNull()
+})
+
+test("a gap says which messages it hides, and is not in the tab order", () => {
+  const { gap } = mountLong()
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12")
+  expect(gap(0).dataset.from).toBe("2")
+  expect(gap(0).dataset.to).toBe("12")
+  expect(gap(1).getAttribute("aria-label")).toBe("Show messages 18 to 29")
+  expect(gap(0).getAttribute("tabindex")).toBe("-1")
+  expect(gap(0).classList.contains("wp-square")).toBe(false)
+})
+
+test("pressing a gap shows the messages next to the ones showing", () => {
+  const { gap, shown, calls } = mountLong()
+  gap(0).click()
+  expect(shown()).toBe("1 … 8 9 10 11 12 … 30")
+  gap(1).click()
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  gap(1).click()
+  gap(1).click()
+  gap(1).click()
+  expect(shown()).toBe("1 … 24 25 26 27 28 29 30")
+  expect(calls.jump).toEqual([])
+})
+
+test("the window follows the message being read", () => {
+  const { setProps, shown } = mountLong()
+  setProps("active", "m_20")
+  expect(shown()).toBe("1 … 18 19 20 21 22 … 30")
+  setProps("active", "m_2")
+  expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
+})
+
+test("the window stays put while the pointer is over the strip, and catches up when it leaves", () => {
+  const { setProps, shown, block } = mountLong()
+  hover(block)
+  setProps("active", "m_20")
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  leave(block)
+  expect(shown()).toBe("1 … 18 19 20 21 22 … 30")
+})
+
+test("a window the user moved stays until the message being read changes", () => {
+  const { setProps, shown, block, gap } = mountLong()
+  hover(block)
+  gap(0).click()
+  leave(block)
+  expect(shown()).toBe("1 … 8 9 10 11 12 … 30")
+  setProps("active", "m_16")
+  expect(shown()).toBe("1 … 14 15 16 17 18 … 30")
+})
+
+test("the wheel moves the window one message for every 40 px", () => {
+  const { shown, wheel } = mountLong()
+  expect(wheel(10).defaultPrevented).toBe(true)
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  wheel(20)
+  wheel(20)
+  expect(shown()).toBe("1 … 14 15 16 17 18 … 30")
+  wheel(-130)
+  expect(shown()).toBe("1 … 11 12 13 14 15 … 30")
+  // A mouse that reports lines: one line is one message.
+  wheel(1, 1)
+  expect(shown()).toBe("1 … 12 13 14 15 16 … 30")
+})
+
+test("the wheel stops at the ends and does nothing when every message shows", () => {
+  const { shown, wheel } = mountLong()
+  wheel(-4000)
+  expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
+  wheel(40)
+  expect(shown()).toBe("1 … 4 5 6 7 8 … 30")
+  wheel(40_000)
+  expect(shown()).toBe("1 … 24 25 26 27 28 29 30")
+  dispose?.()
+  document.body.replaceChildren()
+  const short = mount()
+  const event = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })
+  short.rail.querySelector(".wp-block")!.dispatchEvent(event)
+  expect(event.defaultPrevented).toBe(false)
+})
+
+test("the arrows walk through every message, moving the window when the next one is hidden", () => {
+  const { shown, square } = mountLong()
+  square(17).focus()
+  key(square(17), "ArrowDown")
+  expect(shown()).toBe("1 … 16 17 18 19 20 … 30")
+  expect(document.activeElement).toBe(square(18))
+  key(square(18), "End")
+  expect(document.activeElement).toBe(square(30))
+  key(square(30), "ArrowUp")
+  expect(document.activeElement).toBe(square(29))
+  expect(shown()).toBe("1 … 24 25 26 27 28 29 30")
+  key(square(29), "Home")
+  expect(document.activeElement).toBe(square(1))
+  key(square(1), "ArrowDown")
+  expect(document.activeElement).toBe(square(2))
+  expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
+})
+
+test("while the arrows are in use the window waits, and follows again once focus leaves the strip", () => {
+  const { shown, square, setProps } = mountLong()
+  square(17).focus()
+  key(square(17), "ArrowDown")
+  setProps("active", "m_3")
+  expect(shown()).toBe("1 … 16 17 18 19 20 … 30")
+  square(18).blur()
+  setProps("active", "m_4")
+  expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
+})
+
+test("a square that was clicked keeps focus without holding the window back", () => {
+  const { shown, square, setProps, gap } = mountLong()
+  gap(0).click()
+  square(9).focus()
+  square(9).click()
+  setProps("active", "m_9")
+  setProps("active", "m_22")
+  expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+})
+
+test("the one square in the tab order is always one that shows", () => {
+  const { rail, gap } = mountLong()
+  const tabbable = () => [...rail.querySelectorAll("button.wp-waypoint")].filter((button) => button.getAttribute("tabindex") === "0").map((button) => button.textContent)
+  expect(tabbable()).toEqual(["15"])
+  gap(0).click()
+  expect(tabbable()).toEqual(["1"])
+})
+
+test("the preview and the menu go when their square leaves the window", () => {
+  const { rail, square, wheel } = mountLong()
+  hover(square(15))
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(rail.querySelector(".wp-preview")).not.toBeNull()
+  wheel(160)
+  expect(rail.querySelector("button.wp-waypoint[aria-current]")).toBeNull()
+  expect(rail.querySelector(".wp-preview")).toBeNull()
+  wheel(-160)
+  contextMenu(square(15))
+  expect(rail.querySelector(".wp-menu")).not.toBeNull()
+  wheel(160)
+  expect(rail.querySelector(".wp-menu")).toBeNull()
+})
+
+test("with only the marked messages showing, a message being read that is not among them does not move the window", () => {
+  const marked = long.items.filter((item) => item.kind === "waypoint" && item.number % 2 === 0)
+  const { setProps, shown } = mountLong({ items: marked, onlyMarked: true, hasMarks: true, active: "m_15" })
+  expect(shown()).toBe("2 … 18 20 22 24 26 28 30")
+  setProps("active", "m_17")
+  expect(shown()).toBe("2 … 18 20 22 24 26 28 30")
+  setProps("active", "m_4")
+  expect(shown()).toBe("2 4 6 8 10 12 14 … 30")
+  setProps("active", "m_5")
+  expect(shown()).toBe("2 4 6 8 10 12 14 … 30")
+})
+
+test("a list that shrinks under a window far down does not break the strip", () => {
+  const { setProps, shown, gap } = mountLong({ active: "m_30" })
+  gap(0).click()
+  setProps("items", long.items.slice(0, 12))
+  expect(shown()).toBe("1 … 6 7 8 9 10 11 12")
+  setProps("items", long.items.slice(0, 3))
+  expect(shown()).toBe("1 2 3")
+})
+
+test("a low window shows fewer slots, never fewer than five", () => {
+  const { shown, setProps } = mountLong({ box: { top: 116, height: 240, right: 28, left: 28, room: 248 } })
+  expect(shown()).toBe("1 … 14 15 16 … 30")
+  setProps("box", { top: 116, height: 90, right: 28, left: 28, room: 248 })
+  expect(shown()).toBe("1 … 15 … 30")
 })
 
 test("only one square is in the tab order, and the arrows move between squares", () => {
@@ -351,10 +536,12 @@ test("the box and the layout options reach the element", () => {
   expect(rail.style.getPropertyValue("--wp-top")).toBe("116px")
   expect(rail.style.getPropertyValue("--wp-height")).toBe("531px")
   expect(rail.style.getPropertyValue("--wp-right")).toBe("28px")
-  expect(rail.hasAttribute("data-compact")).toBe(false)
-  setProps({ compact: true, rtl: true })
-  expect(rail.hasAttribute("data-compact")).toBe(true)
+  expect(rail.style.getPropertyValue("--wp-left")).toBe("28px")
   expect(rail.dataset.side).toBe("left")
+  expect(rail.hasAttribute("data-compact")).toBe(false)
+  setProps({ compact: true, side: "right" })
+  expect(rail.hasAttribute("data-compact")).toBe(true)
+  expect(rail.dataset.side).toBe("right")
 })
 
 test("nothing in the rail carries the attributes the app counts as timeline rows", () => {
@@ -364,10 +551,30 @@ test("nothing in the rail carries the attributes the app counts as timeline rows
   expect(rail.matches("[data-message-id],[data-timeline-row]")).toBe(false)
 })
 
+test("the stylesheet centres the strip on the left and lets clicks through around it", () => {
+  const rail = /\.wp-rail\s*\{([^}]*)\}/.exec(css)![1]!
+  expect(rail).toMatch(/left\s*:\s*var\(--wp-left\)/)
+  expect(rail).toMatch(/height\s*:\s*var\(--wp-height\)/)
+  expect(rail).toMatch(/justify-content\s*:\s*safe center/)
+  expect(rail).toMatch(/pointer-events\s*:\s*none/)
+  expect(rail).toMatch(/--wp-square\s*:\s*22px/)
+  expect(css).toMatch(/\.wp-block\s*\{[^}]*pointer-events\s*:\s*auto/)
+  expect(css).toMatch(/\.wp-menu\s*\{[^}]*pointer-events\s*:\s*auto/)
+  expect(css).toMatch(/\.wp-rail\[data-compact\]\s*\{[^}]*--wp-square\s*:\s*18px/)
+})
+
+test("a marked square is filled with its colour, and keeps a ring when it is the one being read", () => {
+  expect(css).toMatch(/\.wp-square\[data-mark\]\s*\{[^}]*background\s*:\s*var\(--wp-mark-color\)[^}]*color\s*:\s*var\(--wp-on-mark\)/)
+  expect(css).toMatch(/\.wp-square\[data-mark\]\[aria-current="true"\]\s*\{[^}]*box-shadow/)
+  expect(css).not.toMatch(/inset\s+-?4px/)
+  // The fill has to come after the rule that inverts the square being read, or that one wins.
+  expect(css.indexOf(".wp-square[data-mark] {")).toBeGreaterThan(css.indexOf('.wp-square[aria-current="true"] {'))
+})
+
 test("the stylesheet respects reduced motion, stays under the app's dialogs and mirrors for right-to-left", () => {
   expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\{[^}]*animation\s*:\s*none/)
   expect(css).toMatch(/\.wp-rail\s*\{[^}]*z-index\s*:\s*40/)
-  expect(css).toMatch(/\.wp-rail\[data-side="?left"?\]\s*\{[^}]*left\s*:\s*var\(--wp-left\)/)
+  expect(css).toMatch(/\.wp-rail\[data-side="?right"?\]\s*\{[^}]*right\s*:\s*var\(--wp-right\)/)
   for (const color of ["red", "orange", "green", "blue", "purple"]) expect(css).toContain(`--wp-${color}:`)
 })
 
