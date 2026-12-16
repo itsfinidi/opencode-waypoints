@@ -1,4 +1,4 @@
-import { SCROLLBAR, SEL } from "./selectors"
+import { SEL } from "./selectors"
 
 /** The elements of the routed session's timeline. */
 export interface Timeline {
@@ -15,12 +15,13 @@ export interface Timeline {
 export interface RailBox {
   top: number
   height: number
-  /** Distance from the right edge of the window, for left-to-right layouts. */
-  right: number
-  /** Distance from the left edge of the window, for right-to-left layouts. */
+  /** Distance from the left edge of the window. The strip goes on the left. */
   left: number
-  /** Free px between the text column and the scrollbar. Negative when the text reaches under it. */
-  room: number
+  /** Distance from the right edge of the window, for right-to-left interfaces, where it goes on the right. */
+  right: number
+  /** Free px between each edge of the visible area and the text column. */
+  roomLeft: number
+  roomRight: number
 }
 
 /** Space kept between the strip and what surrounds it. */
@@ -52,13 +53,15 @@ export function titleHeight(timeline: Timeline): number {
 export function measure(timeline: Timeline): RailBox {
   const visible = timeline.visible.getBoundingClientRect()
   const title = titleHeight(timeline)
-  const row = timeline.viewport.querySelector(SEL.row)
+  const row = timeline.viewport.querySelector(SEL.row)?.getBoundingClientRect()
+  // The strip is on the side the app's scrollbar is not, so neither distance has to clear it.
   return {
     top: visible.top + title + RAIL_GAP,
     height: Math.max(0, visible.height - title - 2 * RAIL_GAP),
-    right: window.innerWidth - visible.right + SCROLLBAR + RAIL_GAP,
-    left: visible.left + SCROLLBAR + RAIL_GAP,
-    room: row ? visible.right - row.getBoundingClientRect().right - SCROLLBAR : 0,
+    left: visible.left + RAIL_GAP,
+    right: window.innerWidth - visible.right + RAIL_GAP,
+    roomLeft: row ? row.left - visible.left : 0,
+    roomRight: row ? visible.right - row.right : 0,
   }
 }
 

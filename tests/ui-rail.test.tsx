@@ -51,7 +51,7 @@ function mount(overrides: Partial<RailProps> = {}) {
     items: model.items,
     marks: none,
     active: "msg_2",
-    box: { top: 116, height: 531, right: 28, left: 28, room: 248 },
+    box: { top: 116, height: 531, right: 28, left: 28, roomLeft: 248, roomRight: 248 },
     compact: false,
     side: "left",
     canGoBack: false,
@@ -510,9 +510,9 @@ test("a list that shrinks under a window far down does not break the strip", () 
 })
 
 test("a low window shows fewer slots, never fewer than five", () => {
-  const { shown, setProps } = mountLong({ box: { top: 116, height: 240, right: 28, left: 28, room: 248 } })
+  const { shown, setProps } = mountLong({ box: { top: 116, height: 240, right: 28, left: 28, roomLeft: 248, roomRight: 248 } })
   expect(shown()).toBe("1 … 14 15 16 … 30")
-  setProps("box", { top: 116, height: 90, right: 28, left: 28, room: 248 })
+  setProps("box", { top: 116, height: 90, right: 28, left: 28, roomLeft: 248, roomRight: 248 })
   expect(shown()).toBe("1 … 15 … 30")
 })
 

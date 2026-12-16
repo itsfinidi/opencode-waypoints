@@ -24,7 +24,7 @@ import railCSS from "./ui/rail.css?inline"
 /** The strip shows from this many messages on. */
 const MIN_WAYPOINTS = 2
 /** With less free margin than this beside the text, the strip goes compact. */
-const ROOM_NEEDED = 48
+const ROOM_NEEDED = 40
 /** How often the timeline is looked for again, in case the app rebuilt it. */
 const LOCATE_EVERY = 1_000
 
@@ -247,6 +247,8 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
       })
     })
 
+    // On the left of the conversation; in a right-to-left interface, on the right.
+    const side = () => (attempt(() => ctx.locale.direction()) === "rtl" ? "right" : "left")
     const model = createMemo(() => (props.active && current()?.key === props.session.key ? feed.model() : undefined))
     const visible = createMemo(() => {
       const list = model()
@@ -265,8 +267,8 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
                 marks={marks()}
                 active={active()}
                 box={view().place}
-                compact={view().place.room < ROOM_NEEDED}
-                side={attempt(() => ctx.locale.direction()) === "rtl" ? "right" : "left"}
+                compact={(side() === "left" ? view().place.roomLeft : view().place.roomRight) < ROOM_NEEDED}
+                side={side()}
                 canGoBack={stack().length > 0}
                 hasMarks={hasMarks()}
                 onlyMarked={onlyMarked()}
