@@ -30,10 +30,18 @@ function main(ctx) {
   if (!folder || !fs.existsSync(path.join(folder, ".waypoints-test-profile"))) return
   fs.mkdirSync(path.join(folder, "shots"), { recursive: true })
   const file = (name) => path.join(folder, name)
+  // The app can open more than one window, and this plugin runs in each. Only the first
+  // window to ask does the work; a second one would repeat every step at the same time.
+  let owner
+  const asked = []
   ctx.provide(Report, {
-    input: () => {
+    input: (_input, caller) => {
+      asked.push(caller.window)
+      owner ??= caller.window
+      const windows = { owner, asked: [...new Set(asked)], open: ctx.windows.list().length, focused: ctx.windows.focused()?.id ?? null }
+      if (caller.window !== owner) return JSON.stringify({ skip: true, windows })
       const input = JSON.parse(fs.readFileSync(file("check-input.json"), "utf8"))
-      return JSON.stringify({ ...input, phase: fs.existsSync(file("check-phase.json")) ? JSON.parse(fs.readFileSync(file("check-phase.json"), "utf8")) : null })
+      return JSON.stringify({ ...input, windows, phase: fs.existsSync(file("check-phase.json")) ? JSON.parse(fs.readFileSync(file("check-phase.json"), "utf8")) : null })
     },
     write: (json) => {
       fs.writeFileSync(file("check-progress.json"), json)
@@ -81,6 +89,24 @@ function setup(ctx) {
   window.addEventListener("unhandledrejection", (event) => { if (mine(event.reason?.stack ?? event.reason)) errors.push(String(event.reason?.stack ?? event.reason).slice(0, 400)) })
   const consoleError = console.error
   console.error = (...args) => { if (args.some((arg) => mine(arg?.stack ?? arg))) errors.push(args.map((arg) => String(arg?.stack ?? arg)).join(" ").slice(0, 400)); return consoleError.apply(console, args) }
+
+  // What the plugin asks the app's router for, to explain a jump that does not arrive.
+  const links = []
+  document.addEventListener("click", (event) => {
+    const link = event.target?.closest?.("a[href]")
+    if (link && link.getAttribute("href").includes("#message-")) links.push({ at: Math.round(performance.now()), anchor: link.getAttribute("href").split("#message-")[1].slice(-6), handled: event.defaultPrevented })
+  }, true)
+  const trace = (ids, number) => ({
+    links: links.slice(-6),
+    now: Math.round(performance.now()),
+    scrollTop: Math.round(viewport()?.scrollTop ?? -1),
+    rowMounted: !!document.getElementById(`message-${ids[number - 1]}`),
+    rowTop: rowTop(ids[number - 1]),
+    content: document.querySelector("[data-timeline-virtual-content]")?.style.visibility || "visible",
+    seeking: document.querySelector(".wp-seeking")?.textContent ?? null,
+    toast: /Couldn't go|No se pudo ir/.test(document.body.textContent),
+    active: activeNumber(),
+  })
 
   const api = async (method, path, body) => {
     const text = await report.api(JSON.stringify({ method, path, body }))
@@ -159,10 +185,15 @@ function setup(ctx) {
     await report.shot("R1-open")
 
     await step("R2 click square 3", async () => {
+      const samples = []
+      const started = performance.now()
+      const sampler = setInterval(() => samples.length < 60 && samples.push([Math.round(performance.now() - started), Math.round(viewport()?.scrollTop ?? -1), rowTop(ids[2]), viewport()?.scrollHeight ?? -1]), 100)
       square(3).click()
       const arrived = await until(() => (atTop(ids[2]) ? true : undefined), 10000)
+      clearInterval(sampler)
       await wait(400)
-      return { ok: !!arrived.value && activeNumber() === 3 && !!rail().querySelector(".wp-back") && badge(ids[2]) === '"3"', ms: arrived.ms, active: activeNumber(), back: !!rail().querySelector(".wp-back"), badge: badge(ids[2]), rowTop: rowTop(ids[2]) }
+      const outcome = { ok: !!arrived.value && activeNumber() === 3 && !!rail().querySelector(".wp-back") && badge(ids[2]) === '"3"', ms: arrived.ms, active: activeNumber(), back: !!rail().querySelector(".wp-back"), badge: badge(ids[2]), rowTop: rowTop(ids[2]) }
+      return outcome.ok ? outcome : { ...outcome, samples, trace: trace(ids, 3) }
     })
     await report.shot("R2-jump-3")
 
@@ -399,11 +430,16 @@ function setup(ctx) {
       await until(() => (squares().length >= 230 ? true : undefined), 15000)
       const ids2 = (await users()).map((message) => message.id)
       const next = document.querySelector('[data-timeline-row="UserMessage"]')?.getAttribute("data-timeline")
+      const before = trace(ids2, 100)
       square(100).click()
       const arrived = await until(() => (atTop(ids2[99]) ? true : undefined), 10000)
       await wait(500)
       await report.shot("R14-new-timeline")
-      return { ok: on === "true" && next === "next" && squares().length === 230 && !!arrived.value && activeNumber() === 100 && badge(ids2[99]) === '"100"', switched: on, timeline: next, squares: squares().length, arrivedMs: arrived.ms, active: activeNumber(), badge: badge(ids2[99]) }
+      const outcome = { ok: on === "true" && next === "next" && squares().length === 230 && !!arrived.value && activeNumber() === 100 && badge(ids2[99]) === '"100"', switched: on, timeline: next, squares: squares().length, arrivedMs: arrived.ms, active: activeNumber(), badge: badge(ids2[99]) }
+      if (outcome.ok) return outcome
+      const after = trace(ids2, 100)
+      const late = await until(() => (atTop(ids2[99]) ? true : undefined), 45000)
+      return { ...outcome, before, after, lateMs: late.value ? late.ms : null, end: trace(ids2, 100) }
     })
 
     await step("R15 turning the plugin off", async () => {
@@ -454,6 +490,14 @@ function setup(ctx) {
 
   ;(async () => {
     const input = JSON.parse(await report.input())
+    if (input.skip) return
+    // A window the system does not draw gets no animation frames, and the app needs them to scroll.
+    const frames = await new Promise((resolve) => { let count = 0; const tick = () => { count++; requestAnimationFrame(tick) }; requestAnimationFrame(tick); setTimeout(() => resolve(count), 500) })
+    result.window = { ...input.windows, visibility: document.visibilityState, focus: document.hasFocus(), framesInHalfSecond: frames }
+    if (frames === 0 || document.visibilityState !== "visible") {
+      result.notDrawn = true
+      return save(true)
+    }
     await wait(2500)
     await (input.demo ? picture(input) : input.phase ? second(input) : first(input))
   })().catch((error) => {

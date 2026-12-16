@@ -13,6 +13,13 @@ import { pathToFileURL } from "node:url"
 
 export const APP = process.env.WAYPOINTS_DESKTOP ?? "/opt/OpenCode/ai.opencode"
 export const ISOLATION_FAILED = 3
+// The window must really be on screen. On Wayland a window the compositor is not drawing
+// (minimised, on another workspace, behind a locked screen) gets no animation frames, and
+// the app does not scroll to a message until its view is visible again; the driver stops
+// with NOT_DRAWN in that case instead of reporting failures that are not the plugin's.
+// WAYPOINTS_DESKTOP_ARGS adds switches to the launch, for example to try another display backend.
+export const NOT_DRAWN = 4
+export const ARGS = (process.env.WAYPOINTS_DESKTOP_ARGS ?? "").split(" ").filter(Boolean)
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -41,7 +48,7 @@ function ownsWindow(folder) {
 export async function launch(folder, { timeout = 60_000, env: extra = {} } = {}) {
   const env = { ...profileEnv(folder), ...extra }
   const log = openSync(join(folder, "desktop.log"), "a")
-  const child = spawn(APP, [], { env, detached: true, stdio: ["ignore", log, log] })
+  const child = spawn(APP, ARGS, { env, detached: true, stdio: ["ignore", log, log] })
   let exited = false
   child.once("exit", () => (exited = true))
   const deadline = Date.now() + timeout
