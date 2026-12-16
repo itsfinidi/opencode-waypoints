@@ -29,7 +29,7 @@
 
 *예시 세션. 강조된 사각형이 지금 읽고 있는 메시지이고, 색이 있는 사각형이 마크입니다.*
 
-## 설치 · v0.1.0
+## 설치 · v0.2.0
 
 ### 데스크톱
 
@@ -42,7 +42,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (이 릴리스에 고정)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.1.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.0
 ```
 
 제거하려면 사용한 명령에서 `add`를 `remove`로 바꾸세요. npm 항목은 업데이트할 때까지 설치된 버전에 머무릅니다:
@@ -55,10 +55,10 @@ GitHub 항목을 새 릴리스로 바꾸려면 항목을 제거하고 새 태그
 
 ### 로컬 설치
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.1.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 npm으로 설치할 필요가 없습니다.
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 npm으로 설치할 필요가 없습니다.
 
    ```sh
-   git clone --branch v0.1.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.2.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 해당 폴더에서 설치 프로그램을 실행하세요(Node.js 24 이상). 미리 보기를 확인한 후 확정하세요.
