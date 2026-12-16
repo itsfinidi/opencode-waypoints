@@ -409,3 +409,21 @@ Pendientes menores, sin corregir:
 - El modo compacto se decide mal en idiomas de derecha a izquierda.
 - Dos pruebas comprueban el texto de la hoja de estilos, no el resultado en pantalla.
 
+## 14. Preparación del repositorio público (16/12/2026)
+
+Montado con la misma lógica que OpenCode Tidy:
+
+- Instalación nativa por GitHub (`opencode plugin add github:itsfinidi/opencode-waypoints`)
+  y alternativa local con `node scripts/install.mjs`, que solo toca `opencode.json(c)`.
+  El paquete para npm se puede generar (`npm run pack:plugin`) pero no está publicado.
+- Diez guías (`README.md` y nueve traducciones) y nueve diccionarios de interfaz, con
+  una prueba que los mantiene alineados entre sí y con los nombres reales de los menús
+  de la app. La sección de ajustes del plugin está en **Ajustes → Preferencias**.
+- CI en Linux, macOS y Windows, plantillas, guía de contribución y skill `git-github`.
+- Capturas reales de una sesión inventada (`dev/demo.mjs`), en inglés y español.
+
+Comprobado en Desktop 2.5.1 real con perfil desechable: `node dev/check.mjs --via installer`
+instaló el plugin con el instalador local y las 21 comprobaciones pasaron sobre esa copia.
+No hay versión numerada, etiqueta ni paquete en npm: quedan a la espera de que el
+mantenedor lo pruebe.
+

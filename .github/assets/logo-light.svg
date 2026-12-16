@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="250" height="36" viewBox="0 0 250 36">
+  <title>OpenCode Waypoints</title>
+  <g fill="#2f5bd3">
+    <path d="M12 1H26L28 3V10L26 12H12L10 10V3Z" opacity=".5"/>
+    <path fill-rule="evenodd" d="M12 13H26L28 15V22L26 24H12L10 22V15ZM17 15.5H20.5V21.5H18V17.5H17Z"/>
+    <path d="M12 25H26L28 27V33L26 35H12L10 33V27Z" opacity=".5"/>
+    <path d="M1 14.5 7 18.5 1 22.5Z"/>
+  </g>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(42 11)" d="M0 2 2 0H9L11 2V12L9 14H2L0 12ZM3 3V11H8V3Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(55 11)" d="M0 4H8L10 6V12L8 14H3V18H0ZM3 7V11H7V7Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(67 11)" d="M0 6 2 4H8L10 6V10H3V11.5H10V14H2L0 12ZM3 6.5V8H7V6.5Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(79 11)" d="M0 4H8L10 6V14H7V7H3V14H0Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(91 11)" d="M0 2 2 0H9L11 2V5H8V3H3V11H8V9H11V12L9 14H2L0 12Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(104 11)" d="M0 6 2 4H8L10 6V12L8 14H2L0 12ZM3 7V11H7V7Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(116 11)" d="M7 0H10V14H2L0 12V6L2 4H7ZM3 7V11H7V7Z"/>
+  <path fill="#152031" fill-rule="evenodd" transform="translate(128 11)" d="M0 6 2 4H8L10 6V10H3V11.5H10V14H2L0 12ZM3 6.5V8H7V6.5Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(146 11)" d="M0 0H3V11H5.5V4H8.5V11H11V0H14V12L12 14H2L0 12Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(163 11)" d="M0 6 2 4H10V14H2L0 12ZM3 7V11H7V7Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(175 11)" d="M0 4H3V11H7V4H10V16L8 18H1V15.5H7V14H2L0 12Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(187 11)" d="M0 4H8L10 6V12L8 14H3V18H0ZM3 7V11H7V7Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(199 11)" d="M0 6 2 4H8L10 6V12L8 14H2L0 12ZM3 7V11H7V7Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(211 11)" d="M0 0H3V3H0ZM0 4H3V14H0Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(216 11)" d="M0 4H8L10 6V14H7V7H3V14H0Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(228 11)" d="M2 0H5V4H9V7H5V11H9V14H4L2 12V7H0V4H2Z"/>
+  <path fill="#2f5bd3" fill-rule="evenodd" transform="translate(239 11)" d="M2 4H10V7H3V7.6H8L10 9.6V12L8 14H0V11H7V10.4H2L0 8.4V6Z"/>
+</svg>

@@ -40,8 +40,9 @@ function main(ctx) {
       if (JSON.parse(json).done) fs.writeFileSync(file("check-result.json"), json)
     },
     phase: (json) => fs.writeFileSync(file("check-phase.json"), json),
-    shot: async (name) => {
-      const window = ctx.windows.list()[0]
+    // The picture is of the window that asked for it: the app may have more than one open.
+    shot: async (name, caller) => {
+      const window = ctx.windows.get(caller.window) ?? ctx.windows.list()[0]
       if (window) fs.writeFileSync(path.join(folder, "shots", `${name}.png`), (await window.webContents.capturePage()).toPNG())
     },
     api: (json) =>
@@ -51,9 +52,9 @@ function main(ctx) {
         if (body !== undefined) args.push("--data", JSON.stringify(body))
         execFile("opencode", args, { env: process.env, maxBuffer: 64 * 1024 * 1024 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
       }),
-    resize: (json) => {
+    resize: (json, caller) => {
       const { width, height } = JSON.parse(json)
-      ctx.windows.list()[0]?.setSize(width, height)
+      ;(ctx.windows.get(caller.window) ?? ctx.windows.list()[0])?.setSize(width, height)
     },
     delay: async (ms) => {
       await fetch(`http://127.0.0.1:${process.env.WAYPOINTS_MOCK_PORT}/v1/delay`, { method: "POST", body: ms })
@@ -424,10 +425,37 @@ function setup(ctx) {
     await save(true)
   }
 
+  // Not a check: sets up the made-up session and takes the picture the guides show.
+  async function picture(input) {
+    await step("screenshot", async () => {
+      await open(input.demo)
+      await until(() => (squares().length >= 10 ? true : undefined), 15000)
+      const ids = (await users()).map((message) => message.id)
+      const markWith = async (number, dot) => {
+        square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+        ;(await until(() => document.querySelector(".wp-menu"), 2000)).value?.querySelectorAll(".wp-dot")[dot]?.click()
+        await wait(300)
+      }
+      await markWith(2, 2)
+      await markWith(6, 1)
+      square(8).click()
+      await until(() => (atTop(ids[7]) ? true : undefined), 10000)
+      await wait(700)
+      document.activeElement?.blur?.()
+      square(1).dispatchEvent(new MouseEvent("pointerenter"))
+      await until(() => document.querySelector(".wp-preview"), 2000)
+      await wait(300)
+      await report.shot("readme")
+      return { ok: squares().length === 10 && !!document.querySelector(".wp-preview") && !!rail().querySelector('[role="separator"]'), locale: ctx.locale.locale(), squares: squares().length, marks: squares().filter((button) => button.dataset.mark).length }
+    })
+    result.finished = new Date().toISOString()
+    await save(true)
+  }
+
   ;(async () => {
     const input = JSON.parse(await report.input())
     await wait(2500)
-    await (input.phase ? second(input) : first(input))
+    await (input.demo ? picture(input) : input.phase ? second(input) : first(input))
   })().catch((error) => {
     result.fatal = String(error?.stack ?? error).slice(0, 800)
     save(true)

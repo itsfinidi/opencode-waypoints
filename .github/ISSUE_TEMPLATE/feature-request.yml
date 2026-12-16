@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement to the strip, the numbers, marks or jumping.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the session and what is hard today. Remove private information.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should it work?
+      description: Describe the desired result and any alternatives you tried. Waypoints only reads sessions; it does not change them.
+    validations:
+      required: true

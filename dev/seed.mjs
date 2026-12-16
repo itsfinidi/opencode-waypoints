@@ -1,10 +1,11 @@
 // Seeds a session in the disposable test profile and prints its id.
-// Usage (with the profile's env.sh sourced):  node dev/seed.mjs <short|long|compacted|attachments>
+// Usage (with the profile's env.sh sourced):  node dev/seed.mjs <short|long|compacted|attachments|demo>
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { promisify } from "node:util"
+import { demo } from "./demo.mjs"
 import { ensure } from "./mock-provider.mjs"
 
 const run = promisify(execFile)
@@ -47,6 +48,17 @@ const seeds = {
     await api("post", `/api/experimental/session/${sessionID}/wait`)
     for (let i = 7; i <= 12; i++) await prompt(sessionID, `after compaction ${i}`)
   },
+  // The made-up session of the screenshots, with a compaction halfway. WAYPOINTS_DEMO_LANG picks the language.
+  async demo(sessionID) {
+    const { turns } = demo[process.env.WAYPOINTS_DEMO_LANG] ?? demo.en
+    for (const [index, [question]] of turns.entries()) {
+      await prompt(sessionID, question)
+      if (index === 4) {
+        await api("post", `/api/session/${sessionID}/compact`, {})
+        await api("post", `/api/experimental/session/${sessionID}/wait`)
+      }
+    }
+  },
   async attachments(sessionID) {
     const uri = `data:text/plain;base64,${Buffer.from("an attached note\n").toString("base64")}`
     await prompt(sessionID, "", { files: [{ uri, name: "note.txt" }] })
@@ -59,7 +71,8 @@ export async function seed(name) {
   const { home, mockPort } = profile()
   const stop = await ensure(mockPort)
   try {
-    const session = await api("post", "/api/session", { title: `waypoints · ${name}`, location: { directory: join(home, "work", "sandbox") } })
+    const title = name === "demo" ? (demo[process.env.WAYPOINTS_DEMO_LANG] ?? demo.en).title : `waypoints · ${name}`
+    const session = await api("post", "/api/session", { title, location: { directory: join(home, "work", "sandbox") } })
     await seeds[name](session.id)
     return session.id
   } finally {
