@@ -310,22 +310,47 @@ function setup(ctx) {
     })
 
     await step("R4g keyboard focus on a square keeps the window still", async () => {
+      // The steps before left the window where the user took it. Moving the conversation makes it follow again.
+      viewport().scrollTop -= 800
+      await until(() => (activeNumber() > 0 ? true : undefined), 3000)
+      await wait(300)
+      const activeBefore = activeNumber()
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
-      const target = squares()[3]
-      const number = Number(target.textContent)
-      target.focus()
+      drawn(activeBefore)?.focus()
       await wait(100)
       const before = shown()
       // The conversation moves on by itself (not the wheel, which would mean the mouse is in use).
       viewport().scrollTop -= 3000
       await wait(700)
-      const held = shown() === before && document.activeElement === drawn(number)
+      // The square being read is no longer the one that was: 0 when the window does not show it.
       const reading = activeNumber()
+      const held = shown() === before && document.activeElement === drawn(activeBefore)
       document.activeElement?.blur?.()
-      viewport().scrollTop -= 600
-      await wait(700)
+      await wait(400)
       const after = shown()
-      return { ok: held && after !== before && activeNumber() > 0, number, before, readingWhileHeld: reading, after, active: activeNumber() }
+      return { ok: activeBefore > 0 && reading !== activeBefore && held && after !== before && activeNumber() > 0, activeBefore, before, readingWhileHeld: reading, held, after, active: activeNumber(), windowHasFocus: document.hasFocus() }
+    })
+
+    await step("R4h a mark menu closed from the keyboard leaves focus on its square", async () => {
+      const number = activeNumber()
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
+      drawn(number)?.focus()
+      await wait(100)
+      drawn(number)?.dispatchEvent(new KeyboardEvent("keydown", { key: "ContextMenu", bubbles: true, cancelable: true }))
+      const menu = await until(() => document.querySelector(".wp-menu"), 2000)
+      const focusInMenu = !!menu.value?.contains(document.activeElement)
+      const before = shown()
+      viewport().scrollTop -= 3000
+      await wait(700)
+      const heldUnderMenu = shown() === before
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
+      await wait(300)
+      const closed = !document.querySelector(".wp-menu")
+      const focusOnSquare = number > 0 && document.activeElement === drawn(number)
+      const stillHeld = shown() === before
+      document.activeElement?.blur?.()
+      await wait(400)
+      return { ok: number > 0 && focusInMenu && heldUnderMenu && closed && focusOnSquare && stillHeld && shown() !== before, number, focusInMenu, heldUnderMenu, closed, focusOnSquare, stillHeld, after: shown(), windowHasFocus: document.hasFocus() }
     })
 
     await step("R5 mark square 3 red", async () => {
