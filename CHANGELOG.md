@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.2.1) — Readable marks and steady keyboard focus
+
+- The number on a marked square, and next to a marked message, is easy to read
+  on every colour: dark on red, orange and green, white on blue and purple. The
+  colours themselves do not change.
+- Keyboard focus no longer ends up on nothing. A square reached with Tab or the
+  arrows keeps the strip still, as the pointer over it does, and the strip
+  follows the reading again when focus leaves or the mouse is used. Closing the
+  mark menu from the keyboard puts focus back on its square. If the focused
+  square goes away, focus moves to the nearest one.
+
+To update an npm entry:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+A GitHub entry pinned to `#v0.2.0` stays on that version: remove it and add the
+new tag.
+
 ## [0.2.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.2.0) — A short strip on the left, cut like page numbers
 
 The first version on npm.

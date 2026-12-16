@@ -29,7 +29,7 @@ Long session, and the thing you asked an hour ago is somewhere far above? This u
 
 *Sample session. The highlighted square is the message being read; the coloured squares are marks.*
 
-## Install · v0.2.0
+## Install · v0.2.1
 
 ### Desktop
 
@@ -42,7 +42,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (pinned to this release)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 ```
 
 To uninstall, replace `add` with `remove` in the command you used. The npm entry stays on the version it installed until you update it:
@@ -55,10 +55,10 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### Local alternative
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.2.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
