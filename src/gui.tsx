@@ -5,7 +5,7 @@ import { Command, Plugin, SettingsPage, Slot, Store, Style } from "@opencode/plu
 import { Schema } from "effect"
 import { createEffect, createMemo, createSignal, ErrorBoundary, onCleanup, Show, untrack, type JSX } from "solid-js"
 import { Portal } from "solid-js/web"
-import { formatDay, formatSpan } from "./dates"
+import { dayOf, formatDay, formatSpan, formatTime } from "./dates"
 import { turnInView } from "./host/active"
 import { diagnose } from "./host/diagnose"
 import { jump, type JumpHost } from "./host/jump"
@@ -15,6 +15,7 @@ import { findTimeline, measure, watch, type RailBox, type Timeline } from "./hos
 import { messages } from "./i18n"
 import { popBack, pushBack, type ReadingPoint } from "./model/back"
 import { waypointFor } from "./model/build"
+import { withDays } from "./model/days"
 import { MARK_COLORS, pruneMarks, setMark, visibleItems, type MarkColor, type Marks } from "./model/marks"
 import type { MessageID } from "./model/types"
 import { createSessionFeed, type FeedSession } from "./source/feed"
@@ -202,11 +203,7 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
     )
   })
 
-  const time = (created: number) => {
-    const date = new Date(created)
-    const today = date.toDateString() === new Date().toDateString()
-    return new Intl.DateTimeFormat(attempt(() => ctx.locale.locale()), today ? { hour: "2-digit", minute: "2-digit" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(date)
-  }
+  const time = (created: number) => attempt(() => formatTime(attempt(() => ctx.locale.locale()), created)) ?? ""
   const reply = (id: MessageID) => {
     const session = current()
     return session ? attempt(() => replyStart(session.server.data.session.message.list(session.id), id)) : undefined
@@ -261,34 +258,42 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
       <>
         <span ref={anchor} hidden />
         <Show when={visible()}>
-          {(view) => (
-            <Portal>
-              <Rail
-                items={visibleItems(view().list, marks(), onlyMarked())}
-                marks={marks()}
-                active={active()}
-                activeNumber={view().list.numbers.get(active() ?? "")}
-                box={view().place}
-                compact={(side() === "left" ? view().place.roomLeft : view().place.roomRight) < ROOM_NEEDED}
-                side={side()}
-                canGoBack={stack().length > 0}
-                hasMarks={hasMarks()}
-                onlyMarked={onlyMarked()}
-                seeking={seeking()?.key === props.session.key ? seeking()?.id : undefined}
-                reply={reply}
-                t={(key, params) => ctx.t(key as never, params)}
-                plural={(key, count) => ctx.plural(key as never, count)}
-                time={time}
-                day={(created) => attempt(() => formatDay(attempt(() => ctx.locale.locale()), created)) ?? ""}
-                span={(from, to) => attempt(() => formatSpan(attempt(() => ctx.locale.locale()), from, to)) ?? ""}
-                onJump={(id) => void go(id)}
-                onCancelJump={cancel}
-                onBack={() => void back()}
-                onMark={mark}
-                onToggleOnlyMarked={toggleFilter}
-              />
-            </Portal>
-          )}
+          {(view) => {
+            // A memo: the strip reads its rows again each time the message being read changes.
+            const rows = createMemo(() => {
+              const items = visibleItems(view().list, marks(), onlyMarked())
+              // Without days rather than without a strip, should finding them ever fail.
+              return attempt(() => withDays(items, dayOf)) ?? items
+            })
+            return (
+              <Portal>
+                <Rail
+                  items={rows()}
+                  marks={marks()}
+                  active={active()}
+                  activeNumber={view().list.numbers.get(active() ?? "")}
+                  box={view().place}
+                  compact={(side() === "left" ? view().place.roomLeft : view().place.roomRight) < ROOM_NEEDED}
+                  side={side()}
+                  canGoBack={stack().length > 0}
+                  hasMarks={hasMarks()}
+                  onlyMarked={onlyMarked()}
+                  seeking={seeking()?.key === props.session.key ? seeking()?.id : undefined}
+                  reply={reply}
+                  t={(key, params) => ctx.t(key as never, params)}
+                  plural={(key, count) => ctx.plural(key as never, count)}
+                  time={time}
+                  day={(created) => attempt(() => formatDay(attempt(() => ctx.locale.locale()), created)) ?? ""}
+                  span={(from, to) => attempt(() => formatSpan(attempt(() => ctx.locale.locale()), from, to)) ?? ""}
+                  onJump={(id) => void go(id)}
+                  onCancelJump={cancel}
+                  onBack={() => void back()}
+                  onMark={mark}
+                  onToggleOnlyMarked={toggleFilter}
+                />
+              </Portal>
+            )
+          }}
         </Show>
       </>
     )

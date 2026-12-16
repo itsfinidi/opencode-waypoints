@@ -12,14 +12,20 @@ import { makeTimeline, turns as rows } from "./fixtures/timeline"
 
 const PATH = "/server/c2lkZWNhcg/session/ses_1"
 const id = (number: number) => `msg_${String(number).padStart(3, "0")}`
-const transcript = (count: number) => Array.from({ length: count }, (_, index) => [user(id(index + 1), 1000 + index * 10, `prompt ${index + 1}`), assistant(`msg_a${index}`, 1001 + index * 10)]).flat()
+/** One prompt at each of `times`, each with its reply. */
+const transcriptAt = (times: readonly number[]) => times.flatMap((created, index) => [user(id(index + 1), created, `prompt ${index + 1}`), assistant(`msg_a${index}`, created + 1)])
+const transcript = (count: number) => transcriptAt(Array.from({ length: count }, (_, index) => 1000 + index * 10))
+/** A time from local fields, so a day changes at the same place in any time zone. */
+const at = (year: number, month: number, day: number, hour = 12, minute = 0) => new Date(year, month, day, hour, minute).getTime()
+/** The rows of the strip in order: the number of a square, "day" for a day line. */
+const listOf = (rail: HTMLElement) => [...rail.querySelectorAll(".wp-list > *")].map((element) => (element.classList.contains("wp-day") ? "day" : element.textContent))
 
 let cleanups: (() => void)[] = []
-async function open(options: { prompts?: number; active?: boolean; followsLinks?: boolean; scrollTop?: number; marksReady?: boolean; direction?: "ltr" | "rtl"; columnWidth?: number } = {}) {
-  const count = options.prompts ?? 12
+async function open(options: { prompts?: number; times?: readonly number[]; active?: boolean; followsLinks?: boolean; scrollTop?: number; marksReady?: boolean; direction?: "ltr" | "rtl"; columnWidth?: number } = {}) {
+  const count = options.times?.length ?? options.prompts ?? 12
   const ids = Array.from({ length: count }, (_, index) => id(index + 1))
   const fixture = makeTimeline({ rows: rows(ids), scrollTop: options.scrollTop ?? 0, ...(options.columnWidth === undefined ? {} : { columnWidth: options.columnWidth }) })
-  const fake = fakeSession("ses_1", transcript(count))
+  const fake = fakeSession("ses_1", options.times ? transcriptAt(options.times) : transcript(count))
   const env = fakeContext({ session: fake.session, path: PATH, marksReady: options.marksReady })
   if (options.direction) (env.ctx.locale as { direction(): string }).direction = () => options.direction!
   const clicks: string[] = []
@@ -249,6 +255,36 @@ test("with only the marked messages showing, the strip stays around the message 
   fixture.viewport.dispatchEvent(new Event("scroll"))
   await vi.advanceTimersByTimeAsync(50)
   expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("2 … 16 18 20 22 24 … 40")
+})
+
+test("a line shows where a new day starts, with its date", async () => {
+  const { rail } = await open({ times: [at(2026, 11, 15, 23, 40), at(2026, 11, 15, 23, 50), at(2026, 11, 16, 0, 10)] })
+  expect(listOf(rail()!)).toEqual(["1", "2", "day", "3"])
+  expect(rail()!.querySelector(".wp-day")!.getAttribute("title")).toContain("Dec 16")
+})
+
+test("with only the marked messages showing, the day line goes between the two it separates", async () => {
+  const { square, rail } = await open({ times: [at(2026, 11, 15, 23, 40), at(2026, 11, 15, 23, 50), at(2026, 11, 16, 0, 10)] })
+  for (const number of [1, 3]) {
+    square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    rail()!.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+  }
+  rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
+  expect(listOf(rail()!)).toEqual(["1", "day", "3"])
+})
+
+test("a session that fits in one day has no day line", async () => {
+  const { rail } = await open({ times: [at(2026, 11, 16, 0, 10), at(2026, 11, 16, 12, 0), at(2026, 11, 16, 23, 50)] })
+  expect(listOf(rail()!)).toEqual(["1", "2", "3"])
+})
+
+test("the preview of a message of another year says the year", async () => {
+  const { square } = await open({ times: [at(2001, 5, 10, 9, 5), at(2001, 5, 10, 9, 6)] })
+  square(1).dispatchEvent(new FocusEvent("focus"))
+  const head = document.querySelector(".wp-preview-head")!.textContent
+  expect(head).toContain("#1")
+  expect(head).toContain("Jun 10")
+  expect(head).toContain("2001")
 })
 
 test("removing the last mark brings every square back", async () => {
