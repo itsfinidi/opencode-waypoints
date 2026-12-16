@@ -1,7 +1,8 @@
 # OpenCode Waypoints
 
 - Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing behavior. For Git or GitHub work use the project [git-github skill](.opencode/skills/git-github/SKILL.md).
-- The design, what was verified in the real app and the known limits are in `docs/superpowers/specs/`. Read the latest sections before touching `src/host/`.
+- When resuming work in the maintainer's checkout, read `notas.local/` if present: the design, what was verified in the real app and the known limits. Read it before touching `src/host/`. Treat it as private context, not authorization to publish or contact anyone.
+- Design notes, plans and handoff notes are private: keep them under `notas.local/`, never in `docs/`.
 - The plugin never changes a session: no prompts, reverts, forks or deletions. It reads messages and stores its own marks and two settings.
 - `src/model` stays free of Solid, the DOM and OpenCode packages. `src/host` owns everything that relies on the app's internals, and `src/host/selectors.ts` owns every selector and command id.
 - Nothing may throw or reject into the app. A missing hook hides its part; `diagnose` reports it.
