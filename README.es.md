@@ -27,7 +27,7 @@
 
 ![Una sesión con la tira de cuadrados numerados a la izquierda, cortada con puntos suspensivos, dos cuadrados marcados y la vista previa de un mensaje](docs/screenshots/es.png)
 
-*Sesión de ejemplo. El cuadrado resaltado es el mensaje que se está leyendo; el borde de color es una marca.*
+*Sesión de ejemplo. El cuadrado resaltado es el mensaje que se está leyendo; los cuadrados de color son marcas.*
 
 ## Instalación · v0.1.0
 

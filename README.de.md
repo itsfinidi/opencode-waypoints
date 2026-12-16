@@ -27,7 +27,7 @@ Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo wei
 
 ![Eine Sitzung mit der Leiste nummerierter Quadrate links, mit Auslassungspunkten gekürzt, zwei markierten Quadraten und der Vorschau einer Nachricht](docs/screenshots/en.png)
 
-*Beispielsitzung. Das hervorgehobene Quadrat ist die Nachricht, die gerade gelesen wird; der farbige Rand ist eine Markierung.*
+*Beispielsitzung. Das hervorgehobene Quadrat ist die Nachricht, die gerade gelesen wird; die farbigen Quadrate sind Markierungen.*
 
 ## Installation · v0.1.0
 

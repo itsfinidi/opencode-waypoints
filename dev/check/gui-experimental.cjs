@@ -297,6 +297,18 @@ function setup(ctx) {
       return { ok: event.defaultPrevented && wheeled !== before && pressed !== wheeled && /\d+/.test(label ?? "") && document.querySelectorAll(".wp-list > *").length === 9, before, wheeled, pressed, label }
     })
 
+    await step("R4f the arrows reach a message the strip was hiding", async () => {
+      const last = squares().at(-2)
+      const from = Number(last.textContent)
+      last.focus()
+      last.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }))
+      await wait(100)
+      const focused = Number(document.activeElement?.textContent ?? 0)
+      const inStrip = !!document.activeElement && rail().contains(document.activeElement)
+      document.activeElement?.blur?.()
+      return { ok: inStrip && focused === from + 1, from, focused, strip: shown() }
+    })
+
     await step("R5 mark square 3 red", async () => {
       square(3).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
       const menu = await until(() => document.querySelector(".wp-menu"), 2000)

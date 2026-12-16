@@ -27,7 +27,7 @@ Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto p
 
 ![Una sessione con la striscia di quadrati numerati a sinistra, tagliata con i puntini di sospensione, due quadrati contrassegnati e l’anteprima di un messaggio](docs/screenshots/en.png)
 
-*Sessione di esempio. Il quadrato evidenziato è il messaggio che si sta leggendo; il bordo colorato è un contrassegno.*
+*Sessione di esempio. Il quadrato evidenziato è il messaggio che si sta leggendo; i quadrati colorati sono contrassegni.*
 
 ## Installazione · v0.1.0
 

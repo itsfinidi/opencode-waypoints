@@ -27,7 +27,7 @@ Longue session, et ce que vous avez demandé il y a une heure se trouve quelque 
 
 ![Une session avec la bande de carrés numérotés à gauche, coupée par des points de suspension, deux carrés marqués et l’aperçu d’un message](docs/screenshots/en.png)
 
-*Session d’exemple. Le carré mis en évidence est le message en cours de lecture ; le bord coloré est une marque.*
+*Session d’exemple. Le carré mis en évidence est le message en cours de lecture ; les carrés colorés sont des marques.*
 
 ## Installation · v0.1.0
 

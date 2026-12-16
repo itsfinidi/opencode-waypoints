@@ -27,7 +27,7 @@ Sessão longa, e aquilo que pediu há uma hora ficou algures lá muito em cima? 
 
 ![Uma sessão com a faixa de quadrados numerados à esquerda, cortada com reticências, dois quadrados marcados e a pré-visualização de uma mensagem](docs/screenshots/en.png)
 
-*Sessão de exemplo. O quadrado realçado é a mensagem que está a ser lida; o rebordo colorido é uma marca.*
+*Sessão de exemplo. O quadrado realçado é a mensagem que está a ser lida; os quadrados coloridos são marcas.*
 
 ## Instalação · v0.1.0
 

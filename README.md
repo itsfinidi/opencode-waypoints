@@ -27,7 +27,7 @@ Long session, and the thing you asked an hour ago is somewhere far above? This u
 
 ![A session with the strip of numbered squares on the left, cut with an ellipsis, two squares marked, and the preview of a message](docs/screenshots/en.png)
 
-*Sample session. The highlighted square is the message being read; the coloured edge is a mark.*
+*Sample session. The highlighted square is the message being read; the coloured squares are marks.*
 
 ## Install · v0.1.0
 
