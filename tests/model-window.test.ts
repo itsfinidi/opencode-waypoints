@@ -1,7 +1,9 @@
 import { expect, test } from "vitest"
 import { buildModel } from "../src/model/build"
+import { withDays } from "../src/model/days"
+import type { MarkColor } from "../src/model/marks"
 import type { CompactionInput, PendingInput } from "../src/model/types"
-import { clampFocus, MAX_SLOTS, MIN_SLOTS, slotsFor, windowItems, type Entry } from "../src/model/window"
+import { clampFocus, MAX_SLOTS, MIN_SLOTS, slotsFor, windowItems, type Entry, type Gap } from "../src/model/window"
 
 /** A session with `count` messages, number n created at n × 1000. */
 const session = (count: number, compactions: readonly CompactionInput[] = [], pending: readonly PendingInput[] = []) =>
@@ -12,9 +14,18 @@ const session = (count: number, compactions: readonly CompactionInput[] = [], pe
     child: false,
   }).items
 
+/** Ten seconds make a day: in `session(87)` a day starts before messages 10, 20 … 80. */
+const dayOf = (created: number) => Math.floor(created / 10_000)
+
 const show = (entries: readonly Entry[]) =>
-  entries.map((entry) => (entry.kind === "waypoint" ? String(entry.number) : entry.kind === "gap" ? "…" : entry.kind === "compaction" ? "═" : "?")).join(" ")
+  entries
+    .map((entry) =>
+      entry.kind === "waypoint" ? String(entry.number) : entry.kind === "gap" ? "…" : entry.kind === "day" ? "┄" : entry.kind === "compaction" ? "═" : "?",
+    )
+    .join(" ")
 const gaps = (entries: readonly Entry[]) => entries.filter((entry) => entry.kind === "gap")
+/** What the gap before the window or the one after it hides. */
+const hides = (entries: readonly Entry[], id: Gap["id"]) => entries.find((entry): entry is Gap => entry.kind === "gap" && entry.id === id)?.hides
 
 test("a list that fits is returned as it is", () => {
   const items = session(9)
@@ -41,12 +52,12 @@ test("near the end the window is the first message, a gap and the last ones", ()
 })
 
 test("a gap says which messages it hides and where pressing it leads", () => {
-  expect(gaps(windowItems(session(87), 13, 9))).toEqual([
+  expect(gaps(windowItems(session(87), 13, 9))).toMatchObject([
     { kind: "gap", id: "head", from: 2, to: 11, target: 8 },
     { kind: "gap", id: "tail", from: 17, to: 86, target: 18 },
   ])
-  expect(gaps(windowItems(session(87), 0, 9))).toEqual([{ kind: "gap", id: "tail", from: 8, to: 86, target: 9 }])
-  expect(gaps(windowItems(session(87), 86, 9))).toEqual([{ kind: "gap", id: "head", from: 2, to: 80, target: 77 }])
+  expect(gaps(windowItems(session(87), 0, 9))).toMatchObject([{ kind: "gap", id: "tail", from: 8, to: 86, target: 9 }])
+  expect(gaps(windowItems(session(87), 86, 9))).toMatchObject([{ kind: "gap", id: "head", from: 2, to: 80, target: 77 }])
 })
 
 test("pressing a gap shows the messages next to the ones that were showing", () => {
@@ -97,6 +108,67 @@ test("a compaction before the first message or after the last one still shows", 
   expect(show(windowItems(before, 40, 9))).toBe("═ 1 … 39 40 41 42 43 … 87")
   const after = session(87, [{ id: "msg_c", created: 99_000, status: "running", reason: "auto" }])
   expect(show(windowItems(after, 40, 9))).toBe("1 … 39 40 41 42 43 … 87 ═")
+  for (const items of [before, after]) for (const gap of gaps(windowItems(items, 40, 9))) expect(gap).toMatchObject({ hides: { compactions: 0 } })
+})
+
+test("a compaction that does not show is counted by the gap that hides its neighbour", () => {
+  const items = session(87, [{ id: "msg_c", created: 13_500, status: "completed", reason: "auto" }])
+  // Between 13 and 14, both hidden before the window.
+  expect(hides(windowItems(items, 40, 9), "head")).toMatchObject({ compactions: 1 })
+  expect(hides(windowItems(items, 40, 9), "tail")).toMatchObject({ compactions: 0 })
+  // Between 13 and 14, both showing.
+  expect(hides(windowItems(items, 13, 9), "head")).toMatchObject({ compactions: 0 })
+  expect(hides(windowItems(items, 13, 9), "tail")).toMatchObject({ compactions: 0 })
+  // Between 16, which shows, and 17, the first message after the window.
+  const edge = session(87, [{ id: "msg_c", created: 16_500, status: "completed", reason: "auto" }])
+  expect(hides(windowItems(edge, 13, 9), "head")).toMatchObject({ compactions: 0 })
+  expect(hides(windowItems(edge, 13, 9), "tail")).toMatchObject({ compactions: 1 })
+})
+
+test("a gap says how many days start among the messages it hides, and when those were sent", () => {
+  const entries = windowItems(withDays(session(87), dayOf), 13, 9)
+  expect(show(entries)).toBe("1 … 12 13 14 15 16 … 87")
+  expect(hides(entries, "head")).toEqual({ days: 1, compactions: 0, marked: 0, colors: [], first: 2000, last: 11_000 })
+  expect(hides(entries, "tail")).toMatchObject({ days: 7, first: 17_000, last: 86_000 })
+})
+
+test("a day shows only between two messages that both show", () => {
+  const days = withDays(session(87), dayOf)
+  const within = windowItems(days, 19, 9)
+  expect(show(within)).toBe("1 … 18 19 ┄ 20 21 22 … 87")
+  expect(hides(within, "head")).toMatchObject({ days: 1 })
+  expect(hides(within, "tail")).toMatchObject({ days: 6 })
+  // Message 20 shows and 19 does not: the day would sit against the gap before the window.
+  const after = windowItems(days, 21, 9)
+  expect(show(after)).toBe("1 … 20 21 22 23 24 … 87")
+  expect(hides(after, "head")).toMatchObject({ days: 2 })
+  expect(hides(after, "tail")).toMatchObject({ days: 6 })
+  // Message 19 shows and 20 does not: against the gap after it.
+  const before = windowItems(days, 16, 9)
+  expect(show(before)).toBe("1 … 15 16 17 18 19 … 87")
+  expect(hides(before, "head")).toMatchObject({ days: 1 })
+  expect(hides(before, "tail")).toMatchObject({ days: 7 })
+})
+
+test("a gap counts the marked messages it hides and keeps their first three colours", () => {
+  const days = withDays(session(87), dayOf)
+  const marks: Record<string, MarkColor> = { msg_3: "red", msg_5: "blue", msg_7: "red", msg_9: "green", msg_10: "purple", msg_20: "orange" }
+  const entries = windowItems(days, 13, 9, marks)
+  expect(hides(entries, "head")).toMatchObject({ marked: 5, colors: ["red", "blue", "green"] })
+  expect(hides(entries, "tail")).toMatchObject({ marked: 1, colors: ["orange"] })
+  // A marked message that shows, and a mark for a message that is not in the list.
+  const showing = windowItems(days, 13, 9, { msg_14: "red", msg_gone: "blue" })
+  expect(hides(showing, "head")).toMatchObject({ marked: 0, colors: [] })
+  expect(hides(showing, "tail")).toMatchObject({ marked: 0, colors: [] })
+})
+
+test("a list with days that fits is returned as it is", () => {
+  const days = withDays(session(9), dayOf)
+  expect(windowItems(days, 4, 9)).toBe(days)
+  // With five seconds to a day there is a day before message 5, and it takes no slot.
+  const split = withDays(session(9), (created) => Math.floor(created / 5000))
+  expect(show(split)).toBe("1 2 3 4 ┄ 5 6 7 8 9")
+  expect(windowItems(split, 4, 9)).toBe(split)
 })
 
 test("pending prompts stay at the end, outside the slots", () => {
