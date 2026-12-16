@@ -195,7 +195,10 @@ export async function jump(host: JumpHost, target: { sessionKey: string; id: Mes
       anchors.delete(sessionKey)
       await sleep(STEP_WAIT)
       if (stopped()) return "cancelled"
-      if (reached(host, id, TOP_REACH)) break
+      // Once the row is there it can be put in place directly: the app steps from its own
+      // cursor, which need not be where the count started.
+      const timeline = host.timeline()
+      if (timeline && locate(timeline, id)) break
     }
     const arrived = await settle(STEP_SETTLE)
     if (stopped()) return "cancelled"

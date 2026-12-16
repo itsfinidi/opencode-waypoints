@@ -27,6 +27,7 @@ for (const language of wanted.length ? wanted : Object.keys(locales)) {
     // The app follows the system language.
     await launch(folder, { env: { LANG: locales[language], LANGUAGE: language, LC_ALL: locales[language] } })
     const result = await waitForResult(folder, "check-result.json", { timeout: 120_000 })
+    if (result.notDrawn) throw new Error("The test window is not being drawn (locked screen, minimised or on another workspace). Unlock the screen and run it again.")
     const step = result.steps.screenshot
     if (!step?.ok) throw new Error(`The ${language} screenshot was not taken: ${JSON.stringify(step ?? result.fatal)}`)
     copyFileSync(join(folder, "shots/readme.png"), join(repo, "docs/screenshots", `${language}.png`))
