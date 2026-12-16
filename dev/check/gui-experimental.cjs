@@ -309,6 +309,25 @@ function setup(ctx) {
       return { ok: inStrip && focused === from + 1, from, focused, strip: shown() }
     })
 
+    await step("R4g keyboard focus on a square keeps the window still", async () => {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }))
+      const target = squares()[3]
+      const number = Number(target.textContent)
+      target.focus()
+      await wait(100)
+      const before = shown()
+      // The conversation moves on by itself (not the wheel, which would mean the mouse is in use).
+      viewport().scrollTop -= 3000
+      await wait(700)
+      const held = shown() === before && document.activeElement === drawn(number)
+      const reading = activeNumber()
+      document.activeElement?.blur?.()
+      viewport().scrollTop -= 600
+      await wait(700)
+      const after = shown()
+      return { ok: held && after !== before && activeNumber() > 0, number, before, readingWhileHeld: reading, after, active: activeNumber() }
+    })
+
     await step("R5 mark square 3 red", async () => {
       square(3).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
       const menu = await until(() => document.querySelector(".wp-menu"), 2000)
