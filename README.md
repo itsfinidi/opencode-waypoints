@@ -25,7 +25,7 @@
 
 Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop puts a strip of numbered squares beside the conversation, one for each message you sent. Click a square and the conversation jumps to that message. The same number sits next to the message itself, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything.
 
-![A session with the strip of numbered squares on the right, one square marked, and the preview of a message](docs/screenshots/en.png)
+![A session with the strip of numbered squares on the left, cut with an ellipsis, two squares marked, and the preview of a message](docs/screenshots/en.png)
 
 *Sample session. The highlighted square is the message being read; the coloured edge is a mark.*
 
@@ -87,7 +87,7 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### The strip
 
-Open a session where you sent at least two messages. The strip appears on the right edge of the conversation, oldest message at the top. The square of the message you are reading is highlighted, and the strip scrolls by itself to keep that square in the middle. Scroll it with the wheel to see the rest.
+Open a session where you sent at least two messages. The strip appears on the left of the conversation, centred, oldest message at the top. The square of the message you are reading is highlighted. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…**, or turn the wheel over the strip, to see the messages it hides; the strip follows your reading again when you scroll the conversation. A mark or a compaction line inside a **…** is hidden with it.
 
 - **Jump:** Click a square. The message goes to the top of the conversation, even when it is far back in history that was not loaded yet. Click the square again, or press **Esc**, to cancel a jump that is still looking for the message. Turning the wheel cancels it too.
 - **Go back:** After a jump, a **↩** square appears at the top of the strip. It returns you to the place where you were reading, at the same height. It remembers the last 20 jumps of each session until you close the window.

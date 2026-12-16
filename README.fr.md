@@ -25,7 +25,7 @@
 
 Longue session, et ce que vous avez demandé il y a une heure se trouve quelque part tout en haut ? Cette extension non officielle pour OpenCode Desktop place une bande de carrés numérotés à côté de la conversation, un par message envoyé. Cliquez sur un carré et la conversation saute à ce message. Le même numéro figure à côté du message lui-même : « le 7 » désigne donc la même chose aux deux endroits. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
-![Une session avec la bande de carrés numérotés à droite, un carré marqué et l’aperçu d’un message](docs/screenshots/en.png)
+![Une session avec la bande de carrés numérotés à gauche, coupée par des points de suspension, deux carrés marqués et l’aperçu d’un message](docs/screenshots/en.png)
 
 *Session d’exemple. Le carré mis en évidence est le message en cours de lecture ; le bord coloré est une marque.*
 
@@ -87,7 +87,7 @@ Pour passer une entrée GitHub à une version plus récente, retirez-la puis ajo
 
 ### La bande
 
-Ouvrez une session où vous avez envoyé au moins deux messages. La bande apparaît sur le bord droit de la conversation, le message le plus ancien en haut. Le carré du message que vous lisez est mis en évidence, et la bande défile d’elle-même pour garder ce carré au milieu. Faites-la défiler avec la molette pour voir le reste.
+Ouvrez une session où vous avez envoyé au moins deux messages. La bande apparaît à gauche de la conversation, centrée, le message le plus ancien en haut. Le carré du message que vous lisez est mis en évidence. Une longue session est coupée comme les numéros de page d’un tableau : la bande montre le premier message, le dernier et ceux qui entourent celui que vous lisez, avec **…** à la place des autres. Cliquez sur un **…**, ou tournez la molette au-dessus de la bande, pour voir les messages qu’il cache ; la bande suit de nouveau votre lecture quand vous faites défiler la conversation. Une marque ou un trait de compactage qui se trouve dans un **…** est caché avec lui.
 
 - **Aller à un message :** cliquez sur un carré. Le message se place en haut de la conversation, même s’il se trouve loin en arrière, dans une partie de l’historique pas encore chargée. Cliquez de nouveau sur le carré, ou appuyez sur **Esc**, pour annuler un saut qui cherche encore le message. Tourner la molette l’annule aussi.
 - **Revenir en arrière :** après un saut, un carré **↩** apparaît en haut de la bande. Il vous ramène à l’endroit où vous lisiez, à la même hauteur. Il retient les 20 derniers sauts de chaque session jusqu’à la fermeture de la fenêtre.

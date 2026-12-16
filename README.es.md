@@ -25,7 +25,7 @@
 
 ¿Una sesión larga y lo que pediste hace una hora queda muy arriba? Este plugin no oficial para OpenCode Desktop pone junto a la conversación una tira de cuadrados numerados, uno por cada mensaje que enviaste. Pulsa un cuadrado y la conversación salta a ese mensaje. El mismo número aparece junto al propio mensaje, así «el 7» significa lo mismo en los dos sitios. Waypoints solo lee tu sesión: nunca envía, rebobina ni borra nada.
 
-![Una sesión con la tira de cuadrados numerados a la derecha, un cuadrado marcado y la vista previa de un mensaje](docs/screenshots/es.png)
+![Una sesión con la tira de cuadrados numerados a la izquierda, cortada con puntos suspensivos, dos cuadrados marcados y la vista previa de un mensaje](docs/screenshots/es.png)
 
 *Sesión de ejemplo. El cuadrado resaltado es el mensaje que se está leyendo; el borde de color es una marca.*
 
@@ -87,7 +87,7 @@ Para pasar una entrada de GitHub a una versión más reciente, quítala y añade
 
 ### La tira
 
-Abre una sesión en la que hayas enviado al menos dos mensajes. La tira aparece en el borde derecho de la conversación, con el mensaje más antiguo arriba. El cuadrado del mensaje que estás leyendo va resaltado, y la tira se desplaza sola para mantenerlo en el centro. Muévela con la rueda para ver el resto.
+Abre una sesión en la que hayas enviado al menos dos mensajes. La tira aparece a la izquierda de la conversación, centrada, con el mensaje más antiguo arriba. El cuadrado del mensaje que estás leyendo va resaltado. Una sesión larga se corta como los números de página de una tabla: la tira muestra el primer mensaje, el último y los que rodean al que estás leyendo, con **…** en lugar del resto. Pulsa un **…**, o mueve la rueda sobre la tira, para ver los mensajes que oculta; la tira vuelve a seguir tu lectura cuando desplazas la conversación. Una marca o una línea de compactación que queden dentro de un **…** se ocultan con él.
 
 - **Saltar:** Pulsa un cuadrado. El mensaje sube al principio de la conversación, aunque esté muy atrás en un historial que aún no se había cargado. Pulsa otra vez el cuadrado, o **Esc**, para cancelar un salto que sigue buscando el mensaje. Mover la rueda también lo cancela.
 - **Volver:** Tras un salto aparece un cuadrado **↩** al principio de la tira. Te devuelve al punto donde estabas leyendo, a la misma altura. Recuerda los últimos 20 saltos de cada sesión hasta que cierras la ventana.

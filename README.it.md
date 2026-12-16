@@ -25,7 +25,7 @@
 
 Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto più in alto? Questo plugin non ufficiale per OpenCode Desktop mette accanto alla conversazione una striscia di quadrati numerati, uno per ogni messaggio che hai inviato. Fai clic su un quadrato e la conversazione salta a quel messaggio. Lo stesso numero compare accanto al messaggio, quindi “il 7” indica la stessa cosa in entrambi i punti. Waypoints si limita a leggere la tua sessione: non invia, non annulla e non elimina mai nulla.
 
-![Una sessione con la striscia di quadrati numerati a destra, un quadrato contrassegnato e l’anteprima di un messaggio](docs/screenshots/en.png)
+![Una sessione con la striscia di quadrati numerati a sinistra, tagliata con i puntini di sospensione, due quadrati contrassegnati e l’anteprima di un messaggio](docs/screenshots/en.png)
 
 *Sessione di esempio. Il quadrato evidenziato è il messaggio che si sta leggendo; il bordo colorato è un contrassegno.*
 
@@ -87,7 +87,7 @@ Per passare una voce GitHub a una versione più recente, rimuovila e aggiungi il
 
 ### La striscia
 
-Apri una sessione in cui hai inviato almeno due messaggi. La striscia compare sul bordo destro della conversazione, con il messaggio più vecchio in alto. Il quadrato del messaggio che stai leggendo è evidenziato, e la striscia scorre da sola per tenere quel quadrato al centro. Scorrila con la rotellina per vedere il resto.
+Apri una sessione in cui hai inviato almeno due messaggi. La striscia compare a sinistra della conversazione, centrata, con il messaggio più vecchio in alto. Il quadrato del messaggio che stai leggendo è evidenziato. Una sessione lunga viene tagliata come i numeri di pagina di una tabella: la striscia mostra il primo messaggio, l’ultimo e quelli intorno a quello che stai leggendo, con **…** al posto degli altri. Fai clic su un **…**, o gira la rotellina sopra la striscia, per vedere i messaggi che nasconde; la striscia torna a seguire la tua lettura quando scorri la conversazione. Un contrassegno o una linea di compattazione dentro un **…** viene nascosto insieme a esso.
 
 - **Saltare:** fai clic su un quadrato. Il messaggio va in cima alla conversazione, anche quando si trova molto indietro, in una parte della cronologia non ancora caricata. Fai di nuovo clic sul quadrato, o premi **Esc**, per annullare un salto che sta ancora cercando il messaggio. Anche girare la rotellina lo annulla.
 - **Tornare indietro:** dopo un salto, in cima alla striscia compare un quadrato **↩**. Ti riporta nel punto in cui stavi leggendo, alla stessa altezza. Ricorda gli ultimi 20 salti di ogni sessione finché non chiudi la finestra.
