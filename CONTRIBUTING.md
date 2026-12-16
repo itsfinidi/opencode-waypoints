@@ -73,8 +73,7 @@ what was run in the real app separately from the simulated tests, and say what
 was not checked.
 
 Run it for any change to `src/host/` or `src/gui.tsx`, and again after
-upgrading OpenCode Desktop. Results of past runs are in
-`docs/superpowers/specs/`.
+upgrading OpenCode Desktop. Report its result in the pull request.
 
 ## Native packages
 
