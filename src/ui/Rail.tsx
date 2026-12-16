@@ -25,6 +25,8 @@ export interface RailProps {
   marks: Marks
   /** The waypoint being read. */
   active: MessageID | undefined
+  /** Its number, which places it among the others when the strip is not showing it. */
+  activeNumber: number | undefined
   box: RailBox
   /** No free margin beside the text: smaller squares, see-through until hovered. */
   compact: boolean
@@ -82,9 +84,21 @@ export function Rail(props: RailProps): JSX.Element {
   const [mode, setMode] = createSignal<"follow" | "hold" | "browse">("follow")
   const [position, setPosition] = createSignal(0)
   const reading = createMemo<number>((previous) => {
+    const all = waypoints()
     const index = props.active === undefined ? undefined : indexOf().get(props.active)
-    // With only the marked messages showing, the one being read may not be among them: stay where it was.
-    return index ?? Math.max(0, Math.min(waypoints().length - 1, previous))
+    if (index !== undefined) return index
+    const number = props.activeNumber
+    if (number === undefined) return Math.max(0, Math.min(all.length - 1, previous))
+    // With only the marked messages showing, the one being read may not be among them:
+    // the window goes around the last one before it.
+    let low = 0
+    let high = all.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (all[middle]!.number <= number) low = middle + 1
+      else high = middle
+    }
+    return Math.max(0, low - 1)
   }, Infinity)
   const focus = createMemo(() => clampFocus(waypoints().length, slots(), mode() === "follow" ? reading() : position()))
   const browse = (index: number) => {
@@ -95,11 +109,17 @@ export function Rail(props: RailProps): JSX.Element {
     on(
       () => props.active,
       () => {
-        if (!pointerInside && !walking) setMode("follow")
+        // A focused square that left the window was removed without a word: the arrows are no longer in use.
+        if (walking && !nav.contains(document.activeElement)) walking = false
+        if (!pointerInside && !walking && menu() === undefined) setMode("follow")
       },
       { defer: true },
     ),
   )
+  /** The window follows the reading again, once nothing is holding it. */
+  const release = () => {
+    if (!pointerInside && mode() === "hold") setMode("follow")
+  }
 
   // Rows are keyed by id, so a square keeps its element, focus and menu when the list is rebuilt.
   const entries = createMemo(() => windowItems(props.items, focus(), slots()))
@@ -139,12 +159,18 @@ export function Rail(props: RailProps): JSX.Element {
     clearTimeout(timer)
     setPreviewed(undefined)
     place(id)
+    // The menu hangs from its square: the window must not move while it is open.
+    if (mode() === "follow") {
+      setPosition(focus())
+      setMode("hold")
+    }
     setMenu(id)
   }
   const closeMenu = () => {
     const id = menu()
     setMenu(undefined)
     if (id !== undefined) squares.get(id)?.focus()
+    release()
   }
   const move = (from: MessageID, key: "ArrowUp" | "ArrowDown" | "Home" | "End") => {
     const all = waypoints()
@@ -161,18 +187,22 @@ export function Rail(props: RailProps): JSX.Element {
     if (count <= slots()) return
     // The strip is not part of the conversation: turning the wheel over it never scrolls anything else.
     event.preventDefault()
+    // One message at a time: a mouse sends a whole notch at once, a trackpad many small moves that add up.
     turned += event.deltaMode === 0 ? event.deltaY : event.deltaY * WHEEL_STEP
-    const steps = Math.trunc(turned / WHEEL_STEP)
-    if (steps === 0) return
-    turned -= steps * WHEEL_STEP
-    browse(focus() + steps)
+    if (Math.abs(turned) < WHEEL_STEP) return
+    const step = Math.sign(turned)
+    turned = 0
+    browse(focus() + step)
   }
 
   // A square that is no longer drawn takes its preview and menu with it.
   createEffect(() => {
     const known = byID()
     const shown = menu()
-    if (shown !== undefined && !known.has(shown)) setMenu(undefined)
+    if (shown !== undefined && !known.has(shown)) {
+      setMenu(undefined)
+      release()
+    }
     const hovered = previewed()
     if (hovered !== undefined && !known.has(hovered)) setPreviewed(undefined)
   })
@@ -219,7 +249,7 @@ export function Rail(props: RailProps): JSX.Element {
         on:pointerleave={() => {
           pointerInside = false
           turned = 0
-          if (mode() === "hold") setMode("follow")
+          if (mode() === "hold" && menu() === undefined) setMode("follow")
         }}
         on:wheel={turn}
       >

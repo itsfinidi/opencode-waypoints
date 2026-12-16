@@ -51,6 +51,7 @@ function mount(overrides: Partial<RailProps> = {}) {
     items: model.items,
     marks: none,
     active: "msg_2",
+    activeNumber: 2,
     box: { top: 116, height: 531, right: 28, left: 28, roomLeft: 248, roomRight: 248 },
     compact: false,
     side: "left",
@@ -396,27 +397,34 @@ test("a window the user moved stays until the message being read changes", () =>
   expect(shown()).toBe("1 … 14 15 16 17 18 … 30")
 })
 
-test("the wheel moves the window one message for every 40 px", () => {
+test("the wheel moves the window one message at a time", () => {
   const { shown, wheel } = mountLong()
+  // A trackpad sends many small moves: they add up to 40 px before anything happens.
   expect(wheel(10).defaultPrevented).toBe(true)
   expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
   wheel(20)
   wheel(20)
   expect(shown()).toBe("1 … 14 15 16 17 18 … 30")
-  wheel(-130)
-  expect(shown()).toBe("1 … 11 12 13 14 15 … 30")
-  // A mouse that reports lines: one line is one message.
-  wheel(1, 1)
-  expect(shown()).toBe("1 … 12 13 14 15 16 … 30")
+  wheel(20)
+  expect(shown()).toBe("1 … 14 15 16 17 18 … 30")
+  // A mouse sends a whole notch at once, 100 px or more: still one message.
+  wheel(120)
+  expect(shown()).toBe("1 … 15 16 17 18 19 … 30")
+  wheel(-100)
+  wheel(-100)
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  // A mouse that reports lines.
+  wheel(3, 1)
+  expect(shown()).toBe("1 … 14 15 16 17 18 … 30")
 })
 
 test("the wheel stops at the ends and does nothing when every message shows", () => {
   const { shown, wheel } = mountLong()
-  wheel(-4000)
+  for (let notch = 0; notch < 40; notch++) wheel(-120)
   expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
-  wheel(40)
+  wheel(120)
   expect(shown()).toBe("1 … 4 5 6 7 8 … 30")
-  wheel(40_000)
+  for (let notch = 0; notch < 40; notch++) wheel(120)
   expect(shown()).toBe("1 … 24 25 26 27 28 29 30")
   dispose?.()
   document.body.replaceChildren()
@@ -474,29 +482,86 @@ test("the one square in the tab order is always one that shows", () => {
 })
 
 test("the preview and the menu go when their square leaves the window", () => {
-  const { rail, square, wheel } = mountLong()
+  const { rail, square, wheel, setProps } = mountLong()
+  const turn = (notches: number) => {
+    for (let notch = 0; notch < Math.abs(notches); notch++) wheel(120 * Math.sign(notches))
+  }
   hover(square(15))
   vi.advanceTimersByTime(PREVIEW_DELAY)
   expect(rail.querySelector(".wp-preview")).not.toBeNull()
-  wheel(160)
+  turn(4)
   expect(rail.querySelector("button.wp-waypoint[aria-current]")).toBeNull()
   expect(rail.querySelector(".wp-preview")).toBeNull()
-  wheel(-160)
+  turn(-4)
   contextMenu(square(15))
   expect(rail.querySelector(".wp-menu")).not.toBeNull()
-  wheel(160)
+  // The message is gone from the session (a rewind): its menu goes with it.
+  setProps("items", long.items.slice(0, 12))
   expect(rail.querySelector(".wp-menu")).toBeNull()
 })
 
-test("with only the marked messages showing, a message being read that is not among them does not move the window", () => {
+test("the window holds still while the mark menu is open, wherever the pointer is", () => {
+  const { rail, square, setProps, shown, block } = mountLong()
+  hover(block)
+  // A jump made from the strip: the message being read changes while the pointer is on it.
+  setProps({ active: "m_18", activeNumber: 18 })
+  contextMenu(square(13))
+  // On its way to the menu the pointer crosses the space between the strip and the card.
+  leave(block)
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  expect(rail.querySelector(".wp-menu")).not.toBeNull()
+  setProps({ active: "m_19", activeNumber: 19 })
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  rail.querySelector<HTMLButtonElement>('[aria-label="Red"]')!.click()
+  expect(rail.querySelector(".wp-menu")).toBeNull()
+  // With the menu gone and the pointer away, the window catches up.
+  expect(shown()).toBe("1 … 17 18 19 20 21 … 30")
+})
+
+test("a menu opened from the keyboard holds the window too, and lets it go when it closes", () => {
+  const { rail, square, setProps, shown } = mountLong()
+  square(15).focus()
+  key(square(15), "ContextMenu")
+  setProps({ active: "m_22", activeNumber: 22 })
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  key(rail.querySelector(".wp-menu")!, "Escape")
+  expect(rail.querySelector(".wp-menu")).toBeNull()
+  expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+})
+
+test("a focused square that the wheel took out of the window does not stop the window from following", () => {
+  const { square, setProps, shown, block, wheel } = mountLong()
+  hover(block)
+  square(17).focus()
+  key(square(17), "ArrowDown")
+  for (let notch = 0; notch < 8; notch++) wheel(120)
+  leave(block)
+  setProps({ active: "m_3", activeNumber: 3 })
+  expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
+})
+
+test("with only the marked messages showing, the window stays around the place being read", () => {
   const marked = long.items.filter((item) => item.kind === "waypoint" && item.number % 2 === 0)
-  const { setProps, shown } = mountLong({ items: marked, onlyMarked: true, hasMarks: true, active: "m_15" })
-  expect(shown()).toBe("2 … 18 20 22 24 26 28 30")
-  setProps("active", "m_17")
-  expect(shown()).toBe("2 … 18 20 22 24 26 28 30")
-  setProps("active", "m_4")
+  const { setProps, shown, gap } = mountLong({ items: marked, onlyMarked: true, hasMarks: true, active: "m_15", activeNumber: 15 })
+  // Message 15 is not marked: the window goes around the last marked one before it, 14.
+  expect(shown()).toBe("2 … 10 12 14 16 18 … 30")
+  setProps({ active: "m_17", activeNumber: 17 })
+  expect(shown()).toBe("2 … 12 14 16 18 20 … 30")
+  setProps({ active: "m_4", activeNumber: 4 })
   expect(shown()).toBe("2 4 6 8 10 12 14 … 30")
-  setProps("active", "m_5")
+  // Before the first marked message there is nothing to be around: the start.
+  setProps({ active: "m_1", activeNumber: 1 })
+  expect(shown()).toBe("2 4 6 8 10 12 14 … 30")
+  // After browsing away, the next scroll brings the window back to the reading place, not to a stale one.
+  gap(0).click()
+  setProps({ active: "m_29", activeNumber: 29 })
+  expect(shown()).toBe("2 … 18 20 22 24 26 28 30")
+})
+
+test("without the number of the message being read, the window stays where it was", () => {
+  const marked = long.items.filter((item) => item.kind === "waypoint" && item.number % 2 === 0)
+  const { setProps, shown } = mountLong({ items: marked, onlyMarked: true, hasMarks: true, active: "m_4", activeNumber: 4 })
+  setProps({ active: undefined, activeNumber: undefined })
   expect(shown()).toBe("2 4 6 8 10 12 14 … 30")
 })
 
@@ -565,7 +630,8 @@ test("the stylesheet centres the strip on the left and lets clicks through aroun
   const rail = /\.wp-rail\s*\{([^}]*)\}/.exec(css)![1]!
   expect(rail).toMatch(/left\s*:\s*calc\(var\(--wp-left\) - var\(--wp-edge\)\)/)
   expect(rail).toMatch(/height\s*:\s*var\(--wp-height\)/)
-  expect(rail).toMatch(/justify-content\s*:\s*safe center/)
+  // Plain centring first, for an engine that does not know "safe".
+  expect(rail).toMatch(/justify-content\s*:\s*center;\s*justify-content\s*:\s*safe center/)
   expect(rail).toMatch(/pointer-events\s*:\s*none/)
   expect(rail).toMatch(/--wp-square\s*:\s*22px/)
   expect(css).toMatch(/\.wp-block\s*\{[^}]*pointer-events\s*:\s*auto/)
@@ -580,8 +646,10 @@ test("the back and filter squares hang outside the block, so the numbers do not 
   expect(css).toMatch(/\.wp-back\s*\{[^}]*position\s*:\s*absolute[^}]*bottom\s*:\s*calc\(100% \+ 4px\)/)
   expect(css).toMatch(/\.wp-filter\s*\{[^}]*position\s*:\s*absolute[^}]*top\s*:\s*calc\(100% \+ 4px\)/)
   // The space between them and the list still belongs to the strip: crossing it is not leaving.
-  expect(css).toMatch(/\.wp-back::after\s*\{[^}]*top\s*:\s*100%[^}]*height\s*:\s*4px/)
-  expect(css).toMatch(/\.wp-filter::after\s*\{[^}]*bottom\s*:\s*100%[^}]*height\s*:\s*4px/)
+  // 4 px of space and the 1 px border the offset is measured inside of, and as wide as the block.
+  expect(css).toMatch(/\.wp-back::after,\s*\.wp-filter::after\s*\{[^}]*left\s*:\s*-2px[^}]*right\s*:\s*-2px[^}]*height\s*:\s*5px/)
+  expect(css).toMatch(/\.wp-back::after\s*\{[^}]*top\s*:\s*100%/)
+  expect(css).toMatch(/\.wp-filter::after\s*\{[^}]*bottom\s*:\s*100%/)
 })
 
 test("a marked square is filled with its colour, and keeps a ring when it is the one being read", () => {

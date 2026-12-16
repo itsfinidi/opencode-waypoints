@@ -237,6 +237,20 @@ test("marking a square stores the mark for the session and shows it on the strip
   expect([...document.querySelectorAll("button.wp-waypoint")].map((button) => button.textContent)).toEqual(["2"])
 })
 
+test("with only the marked messages showing, the strip stays around the message being read", async () => {
+  const { square, rail, fixture } = await open({ prompts: 40 })
+  for (let number = 2; number <= 40; number += 2) {
+    square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    rail()!.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+  }
+  rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
+  // Message 21 is not marked. The window goes around 20, the last marked one before it.
+  fixture.scrollTop = 20 * 155
+  fixture.viewport.dispatchEvent(new Event("scroll"))
+  await vi.advanceTimersByTimeAsync(50)
+  expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("2 … 16 18 20 22 24 … 40")
+})
+
 test("removing the last mark brings every square back", async () => {
   const { square, rail } = await open()
   square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))

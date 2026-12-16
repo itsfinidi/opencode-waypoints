@@ -266,6 +266,7 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
                 items={visibleItems(view().list, marks(), onlyMarked())}
                 marks={marks()}
                 active={active()}
+                activeNumber={view().list.numbers.get(active() ?? "")}
                 box={view().place}
                 compact={(side() === "left" ? view().place.roomLeft : view().place.roomRight) < ROOM_NEEDED}
                 side={side()}
