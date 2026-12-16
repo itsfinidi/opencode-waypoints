@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.2.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.2.0) — A short strip on the left, cut like page numbers
+
+The first version on npm.
+
+- A long session no longer makes a long strip. It shows at most nine slots: the
+  first message, the last one and those around the one being read, with **…**
+  for the rest, like the page numbers of a table.
+- Click a **…**, or turn the wheel over the strip, to see the messages it
+  hides. The arrow keys walk through every message. The strip follows the
+  reading again when the conversation scrolls.
+- The strip is on the left of the conversation, centred. In a right-to-left
+  interface it is on the right.
+- Squares and numbers are a little smaller.
+- A mark fills its whole square instead of colouring one edge.
+- The ↩ and ★ squares sit above and below the numbers, which no longer move
+  when those two come and go.
+- Previews are no wider than the free margin beside the text, when there is
+  one.
+
+### Moving from 0.1.0
+
+An entry pinned to `#v0.1.0` stays on that version. Remove it and add the new
+one:
+
+```sh
+opencode plugin remove github:itsfinidi/opencode-waypoints#v0.1.0
+opencode plugin add opencode-waypoints
+```
+
+### Compatibility
+
+Linux, OpenCode Desktop 2.5.1, disposable profile and sample sessions answered
+by a fake model: a helper plugin ran the checks in `dev/check/` inside the real
+app, with simulated gestures. Not checked: everyday use in a real profile,
+sessions answered by a real model, Windows, macOS, light themes, right-to-left
+languages, remote servers and forked sessions. Windows and macOS run the
+automated tests only.
+
 ## [0.1.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.1.0) — Numbered squares for the messages you sent
 
 The first version, for OpenCode Desktop 2.5.1 or later.
