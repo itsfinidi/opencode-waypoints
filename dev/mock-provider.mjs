@@ -3,6 +3,7 @@
 // without an account, an API key or any network access. Loopback only.
 import { createServer } from "node:http"
 import { pathToFileURL } from "node:url"
+import { demoReply } from "./demo.mjs"
 
 const LONG = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long reply.`).join("\n\n")
 
@@ -18,16 +19,20 @@ function userTexts(body) {
 }
 
 // A compaction asks for a summary that keeps the section headings of a <template>.
-// Echo that template back, so a compaction in a seeded session completes.
+// Answer with those headings and nothing under them, so a compaction in a seeded session completes.
 function summary(texts) {
   if (!/<template>|summary template/.test(texts.at(-1) ?? "")) return undefined
-  const source = [...texts].reverse().find((item) => item.includes("<template>"))
-  return source?.match(/<template>\n?([\s\S]*?)<\/template>/)?.[1]
+  const source = [...texts].reverse().find((item) => item.includes("</template>"))
+  if (!source) return undefined
+  const template = source.slice(source.lastIndexOf("<template>") + "<template>".length, source.lastIndexOf("</template>"))
+  const headings = template.split("\n").filter((line) => /^#{1,6} /.test(line))
+  return headings.length ? headings.map((heading) => `${heading}\n- (none)`).join("\n\n") : template.trim()
 }
 
 function reply(body) {
   const texts = userTexts(body)
-  return summary(texts) ?? (/\blong\b/i.test(texts.at(-1) ?? "") ? LONG : "ok")
+  const last = texts.at(-1) ?? ""
+  return summary(texts) ?? demoReply(last.trim()) ?? (/\blong\b/i.test(last) ? LONG : "ok")
 }
 
 function chunk(model, delta, finish) {

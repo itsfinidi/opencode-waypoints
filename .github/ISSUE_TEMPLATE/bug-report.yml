@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a reproducible problem with OpenCode Waypoints.
+body:
+  - type: markdown
+    attributes:
+      value: Use sample sessions. Redact screenshots. Never attach logs, databases or the text of your conversations.
+  - type: input
+    id: environment
+    attributes:
+      label: OS, OpenCode Desktop version, Waypoints version and language
+      placeholder: Linux, OpenCode Desktop 2.5.1, Waypoints 0.1.0, es-ES
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: Run "Waypoints: diagnostics" from the command palette and paste its text. It lists which parts of the app the plugin found and contains nothing from your sessions.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Say how long the session is, whether it was compacted, rewound or forked, and whether the server is local or remote.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

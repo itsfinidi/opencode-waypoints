@@ -8,3 +8,12 @@ coverage/
 *.local
 dist/*
 !dist/gui-experimental.cjs
+.superpowers/
+.opencode/
+!/.opencode/
+/.opencode/*
+!/.opencode/skills/
+/.opencode/skills/*
+!/.opencode/skills/git-github/
+/.opencode/skills/git-github/*
+!/.opencode/skills/git-github/SKILL.md

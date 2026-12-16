@@ -4,9 +4,14 @@
 // seeds four sessions with a fake model provider, opens OpenCode Desktop next to the
 // real one, and prints what the driver found. Screenshots go to /tmp/opencode/waypoints-check.
 //
-// Usage:  npm run build:plugin && node dev/check.mjs [--keep]
+// Usage:  npm run build:plugin && node dev/check.mjs [--keep] [--via installer|<specifier>]
+//
+// By default the profile loads this checkout by its path. With --via, Waypoints gets into
+// the profile the way a user would put it there, and the same checks run on that copy:
+//   --via installer                              node scripts/install.mjs
+//   --via github:itsfinidi/opencode-waypoints    opencode plugin add <specifier>
 import { execFile, execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
@@ -18,9 +23,20 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repo = join(here, "..")
 const keep = process.argv.includes("--keep")
 const out = "/tmp/opencode/waypoints-check"
+const via = process.argv.includes("--via") ? process.argv[process.argv.indexOf("--via") + 1] : undefined
 
-const folder = execFileSync("bash", [join(here, "profile.sh"), "--plugin", repo, "--plugin", join(here, "check")], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n").pop()
+const plugins = via ? [join(here, "check")] : [repo, join(here, "check")]
+const folder = execFileSync("bash", [join(here, "profile.sh"), ...plugins.flatMap((plugin) => ["--plugin", plugin])], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n").pop()
 const env = profileEnv(folder)
+if (via) {
+  const config = join(env.XDG_CONFIG_HOME, "opencode")
+  const output =
+    via === "installer"
+      ? execFileSync(process.execPath, [join(repo, "scripts/install.mjs"), "--yes", "--config-dir", config], { env, encoding: "utf8" })
+      : execFileSync("opencode", ["plugin", "add", via], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
+  console.log(output.trim())
+  console.log(`plugins in the profile: ${JSON.stringify(JSON.parse(readFileSync(join(config, "opencode.json"), "utf8")).plugins.map((plugin) => (typeof plugin === "string" ? plugin.replace(folder, "<profile>").replace(repo, "<checkout>") : plugin)))}\n`)
+}
 // Asynchronous on purpose: the mock provider below runs in this process and must keep answering.
 const seed = async (name) => (await run("node", [join(here, "seed.mjs"), name], { env })).stdout.trim()
 let code = 0

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/itsfinidi/opencode-waypoints/discussions
+    about: Ask about installation, settings or how the strip behaves.
+  - name: Private security report
+    url: https://github.com/itsfinidi/opencode-waypoints/security/advisories/new
+    about: Report suspected vulnerabilities privately.
