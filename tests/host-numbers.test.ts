@@ -27,7 +27,7 @@ test("a pending prompt gets no number", () => {
 
 test("marked waypoints carry their colour variable", () => {
   const css = numbersCSS(model, { version: 1, marks: { msg_2: "green" } })
-  expect(css).toContain('[id="message-msg_2"]::before{content:"2";--wp-mark:var(--wp-green);--wp-mark-fg:var(--wp-on-mark)}')
+  expect(css).toContain('[id="message-msg_2"]::before{content:"2";--wp-mark:var(--wp-green);--wp-mark-fg:var(--wp-on-green)}')
   expect(css).toContain('[id="message-msg_1"]::before{content:"1"}')
 })
 

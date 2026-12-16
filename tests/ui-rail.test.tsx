@@ -518,7 +518,7 @@ test("the window holds still while the mark menu is open, wherever the pointer i
   expect(shown()).toBe("1 … 17 18 19 20 21 … 30")
 })
 
-test("a menu opened from the keyboard holds the window too, and lets it go when it closes", () => {
+test("a menu opened from the keyboard holds the window, and focus goes back to a square that is still there", () => {
   const { rail, square, setProps, shown } = mountLong()
   square(15).focus()
   key(square(15), "ContextMenu")
@@ -526,7 +526,62 @@ test("a menu opened from the keyboard holds the window too, and lets it go when 
   expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
   key(rail.querySelector(".wp-menu")!, "Escape")
   expect(rail.querySelector(".wp-menu")).toBeNull()
+  // The keyboard is in use and focus is back on square 15: the window keeps it in place.
+  expect(document.activeElement).toBe(square(15))
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  square(15).blur()
   expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+})
+
+test("a square reached with Tab keeps the window still, so focus is never left on nothing", () => {
+  const { square, setProps, shown } = mountLong()
+  key(document.body, "Tab")
+  square(15).focus()
+  setProps({ active: "m_22", activeNumber: 22 })
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  expect(document.activeElement).toBe(square(15))
+  // Focus leaves the strip: the window catches up.
+  square(15).blur()
+  expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+})
+
+test("going back to the mouse lets the window follow again, even with focus still on a square", () => {
+  const { square, setProps, shown } = mountLong()
+  key(document.body, "Tab")
+  square(15).focus()
+  setProps({ active: "m_22", activeNumber: 22 })
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  // The wheel over the conversation: the keyboard is no longer what the user is using.
+  document.body.dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true }))
+  expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+  key(document.body, "Tab")
+  square(22).focus()
+  setProps({ active: "m_3", activeNumber: 3 })
+  expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+  document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }))
+  expect(shown()).toBe("1 2 3 4 5 6 7 … 30")
+})
+
+test("when the square with keyboard focus goes away, focus moves to the nearest one that shows", () => {
+  const { square, setProps, shown } = mountLong()
+  key(document.body, "Tab")
+  square(15).focus()
+  // A rewind takes the last messages away, 15 among them.
+  setProps("items", long.items.slice(0, 12))
+  expect(shown()).toBe("1 … 6 7 8 9 10 11 12")
+  expect(document.activeElement).toBe(square(12))
+})
+
+test("a square focused with the mouse that leaves the window takes no focus and opens no preview elsewhere", () => {
+  const { rail, square, setProps, gap } = mountLong()
+  document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }))
+  gap(0).click()
+  square(9).focus()
+  leave(square(9))
+  setProps({ active: "m_22", activeNumber: 22 })
+  vi.advanceTimersByTime(PREVIEW_DELAY)
+  expect(document.activeElement).toBe(document.body)
+  expect(rail.querySelector(".wp-preview")).toBeNull()
 })
 
 test("a focused square that the wheel took out of the window does not stop the window from following", () => {
@@ -641,6 +696,28 @@ test("the stylesheet centres the strip on the left and lets clicks through aroun
   expect(css).toMatch(/\.wp-rail\[data-compact\]\s*\{[^}]*width\s*:\s*20px[^}]*--wp-edge\s*:\s*6px/)
 })
 
+test("the number on every mark colour is readable: at least 4.5 to 1 against its fill", () => {
+  const value = (name: string) => new RegExp(`--wp-${name}\\s*:\\s*(#[0-9a-f]{3,6})\\s*;`, "i").exec(css)?.[1] ?? ""
+  const channels = (hex: string) => {
+    const full = hex.length === 4 ? [...hex.slice(1)].map((digit) => digit + digit).join("") : hex.slice(1)
+    return [0, 2, 4].map((at) => Number.parseInt(full.slice(at, at + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  }
+  const luminance = (hex: string) => {
+    const [r, g, b] = channels(hex)
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  }
+  const contrast = (one: string, other: string) => {
+    const [light, dark] = [luminance(one), luminance(other)].sort((a, b) => b - a)
+    return (light! + 0.05) / (dark! + 0.05)
+  }
+  for (const color of ["red", "orange", "green", "blue", "purple"]) {
+    expect(value(color), color).toMatch(/^#/)
+    expect(value(`on-${color}`), color).toMatch(/^#/)
+    expect(contrast(value(color), value(`on-${color}`)), color).toBeGreaterThanOrEqual(4.5)
+    expect(css).toMatch(new RegExp(`\\.wp-square\\[data-mark="${color}"\\]\\s*\\{[^}]*--wp-mark-ink\\s*:\\s*var\\(--wp-on-${color}\\)`))
+  }
+})
+
 test("the back and filter squares hang outside the block, so the numbers do not move when they come and go", () => {
   expect(css).toMatch(/\.wp-block\s*\{[^}]*position\s*:\s*relative/)
   expect(css).toMatch(/\.wp-back\s*\{[^}]*position\s*:\s*absolute[^}]*bottom\s*:\s*calc\(100% \+ 4px\)/)
@@ -653,7 +730,7 @@ test("the back and filter squares hang outside the block, so the numbers do not 
 })
 
 test("a marked square is filled with its colour, and keeps a ring when it is the one being read", () => {
-  expect(css).toMatch(/\.wp-square\[data-mark\]\s*\{[^}]*background\s*:\s*var\(--wp-mark-color\)[^}]*color\s*:\s*var\(--wp-on-mark\)/)
+  expect(css).toMatch(/\.wp-square\[data-mark\]\s*\{[^}]*background\s*:\s*var\(--wp-mark-color\)[^}]*color\s*:\s*var\(--wp-mark-ink\)/)
   expect(css).toMatch(/\.wp-square\[data-mark\]\[aria-current="true"\]\s*\{[^}]*box-shadow/)
   expect(css).not.toMatch(/inset\s+-?4px/)
   // The fill has to come after the rule that inverts the square being read, or that one wins.

@@ -66,8 +66,12 @@ export function Rail(props: RailProps): JSX.Element {
   // Where a card hangs from: a square in the lower half of the strip opens it upwards, so it stays on screen.
   const [anchor, setAnchor] = createSignal({ offset: 0, up: false })
   let pointerInside = false
-  // The arrows are walking the strip: the window must not move away from the focused square.
-  let walking = false
+  // A square has focus and the keyboard put it there: the window must not move away from it.
+  let keyboard = false
+  // What the user touched last, anywhere in the app. Focus that follows a key is keyboard focus.
+  let lastInput: "keyboard" | "pointer" = "pointer"
+  // The square that has focus, to give focus a place to go if that square is taken away.
+  let focused: { id: MessageID; number: number } | undefined
   let turned = 0
   let timer: ReturnType<typeof setTimeout> | undefined
   onCleanup(() => clearTimeout(timer))
@@ -109,17 +113,40 @@ export function Rail(props: RailProps): JSX.Element {
     on(
       () => props.active,
       () => {
-        // A focused square that left the window was removed without a word: the arrows are no longer in use.
-        if (walking && !nav.contains(document.activeElement)) walking = false
-        if (!pointerInside && !walking && menu() === undefined) setMode("follow")
+        // A focused square that was removed says nothing: check that focus is still in the strip.
+        if (keyboard && !nav.contains(document.activeElement)) keyboard = false
+        if (!held()) setMode("follow")
       },
       { defer: true },
     ),
   )
+  // Three things keep the window where it is: the pointer over the strip, an open mark menu
+  // and keyboard focus on a square.
+  const held = () => pointerInside || keyboard || menu() !== undefined
+  const hold = () => {
+    if (mode() !== "follow") return
+    setPosition(focus())
+    setMode("hold")
+  }
   /** The window follows the reading again, once nothing is holding it. */
   const release = () => {
-    if (!pointerInside && mode() === "hold") setMode("follow")
+    if (!held() && mode() === "hold") setMode("follow")
   }
+  const usingKeyboard = () => (lastInput = "keyboard")
+  const usingPointer = () => {
+    lastInput = "pointer"
+    if (!keyboard) return
+    keyboard = false
+    release()
+  }
+  document.addEventListener("keydown", usingKeyboard, true)
+  document.addEventListener("pointerdown", usingPointer, true)
+  document.addEventListener("wheel", usingPointer, { capture: true, passive: true })
+  onCleanup(() => {
+    document.removeEventListener("keydown", usingKeyboard, true)
+    document.removeEventListener("pointerdown", usingPointer, true)
+    document.removeEventListener("wheel", usingPointer, true)
+  })
 
   // Rows are keyed by id, so a square keeps its element, focus and menu when the list is rebuilt.
   const entries = createMemo(() => windowItems(props.items, focus(), slots()))
@@ -160,10 +187,7 @@ export function Rail(props: RailProps): JSX.Element {
     setPreviewed(undefined)
     place(id)
     // The menu hangs from its square: the window must not move while it is open.
-    if (mode() === "follow") {
-      setPosition(focus())
-      setMode("hold")
-    }
+    hold()
     setMenu(id)
   }
   const closeMenu = () => {
@@ -178,7 +202,7 @@ export function Rail(props: RailProps): JSX.Element {
     const next = Math.max(0, Math.min(all.length - 1, key === "Home" ? 0 : key === "End" ? all.length - 1 : index + (key === "ArrowDown" ? 1 : -1)))
     const target = all[next]
     if (!target) return
-    walking = true
+    keyboard = true
     if (!squares.has(target.id)) browse(next)
     squares.get(target.id)?.focus()
   }
@@ -194,6 +218,20 @@ export function Rail(props: RailProps): JSX.Element {
     turned = 0
     browse(focus() + step)
   }
+
+  // Keyboard focus never ends up on nothing: when its square goes away, the nearest one that shows takes it.
+  createEffect(() => {
+    const known = byID()
+    const lost = focused
+    if (!lost || known.has(lost.id)) return
+    focused = undefined
+    if (!keyboard || nav.contains(document.activeElement)) return
+    let nearest: Waypoint | undefined
+    for (const item of known.values()) if (!nearest || Math.abs(item.number - lost.number) < Math.abs(nearest.number - lost.number)) nearest = item
+    const square = nearest && squares.get(nearest.id)
+    if (square) square.focus()
+    else keyboard = false
+  })
 
   // A square that is no longer drawn takes its preview and menu with it.
   createEffect(() => {
@@ -233,23 +271,32 @@ export function Rail(props: RailProps): JSX.Element {
       onKeyDown={(event) => {
         if (event.key === "Escape" && props.seeking !== undefined) props.onCancelJump()
       }}
+      on:focusin={(event: FocusEvent) => {
+        focused = undefined
+        for (const [id, element] of squares) if (element === event.target) focused = { id, number: byID().get(id)?.number ?? 0 }
+        if (!focused || lastInput !== "keyboard") return
+        keyboard = true
+        hold()
+      }}
       on:focusout={(event: FocusEvent) => {
-        if (!(event.relatedTarget instanceof Node) || !nav.contains(event.relatedTarget)) walking = false
+        if (event.relatedTarget instanceof Node && nav.contains(event.relatedTarget)) return
+        // A square that is being taken away may or may not say so. Either way, the effect below finds focus a place.
+        if (!event.relatedTarget && focused && !byID().has(focused.id)) return
+        focused = undefined
+        keyboard = false
+        release()
       }}
     >
       <div
         class="wp-block"
         on:pointerenter={() => {
           pointerInside = true
-          walking = false
-          if (mode() !== "follow") return
-          setPosition(focus())
-          setMode("hold")
+          hold()
         }}
         on:pointerleave={() => {
           pointerInside = false
           turned = 0
-          if (mode() === "hold" && menu() === undefined) setMode("follow")
+          release()
         }}
         on:wheel={turn}
       >

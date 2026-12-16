@@ -25,7 +25,7 @@ export function numbersCSS(model: Model, marks: Marks): string {
   for (const item of model.items) {
     if (item.kind !== "waypoint" || !SAFE_ID.test(item.id) || !Number.isInteger(item.number)) continue
     const color = marks.marks[item.id]
-    const mark = color !== undefined && COLORS.has(color) ? `;--wp-mark:var(--wp-${color});--wp-mark-fg:var(--wp-on-mark)` : ""
+    const mark = color !== undefined && COLORS.has(color) ? `;--wp-mark:var(--wp-${color});--wp-mark-fg:var(--wp-on-${color})` : ""
     css += `[id="${rowID(item.id)}"]::before{content:"${item.number}"${mark}}`
   }
   return css
