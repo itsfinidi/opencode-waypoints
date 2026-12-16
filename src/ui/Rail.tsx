@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js"
+import { batch, createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js"
 import type { RailBox } from "../host/timeline"
 import type { MarkColor, Marks } from "../model/marks"
 import type { Item, MessageID } from "../model/types"
@@ -192,8 +192,14 @@ export function Rail(props: RailProps): JSX.Element {
   }
   const closeMenu = () => {
     const id = menu()
-    setMenu(undefined)
-    if (id !== undefined) squares.get(id)?.focus()
+    // Focus goes back to the square before the menu's own elements go. Chromium blurs a focused
+    // element as it removes it, and that would read as focus leaving the strip.
+    batch(() => {
+      setMenu(undefined)
+      if (id !== undefined) squares.get(id)?.focus()
+    })
+    // A menu closed with Escape leaves keyboard focus on its square, also for someone who opened it
+    // with the mouse: the window stays until they touch the mouse again.
     release()
   }
   const move = (from: MessageID, key: "ArrowUp" | "ArrowDown" | "Home" | "End") => {
@@ -229,8 +235,9 @@ export function Rail(props: RailProps): JSX.Element {
     let nearest: Waypoint | undefined
     for (const item of known.values()) if (!nearest || Math.abs(item.number - lost.number) < Math.abs(nearest.number - lost.number)) nearest = item
     const square = nearest && squares.get(nearest.id)
-    if (square) square.focus()
-    else keyboard = false
+    if (square) return square.focus()
+    keyboard = false
+    release()
   })
 
   // A square that is no longer drawn takes its preview and menu with it.
@@ -274,13 +281,24 @@ export function Rail(props: RailProps): JSX.Element {
       on:focusin={(event: FocusEvent) => {
         focused = undefined
         for (const [id, element] of squares) if (element === event.target) focused = { id, number: byID().get(id)?.number ?? 0 }
-        if (!focused || lastInput !== "keyboard") return
-        keyboard = true
-        hold()
+        // Focus inside the mark menu belongs to the square the menu hangs from.
+        const open = menu()
+        const inMenu = open !== undefined && event.target instanceof Element && event.target.closest(".wp-menu") !== null
+        if (!focused && inMenu) focused = { id: open, number: byID().get(open)?.number ?? 0 }
+        if (focused && lastInput === "keyboard") {
+          keyboard = true
+          hold()
+        } else if (!focused) {
+          // The back and filter squares are not messages: nothing to keep in place.
+          keyboard = false
+          release()
+        }
       }}
       on:focusout={(event: FocusEvent) => {
         if (event.relatedTarget instanceof Node && nav.contains(event.relatedTarget)) return
-        // A square that is being taken away may or may not say so. Either way, the effect below finds focus a place.
+        // The app's window lost focus to another one: the square is still the one that has it.
+        if (!event.relatedTarget && document.activeElement === event.target) return
+        // A square that is being taken away may or may not say so. Either way, the effect above finds focus a place.
         if (!event.relatedTarget && focused && !byID().has(focused.id)) return
         focused = undefined
         keyboard = false

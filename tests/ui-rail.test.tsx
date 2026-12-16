@@ -80,6 +80,42 @@ const leave = (element: Element) => element.dispatchEvent(new MouseEvent("pointe
 const contextMenu = (element: Element) => element.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
 const key = (element: Element, name: string, init: KeyboardEventInit = {}) => element.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init }))
 
+/**
+ * Chromium, in a window that has focus, blurs the focused element just before it is removed:
+ * a focusout with no related target, with the page's body already the active element. jsdom
+ * removes it in silence. Tests that depend on the difference run once each way.
+ */
+function blurBeforeRemoval(): () => void {
+  const leave = (node: Node) => {
+    const active = document.activeElement
+    if (active instanceof HTMLElement && active !== document.body && node.contains(active)) active.blur()
+  }
+  const removeChild = Node.prototype.removeChild
+  const replaceChild = Node.prototype.replaceChild
+  const remove = Element.prototype.remove
+  Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+    leave(child)
+    return removeChild.call(this, child) as T
+  }
+  Node.prototype.replaceChild = function <T extends Node>(this: Node, node: Node, child: T): T {
+    leave(child)
+    return replaceChild.call(this, node, child) as T
+  }
+  Element.prototype.remove = function (this: Element) {
+    leave(this)
+    remove.call(this)
+  }
+  return () => {
+    Node.prototype.removeChild = removeChild
+    Node.prototype.replaceChild = replaceChild
+    Element.prototype.remove = remove
+  }
+}
+const engines: [string, () => () => void][] = [
+  ["an engine that removes a focused element in silence", () => () => {}],
+  ["an engine that blurs a focused element before removing it", blurBeforeRemoval],
+]
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -518,18 +554,86 @@ test("the window holds still while the mark menu is open, wherever the pointer i
   expect(shown()).toBe("1 … 17 18 19 20 21 … 30")
 })
 
-test("a menu opened from the keyboard holds the window, and focus goes back to a square that is still there", () => {
-  const { rail, square, setProps, shown } = mountLong()
+test.each(engines)("a menu opened from the keyboard holds the window, and focus goes back to its square (%s)", (_name, engine) => {
+  const restore = engine()
+  try {
+    const { rail, square, setProps, shown } = mountLong()
+    key(document.body, "Tab")
+    square(15).focus()
+    key(square(15), "ContextMenu")
+    expect(rail.querySelector(".wp-menu")!.contains(document.activeElement)).toBe(true)
+    setProps({ active: "m_22", activeNumber: 22 })
+    expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+    key(rail.querySelector(".wp-menu")!, "Escape")
+    expect(rail.querySelector(".wp-menu")).toBeNull()
+    // The keyboard is in use and focus is back on square 15: the window keeps it in place.
+    expect(document.activeElement).toBe(square(15))
+    expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+    square(15).blur()
+    expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
+  } finally {
+    restore()
+  }
+})
+
+test.each(engines)("picking a colour from the keyboard keeps focus on the square (%s)", (_name, engine) => {
+  const restore = engine()
+  try {
+    const { rail, square, setProps, shown, calls } = mountLong()
+    key(document.body, "Tab")
+    square(15).focus()
+    key(square(15), "ContextMenu")
+    setProps({ active: "m_22", activeNumber: 22 })
+    key(document.body, "Enter")
+    rail.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+    expect(calls.mark).toEqual([["m_15", "green"]])
+    expect(document.activeElement).toBe(square(15))
+    expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  } finally {
+    restore()
+  }
+})
+
+test.each(engines)("removing a mark from the keyboard while only the marked ones show moves focus to the nearest square (%s)", (_name, engine) => {
+  const restore = engine()
+  try {
+    const marked = long.items.filter((item) => item.kind === "waypoint" && item.number % 2 === 0)
+    const marks: Marks = { version: 1, marks: Object.fromEntries(marked.map((item) => [item.id, "green" as MarkColor])) }
+    const { rail, square, setProps, shown } = mountLong({ items: marked, marks, onlyMarked: true, hasMarks: true, active: "m_16", activeNumber: 16 })
+    expect(shown()).toBe("2 … 12 14 16 18 20 … 30")
+    key(document.body, "Tab")
+    square(16).focus()
+    key(square(16), "ContextMenu")
+    // The app answers the removal by taking message 16 out of the filtered list while the menu is still closing.
+    rail.querySelector<HTMLButtonElement>(".wp-remove")!.focus()
+    setProps("items", marked.filter((item) => item.id !== "m_16"))
+    expect(rail.querySelector(".wp-menu")).toBeNull()
+    expect(rail.contains(document.activeElement)).toBe(true)
+    expect(["14", "18"]).toContain(document.activeElement?.textContent)
+  } finally {
+    restore()
+  }
+})
+
+test("a window that loses focus to another app does not let go of the strip", () => {
+  const { square, setProps, shown } = mountLong()
+  key(document.body, "Tab")
   square(15).focus()
-  key(square(15), "ContextMenu")
+  // The app's window is deactivated: the square is told it lost focus, but it is still the active element.
+  square(15).dispatchEvent(new FocusEvent("focusout", { bubbles: true }))
   setProps({ active: "m_22", activeNumber: 22 })
   expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
-  key(rail.querySelector(".wp-menu")!, "Escape")
-  expect(rail.querySelector(".wp-menu")).toBeNull()
-  // The keyboard is in use and focus is back on square 15: the window keeps it in place.
   expect(document.activeElement).toBe(square(15))
+})
+
+test("keyboard focus that moves from a square to the back or filter square stops holding the window", () => {
+  const { rail, square, setProps, shown } = mountLong({ canGoBack: true })
+  key(document.body, "Tab")
+  square(15).focus()
+  setProps({ active: "m_22", activeNumber: 22 })
   expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
-  square(15).blur()
+  key(square(15), "Tab", { shiftKey: true })
+  rail.querySelector<HTMLButtonElement>(".wp-back")!.focus()
   expect(shown()).toBe("1 … 20 21 22 23 24 … 30")
 })
 
