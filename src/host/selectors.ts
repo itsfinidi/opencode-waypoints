@@ -23,9 +23,6 @@ export const SEL = {
   sessionTitle: "[data-session-title]",
 } as const
 
-/** Width of the app's own scrollbar, at the edge of the visible area. */
-export const SCROLLBAR = 12
-
 /** The id attribute of the row of a user's message, which is also the anchor the app navigates to. */
 export const rowID = (id: MessageID) => `message-${id}`
 

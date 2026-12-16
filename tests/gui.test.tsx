@@ -15,12 +15,13 @@ const id = (number: number) => `msg_${String(number).padStart(3, "0")}`
 const transcript = (count: number) => Array.from({ length: count }, (_, index) => [user(id(index + 1), 1000 + index * 10, `prompt ${index + 1}`), assistant(`msg_a${index}`, 1001 + index * 10)]).flat()
 
 let cleanups: (() => void)[] = []
-async function open(options: { prompts?: number; active?: boolean; followsLinks?: boolean; scrollTop?: number; marksReady?: boolean } = {}) {
+async function open(options: { prompts?: number; active?: boolean; followsLinks?: boolean; scrollTop?: number; marksReady?: boolean; direction?: "ltr" | "rtl"; columnWidth?: number } = {}) {
   const count = options.prompts ?? 12
   const ids = Array.from({ length: count }, (_, index) => id(index + 1))
-  const fixture = makeTimeline({ rows: rows(ids), scrollTop: options.scrollTop ?? 0 })
+  const fixture = makeTimeline({ rows: rows(ids), scrollTop: options.scrollTop ?? 0, ...(options.columnWidth === undefined ? {} : { columnWidth: options.columnWidth }) })
   const fake = fakeSession("ses_1", transcript(count))
   const env = fakeContext({ session: fake.session, path: PATH, marksReady: options.marksReady })
+  if (options.direction) (env.ctx.locale as { direction(): string }).direction = () => options.direction!
   const clicks: string[] = []
   const onClick = (event: MouseEvent) => {
     const link = (event.target as Element | null)?.closest?.("a")
@@ -46,7 +47,13 @@ async function open(options: { prompts?: number; active?: boolean; followsLinks?
   cleanups.push(disposeSlot)
   await vi.advanceTimersByTimeAsync(50)
   const rail = () => document.querySelector<HTMLElement>(".wp-rail")
-  const square = (number: number) => [...document.querySelectorAll<HTMLButtonElement>("button.wp-waypoint")].find((button) => button.textContent === String(number))!
+  const drawn = (number: number) => [...document.querySelectorAll<HTMLButtonElement>("button.wp-waypoint")].find((button) => button.textContent === String(number))
+  /** The square of a message. When the strip hides it, presses the gap over it until it shows, as a user would. */
+  const square = (number: number) => {
+    for (let presses = 0; presses < 20 && !drawn(number); presses++)
+      [...document.querySelectorAll<HTMLButtonElement>("button.wp-gap")].find((gap) => Number(gap.dataset.from) <= number && number <= Number(gap.dataset.to))?.click()
+    return drawn(number)!
+  }
   const numbers = () => {
     const dynamic = env.of(Style).find((item) => typeof item === "function")
     return dynamic()
@@ -79,9 +86,31 @@ test("registers one header slot, two styles, three commands and one settings sec
 test("shows a numbered square per message of the session", async () => {
   const { rail, square } = await open()
   expect(rail()).not.toBeNull()
-  expect(document.querySelectorAll("button.wp-waypoint")).toHaveLength(12)
+  expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("1 2 3 4 5 6 7 … 12")
   expect(square(1).getAttribute("aria-label")).toBe("Message 1: prompt 1")
   expect(rail()!.style.getPropertyValue("--wp-top")).toBe("116px")
+})
+
+test("the strip goes on the left of the conversation, at full size while there is room there", async () => {
+  const { rail } = await open()
+  expect(rail()!.dataset.side).toBe("left")
+  expect(rail()!.style.getPropertyValue("--wp-left")).toBe("16px")
+  expect(rail()!.hasAttribute("data-compact")).toBe(false)
+})
+
+test("in a right-to-left interface the strip goes on the right", async () => {
+  const { rail } = await open({ direction: "rtl" })
+  expect(rail()!.dataset.side).toBe("right")
+  expect(rail()!.style.getPropertyValue("--wp-right")).toBe("16px")
+})
+
+test("the strip goes compact when the text leaves less than 40 px on its side", async () => {
+  // The pane is 1264 px wide: a column of 1184 leaves exactly 40 on each side, one of 1186 leaves 39.
+  expect((await open({ columnWidth: 1184 })).rail()!.hasAttribute("data-compact")).toBe(false)
+  cleanups.toReversed().forEach((cleanup) => cleanup())
+  cleanups = []
+  document.body.replaceChildren()
+  expect((await open({ columnWidth: 1186 })).rail()!.hasAttribute("data-compact")).toBe(true)
 })
 
 test("the square of the message being read is the active one", async () => {
@@ -208,6 +237,20 @@ test("marking a square stores the mark for the session and shows it on the strip
   expect([...document.querySelectorAll("button.wp-waypoint")].map((button) => button.textContent)).toEqual(["2"])
 })
 
+test("with only the marked messages showing, the strip stays around the message being read", async () => {
+  const { square, rail, fixture } = await open({ prompts: 40 })
+  for (let number = 2; number <= 40; number += 2) {
+    square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    rail()!.querySelector<HTMLButtonElement>('[aria-label="Green"]')!.click()
+  }
+  rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
+  // Message 21 is not marked. The window goes around 20, the last marked one before it.
+  fixture.scrollTop = 20 * 155
+  fixture.viewport.dispatchEvent(new Event("scroll"))
+  await vi.advanceTimersByTimeAsync(50)
+  expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("2 … 16 18 20 22 24 … 40")
+})
+
 test("removing the last mark brings every square back", async () => {
   const { square, rail } = await open()
   square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
@@ -215,7 +258,7 @@ test("removing the last mark brings every square back", async () => {
   rail()!.querySelector<HTMLButtonElement>(".wp-filter")!.click()
   square(2).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
   rail()!.querySelector<HTMLButtonElement>(".wp-remove")!.click()
-  expect(document.querySelectorAll("button.wp-waypoint")).toHaveLength(12)
+  expect([...rail()!.querySelectorAll(".wp-list > *")].map((element) => element.textContent).join(" ")).toBe("1 2 3 4 5 6 7 … 12")
   expect(rail()!.querySelector(".wp-filter")).toBeNull()
 })
 

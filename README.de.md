@@ -25,9 +25,9 @@
 
 Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo weit oben? Dieses inoffizielle Plugin für OpenCode Desktop setzt eine Leiste mit nummerierten Quadraten neben die Unterhaltung, eines für jede Nachricht, die du gesendet hast. Klicke auf ein Quadrat, und die Unterhaltung springt zu dieser Nachricht. Dieselbe Nummer steht neben der Nachricht selbst, „die 7“ meint also an beiden Stellen dasselbe. Waypoints liest deine Sitzung nur: Es sendet nichts, macht nichts rückgängig und löscht nichts.
 
-![Eine Sitzung mit der Leiste nummerierter Quadrate rechts, einem markierten Quadrat und der Vorschau einer Nachricht](docs/screenshots/en.png)
+![Eine Sitzung mit der Leiste nummerierter Quadrate links, mit Auslassungspunkten gekürzt, zwei markierten Quadraten und der Vorschau einer Nachricht](docs/screenshots/en.png)
 
-*Beispielsitzung. Das hervorgehobene Quadrat ist die Nachricht, die gerade gelesen wird; der farbige Rand ist eine Markierung.*
+*Beispielsitzung. Das hervorgehobene Quadrat ist die Nachricht, die gerade gelesen wird; die farbigen Quadrate sind Markierungen.*
 
 ## Installation · v0.1.0
 
@@ -87,7 +87,7 @@ Um einen GitHub-Eintrag auf eine neuere Version umzustellen, entferne ihn und f�
 
 ### Die Leiste
 
-Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste erscheint am rechten Rand der Unterhaltung, die älteste Nachricht oben. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben, und die Leiste scrollt von selbst, damit dieses Quadrat in der Mitte bleibt. Scrolle sie mit dem Mausrad, um den Rest zu sehen.
+Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste erscheint links neben der Unterhaltung, vertikal zentriert, die älteste Nachricht oben. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die, die du gerade liest, mit **…** anstelle der übrigen. Klicke auf ein **…** oder drehe das Mausrad über der Leiste, um die verborgenen Nachrichten zu sehen; die Leiste folgt wieder deinem Lesen, sobald du in der Unterhaltung scrollst. Eine Markierung oder eine Komprimierungslinie innerhalb eines **…** wird mit ihm ausgeblendet.
 
 - **Springen:** Klicke auf ein Quadrat. Die Nachricht rückt an den oberen Rand der Unterhaltung, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Klicke erneut auf das Quadrat oder drücke **Esc**, um einen Sprung abzubrechen, der die Nachricht noch sucht. Auch das Drehen des Mausrads bricht ihn ab.
 - **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich an die Stelle zurück, an der du gelesen hast, auf derselben Höhe. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.

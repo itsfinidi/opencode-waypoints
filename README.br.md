@@ -25,9 +25,9 @@
 
 Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá em cima? Este plugin não oficial para o OpenCode Desktop coloca uma faixa de quadrados numerados ao lado da conversa, um para cada mensagem que você enviou. Clique em um quadrado e a conversa salta para essa mensagem. O mesmo número aparece ao lado da própria mensagem, então “o 7” quer dizer a mesma coisa nos dois lugares. O Waypoints só lê a sua sessão: nunca envia, desfaz nem exclui nada.
 
-![Uma sessão com a faixa de quadrados numerados à direita, um quadrado marcado e a prévia de uma mensagem](docs/screenshots/en.png)
+![Uma sessão com a faixa de quadrados numerados à esquerda, cortada com reticências, dois quadrados marcados e a prévia de uma mensagem](docs/screenshots/en.png)
 
-*Sessão de exemplo. O quadrado destacado é a mensagem que está sendo lida; a borda colorida é uma marca.*
+*Sessão de exemplo. O quadrado destacado é a mensagem que está sendo lida; os quadrados coloridos são marcas.*
 
 ## Instalação · v0.1.0
 
@@ -87,7 +87,7 @@ Para mudar uma entrada do GitHub para uma versão mais nova, remova-a e adicione
 
 ### A faixa
 
-Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa aparece na borda direita da conversa, com a mensagem mais antiga no topo. O quadrado da mensagem que você está lendo fica destacado, e a faixa rola sozinha para manter esse quadrado no meio. Role-a com a roda do mouse para ver o restante.
+Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa aparece à esquerda da conversa, centralizada, com a mensagem mais antiga no topo. O quadrado da mensagem que você está lendo fica destacado. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que estão em volta da que você está lendo, com **…** no lugar das demais. Clique em um **…**, ou gire a roda do mouse sobre a faixa, para ver as mensagens que ele esconde; a faixa volta a acompanhar sua leitura quando você rola a conversa. Uma marca ou uma linha de compactação dentro de um **…** fica escondida com ele.
 
 - **Saltar:** clique em um quadrado. A mensagem vai para o topo da conversa, mesmo quando está bem para trás, em um trecho do histórico que ainda não foi carregado. Clique no quadrado de novo, ou pressione **Esc**, para cancelar um salto que ainda está procurando a mensagem. Girar a roda do mouse também cancela.
 - **Voltar:** depois de um salto, um quadrado **↩** aparece no topo da faixa. Ele leva você de volta ao ponto em que estava lendo, na mesma altura. Ele guarda os últimos 20 saltos de cada sessão até você fechar a janela.

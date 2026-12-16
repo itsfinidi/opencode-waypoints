@@ -116,8 +116,18 @@ function setup(ctx) {
   const viewport = () => document.querySelector('[data-slot="session-timeline-scroll"] .scroll-view__viewport')
   const titleHeight = () => document.querySelector("[data-session-title]")?.offsetHeight ?? 0
   const rail = () => document.querySelector(".wp-rail")
+  // The strip cuts a long session: these are the squares it is drawing now.
   const squares = () => [...document.querySelectorAll("button.wp-waypoint")]
-  const square = (number) => squares().find((button) => button.textContent === String(number))
+  const drawn = (number) => squares().find((button) => button.textContent === String(number))
+  // The last message always shows, so its number is how many the strip knows about.
+  const count = () => Number(squares().at(-1)?.textContent ?? 0)
+  const shown = () => [...document.querySelectorAll(".wp-list > *")].map((element) => (element.matches('[role="separator"]') ? "═" : element.textContent)).join(" ")
+  // The square of a message. When the strip hides it, presses the gap over it until it shows, as a user would.
+  const square = (number) => {
+    for (let presses = 0; presses < 60 && !drawn(number); presses++)
+      [...document.querySelectorAll("button.wp-gap")].find((gap) => Number(gap.dataset.from) <= number && number <= Number(gap.dataset.to))?.click()
+    return drawn(number)
+  }
   const activeNumber = () => Number(document.querySelector('button.wp-waypoint[aria-current="true"]')?.textContent ?? 0)
   const rowTop = (id) => {
     const row = document.getElementById(`message-${id}`)
@@ -176,11 +186,11 @@ function setup(ctx) {
     let ids
     await step("R1 open the long session", async () => {
       await open(input.long)
-      const shown = await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      const loaded = await until(() => (count() >= 230 ? true : undefined), 15000)
       ids = (await users()).map((message) => message.id)
       const badges = mountedBadges()
       const expected = badges.map(([id]) => `"${ids.indexOf(id) + 1}"`)
-      return { ok: squares().length === 230 && activeNumber() === 230 && badges.length > 0 && badges.every(([, content], index) => content === expected[index]), squares: squares().length, shownMs: shown.ms, active: activeNumber(), badges: badges.map(([, content]) => content), room: rail()?.hasAttribute("data-compact") ? "compact" : "normal" }
+      return { ok: count() === 230 && shown() === "1 … 224 225 226 227 228 229 230" && activeNumber() === 230 && badges.length > 0 && badges.every(([, content], index) => content === expected[index]), squares: count(), strip: shown(), shownMs: loaded.ms, active: activeNumber(), badges: badges.map(([, content]) => content), room: rail()?.hasAttribute("data-compact") ? "compact" : "normal" }
     })
     await report.shot("R1-open")
 
@@ -258,6 +268,47 @@ function setup(ctx) {
       return { ok: !!box && box.top >= 0 && box.bottom <= window.innerHeight && (!composer || box.bottom <= composer.top + 8), square: low.textContent, top: Math.round(box?.top ?? -1), bottom: Math.round(box?.bottom ?? -1), composerTop: Math.round(composer?.top ?? -1), up: card.value?.hasAttribute("data-up") }
     })
 
+    await step("R4d the strip is on the left, centred, and lets clicks through around it", async () => {
+      const strip = rail().getBoundingClientRect()
+      const block = rail().querySelector(".wp-block").getBoundingClientRect()
+      const area = document.querySelector('[data-slot="session-timeline-visible"]').getBoundingClientRect()
+      const text = document.querySelector("[data-timeline-row][data-message-id]").getBoundingClientRect()
+      const offCentre = Math.round((block.top + block.bottom) / 2 - (strip.top + strip.bottom) / 2)
+      const above = document.elementFromPoint(strip.left + strip.width / 2, strip.top + 4)
+      const size = squares()[0].getBoundingClientRect()
+      return {
+        ok: rail().dataset.side === "left" && Math.abs(offCentre) <= 2 && block.left >= area.left && block.right <= text.left && strip.top >= area.top && strip.bottom <= area.bottom && !!above && !rail().contains(above) && Math.round(size.width) === (rail().hasAttribute("data-compact") ? 18 : 22),
+        side: rail().dataset.side, offCentre, left: Math.round(block.left - area.left), toText: Math.round(text.left - block.right), blockHeight: Math.round(block.height), areaHeight: Math.round(strip.height), square: Math.round(size.width), aboveIsStrip: !!above && rail().contains(above),
+      }
+    })
+
+    await step("R4e the wheel and the gaps move the window", async () => {
+      const before = shown()
+      const event = new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true })
+      rail().querySelector(".wp-block").dispatchEvent(event)
+      await wait(100)
+      const wheeled = shown()
+      const gap = document.querySelector("button.wp-gap")
+      const label = gap?.getAttribute("aria-label")
+      gap?.click()
+      await wait(100)
+      const pressed = shown()
+      await report.shot("R4e-window")
+      return { ok: event.defaultPrevented && wheeled !== before && pressed !== wheeled && /\d+/.test(label ?? "") && document.querySelectorAll(".wp-list > *").length === 9, before, wheeled, pressed, label }
+    })
+
+    await step("R4f the arrows reach a message the strip was hiding", async () => {
+      const last = squares().at(-2)
+      const from = Number(last.textContent)
+      last.focus()
+      last.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }))
+      await wait(100)
+      const focused = Number(document.activeElement?.textContent ?? 0)
+      const inStrip = !!document.activeElement && rail().contains(document.activeElement)
+      document.activeElement?.blur?.()
+      return { ok: inStrip && focused === from + 1, from, focused, strip: shown() }
+    })
+
     await step("R5 mark square 3 red", async () => {
       square(3).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
       const menu = await until(() => document.querySelector(".wp-menu"), 2000)
@@ -270,7 +321,7 @@ function setup(ctx) {
       const only = squares().map((button) => button.textContent)
       filter?.click()
       await wait(300)
-      return { ok: square(3).dataset.mark === "red" && !!filter && only.join() === "3" && squares().length === 230, mark: square(3).dataset.mark, filtered: only }
+      return { ok: square(3).dataset.mark === "red" && !!filter && only.join() === "3" && count() === 230, mark: square(3).dataset.mark, filtered: only }
     })
     await report.phase(JSON.stringify({ result: { ...result, errors: [...errors] }, ids }))
     await wait(600)
@@ -284,7 +335,7 @@ function setup(ctx) {
 
     await step("R5b the mark survives a reload", async () => {
       await open(input.long)
-      await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      await until(() => (count() >= 230 ? true : undefined), 15000)
       square(3).click()
       await until(() => (atTop(ids[2]) ? true : undefined), 10000)
       await wait(500)
@@ -295,19 +346,19 @@ function setup(ctx) {
     let compacted
     await step("R6 the compacted session", async () => {
       await open(input.compacted)
-      await until(() => (squares().length >= 12 ? true : undefined), 10000)
+      await until(() => (count() >= 12 ? true : undefined), 10000)
       compacted = (await users()).map((message) => message.id)
       const separator = rail().querySelector('[role="separator"]')
       await report.shot("R6-compacted")
-      return { ok: squares().length === 12 && separator?.previousElementSibling?.textContent === "6" && separator?.nextElementSibling?.textContent === "7", squares: squares().length, before: separator?.previousElementSibling?.textContent, after: separator?.nextElementSibling?.textContent, title: separator?.getAttribute("title") }
+      return { ok: count() === 12 && separator?.previousElementSibling?.textContent === "6" && separator?.nextElementSibling?.textContent === "7", squares: count(), before: separator?.previousElementSibling?.textContent, after: separator?.nextElementSibling?.textContent, title: separator?.getAttribute("title") }
     })
 
     await step("R7 rewind and redo", async () => {
       await api("post", `/api/session/${input.compacted}/revert/stage`, { messageID: compacted[9] })
-      const hidden = await until(() => (squares().length === 9 ? true : undefined), 6000)
+      const hidden = await until(() => (count() === 9 ? true : undefined), 6000)
       await api("delete", `/api/session/${input.compacted}/revert`)
-      const shown = await until(() => (squares().length === 12 ? true : undefined), 6000)
-      return { ok: !!hidden.value && !!shown.value, afterRewind: hidden.value ? 9 : squares().length, afterRedo: squares().length }
+      const shown = await until(() => (count() === 12 ? true : undefined), 6000)
+      return { ok: !!hidden.value && !!shown.value, afterRewind: hidden.value ? 9 : count(), afterRedo: count() }
     })
 
     await step("R8 rewind, then a new message", async () => {
@@ -316,15 +367,15 @@ function setup(ctx) {
       await wait(400)
       const marked = square(11)?.dataset.mark
       await api("post", `/api/session/${input.compacted}/revert/stage`, { messageID: compacted[9] })
-      await until(() => (squares().length === 9 ? true : undefined), 6000)
+      await until(() => (count() === 9 ? true : undefined), 6000)
       const keptWhileHidden = !!rail().querySelector(".wp-filter") === false
       await api("post", `/api/session/${input.compacted}/revert/commit`)
       await api("post", `/api/session/${input.compacted}/prompt`, { text: "a new tenth message" })
       await idle(input.compacted)
-      const ten = await until(() => (squares().length === 10 ? true : undefined), 8000)
+      const ten = await until(() => (count() === 10 ? true : undefined), 8000)
       await wait(600)
       const now = (await users()).map((message) => message.id)
-      return { ok: marked === "blue" && !!ten.value && now.length === 10 && !rail().querySelector(".wp-filter") && squares().every((button) => !button.dataset.mark), marked, squares: squares().length, serverUsers: now.length, filterWhileHidden: !keptWhileHidden }
+      return { ok: marked === "blue" && !!ten.value && now.length === 10 && !rail().querySelector(".wp-filter") && squares().every((button) => !button.dataset.mark), marked, squares: count(), serverUsers: now.length, filterWhileHidden: !keptWhileHidden }
     })
 
     await step("R9 a message sent while the agent is busy", async () => {
@@ -333,12 +384,12 @@ function setup(ctx) {
       await wait(300)
       await api("post", `/api/session/${input.compacted}/prompt`, { text: "twelfth, queued", delivery: "queue" })
       const pending = await until(() => rail()?.querySelector(".wp-pending"), 4000)
-      const during = { pending: !!pending.value, numbered: squares().length, title: pending.value?.getAttribute("title") }
+      const during = { pending: !!pending.value, numbered: count(), title: pending.value?.getAttribute("title") }
       await report.shot("R9-pending")
       await report.delay("0")
       await idle(input.compacted)
-      const done = await until(() => (squares().length === 12 && !rail().querySelector(".wp-pending") ? true : undefined), 15000)
-      return { ok: during.pending && during.numbered === 11 && !!done.value, during, after: squares().length }
+      const done = await until(() => (count() === 12 && !rail().querySelector(".wp-pending") ? true : undefined), 15000)
+      return { ok: during.pending && during.numbered === 11 && !!done.value, during, after: count() }
     })
 
     await step("R10 switching sessions quickly", async () => {
@@ -348,7 +399,7 @@ function setup(ctx) {
       ctx.tabs.open({ server, id: input.long }, { focus: true })
       const end = performance.now() + 3000
       while (performance.now() < end) {
-        seen.add(`${ctx.sessions.current()?.id === input.long ? "long" : ctx.sessions.current()?.id === input.short ? "short" : "other"}:${squares().length}`)
+        seen.add(`${ctx.sessions.current()?.id === input.long ? "long" : ctx.sessions.current()?.id === input.short ? "short" : "other"}:${count()}`)
         await wait(16)
       }
       const wrong = [...seen].filter((entry) => !["long:0", "long:230", "short:0", "short:3", "other:0", "other:12"].includes(entry))
@@ -357,9 +408,9 @@ function setup(ctx) {
 
     await step("R10b a session with one attachment-only message", async () => {
       await open(input.attachments)
-      await until(() => (squares().length === 2 ? true : undefined), 8000)
+      await until(() => (count() === 2 ? true : undefined), 8000)
       const label = square(1)?.getAttribute("aria-label")
-      return { ok: squares().length === 2 && /1 (attachment|adjunto)/.test(label ?? ""), squares: squares().length, label }
+      return { ok: count() === 2 && /1 (attachment|adjunto)/.test(label ?? ""), squares: count(), label }
     })
 
     await step("R11 a subagent session", async () => {
@@ -377,23 +428,29 @@ function setup(ctx) {
 
     await step("R12 side panel and narrow window", async () => {
       await open(input.long)
-      await until(() => (squares().length >= 230 ? true : undefined), 15000)
-      const before = rail().getBoundingClientRect().right
+      await until(() => (count() >= 230 ? true : undefined), 15000)
+      const roomLeft = () => Math.round((document.querySelector("[data-timeline-row][data-message-id]")?.getBoundingClientRect().left ?? 0) - (document.querySelector('[data-slot="session-timeline-visible"]')?.getBoundingClientRect().left ?? 0))
+      const before = rail().getBoundingClientRect().left
+      const roomBefore = roomLeft()
       ctx.commands.run("review.toggle")
       await wait(1500)
-      const during = rail()?.getBoundingClientRect().right
+      const during = rail()?.getBoundingClientRect().left
+      const roomDuring = roomLeft()
       const compact = rail()?.hasAttribute("data-compact")
+      // The app leaves 24 px between the edge of a row and its text. Compact, the strip has to fit there.
+      const overText = Math.round((rail()?.getBoundingClientRect().right ?? 0) - (document.querySelector("[data-timeline-row][data-message-id]")?.getBoundingClientRect().left ?? 0) - 24)
       await report.shot("R12-side-panel")
       ctx.commands.run("review.toggle")
       await wait(1200)
-      const after = rail()?.getBoundingClientRect().right
+      const after = rail()?.getBoundingClientRect().left
       const size = { width: window.outerWidth, height: window.outerHeight }
       await report.resize(JSON.stringify({ width: 700, height: size.height }))
       const gone = await until(() => (!rail() ? true : undefined), 5000)
       const narrowWidth = window.innerWidth
       await report.resize(JSON.stringify(size))
       const again = await until(() => rail(), 5000)
-      return { ok: during < before - 100 && Math.abs(after - before) <= 2 && !!gone.value && !!again.value, before: Math.round(before), during: Math.round(during ?? 0), compactDuring: compact, after: Math.round(after ?? 0), narrowWidth, hiddenWhenNarrow: !!gone.value, backWhenWide: !!again.value }
+      // The panel opens on the right: the strip stays on the left edge, and goes compact once the text leaves it under 40 px.
+      return { ok: during <= before && before - during <= 8 && overText <= 0 && roomDuring < roomBefore && compact === roomDuring < 40 && Math.abs(after - before) <= 2 && !!gone.value && !!again.value, before: Math.round(before), during: Math.round(during ?? 0), roomBefore, roomDuring, overText, compactDuring: compact, after: Math.round(after ?? 0), narrowWidth, hiddenWhenNarrow: !!gone.value, backWhenWide: !!again.value }
     })
 
     await step("R13 the two settings", async () => {
@@ -427,7 +484,7 @@ function setup(ctx) {
       await wait(800)
       const on = toggle?.getAttribute("aria-checked") ?? String(toggle?.checked)
       await leaveSettings(input.long)
-      await until(() => (squares().length >= 230 ? true : undefined), 15000)
+      await until(() => (count() >= 230 ? true : undefined), 15000)
       const ids2 = (await users()).map((message) => message.id)
       const next = document.querySelector('[data-timeline-row="UserMessage"]')?.getAttribute("data-timeline")
       const before = trace(ids2, 100)
@@ -435,7 +492,7 @@ function setup(ctx) {
       const arrived = await until(() => (atTop(ids2[99]) ? true : undefined), 10000)
       await wait(500)
       await report.shot("R14-new-timeline")
-      const outcome = { ok: on === "true" && next === "next" && squares().length === 230 && !!arrived.value && activeNumber() === 100 && badge(ids2[99]) === '"100"', switched: on, timeline: next, squares: squares().length, arrivedMs: arrived.ms, active: activeNumber(), badge: badge(ids2[99]) }
+      const outcome = { ok: on === "true" && next === "next" && count() === 230 && !!arrived.value && activeNumber() === 100 && badge(ids2[99]) === '"100"', switched: on, timeline: next, squares: count(), arrivedMs: arrived.ms, active: activeNumber(), badge: badge(ids2[99]) }
       if (outcome.ok) return outcome
       const after = trace(ids2, 100)
       const late = await until(() => (atTop(ids2[99]) ? true : undefined), 45000)
@@ -465,24 +522,24 @@ function setup(ctx) {
   async function picture(input) {
     await step("screenshot", async () => {
       await open(input.demo)
-      await until(() => (squares().length >= 10 ? true : undefined), 15000)
+      await until(() => (count() >= 10 ? true : undefined), 15000)
       const ids = (await users()).map((message) => message.id)
       const markWith = async (number, dot) => {
         square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
         ;(await until(() => document.querySelector(".wp-menu"), 2000)).value?.querySelectorAll(".wp-dot")[dot]?.click()
         await wait(300)
       }
-      await markWith(2, 2)
       await markWith(6, 1)
+      await markWith(9, 2)
       square(8).click()
       await until(() => (atTop(ids[7]) ? true : undefined), 10000)
       await wait(700)
       document.activeElement?.blur?.()
-      square(1).dispatchEvent(new MouseEvent("pointerenter"))
+      square(7).dispatchEvent(new MouseEvent("pointerenter"))
       await until(() => document.querySelector(".wp-preview"), 2000)
       await wait(300)
       await report.shot("readme")
-      return { ok: squares().length === 10 && !!document.querySelector(".wp-preview") && !!rail().querySelector('[role="separator"]'), locale: ctx.locale.locale(), squares: squares().length, marks: squares().filter((button) => button.dataset.mark).length }
+      return { ok: count() === 10 && !!document.querySelector("button.wp-gap") && !!document.querySelector(".wp-preview") && !!rail().querySelector('[role="separator"]'), locale: ctx.locale.locale(), squares: count(), marks: squares().filter((button) => button.dataset.mark).length }
     })
     result.finished = new Date().toISOString()
     await save(true)
