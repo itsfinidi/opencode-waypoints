@@ -544,6 +544,16 @@ test("the box and the layout options reach the element", () => {
   expect(rail.dataset.side).toBe("right")
 })
 
+test("the cards are kept as narrow as the free margin, so they do not cover the conversation when it can be avoided", () => {
+  const { rail, setProps } = mount({ box: { top: 116, height: 531, right: 16, left: 16, roomLeft: 400, roomRight: 30 } })
+  // 400 px of margin, less the strip (8 + 24), the space to the card (8) and a little air before the text (12).
+  expect(rail.style.getPropertyValue("--wp-card")).toBe("348px")
+  setProps("side", "right")
+  // No margin to speak of: a card that narrow would be unreadable, so it takes its least width and covers some text.
+  expect(rail.style.getPropertyValue("--wp-card")).toBe("220px")
+  expect(css).toMatch(/\.wp-preview\s*\{[^}]*max-width\s*:\s*min\(320px, 60vw, var\(--wp-card\)\)/)
+})
+
 test("nothing in the rail carries the attributes the app counts as timeline rows", () => {
   const { rail, square } = mount({ canGoBack: true, hasMarks: true })
   contextMenu(square(1))
@@ -553,7 +563,7 @@ test("nothing in the rail carries the attributes the app counts as timeline rows
 
 test("the stylesheet centres the strip on the left and lets clicks through around it", () => {
   const rail = /\.wp-rail\s*\{([^}]*)\}/.exec(css)![1]!
-  expect(rail).toMatch(/left\s*:\s*var\(--wp-left\)/)
+  expect(rail).toMatch(/left\s*:\s*calc\(var\(--wp-left\) - var\(--wp-edge\)\)/)
   expect(rail).toMatch(/height\s*:\s*var\(--wp-height\)/)
   expect(rail).toMatch(/justify-content\s*:\s*safe center/)
   expect(rail).toMatch(/pointer-events\s*:\s*none/)
@@ -561,6 +571,17 @@ test("the stylesheet centres the strip on the left and lets clicks through aroun
   expect(css).toMatch(/\.wp-block\s*\{[^}]*pointer-events\s*:\s*auto/)
   expect(css).toMatch(/\.wp-menu\s*\{[^}]*pointer-events\s*:\s*auto/)
   expect(css).toMatch(/\.wp-rail\[data-compact\]\s*\{[^}]*--wp-square\s*:\s*18px/)
+  // Compact, the strip is 20 px wide and 2 px from the edge: inside the 24 px the app leaves before the text.
+  expect(css).toMatch(/\.wp-rail\[data-compact\]\s*\{[^}]*width\s*:\s*20px[^}]*--wp-edge\s*:\s*6px/)
+})
+
+test("the back and filter squares hang outside the block, so the numbers do not move when they come and go", () => {
+  expect(css).toMatch(/\.wp-block\s*\{[^}]*position\s*:\s*relative/)
+  expect(css).toMatch(/\.wp-back\s*\{[^}]*position\s*:\s*absolute[^}]*bottom\s*:\s*calc\(100% \+ 4px\)/)
+  expect(css).toMatch(/\.wp-filter\s*\{[^}]*position\s*:\s*absolute[^}]*top\s*:\s*calc\(100% \+ 4px\)/)
+  // The space between them and the list still belongs to the strip: crossing it is not leaving.
+  expect(css).toMatch(/\.wp-back::after\s*\{[^}]*top\s*:\s*100%[^}]*height\s*:\s*4px/)
+  expect(css).toMatch(/\.wp-filter::after\s*\{[^}]*bottom\s*:\s*100%[^}]*height\s*:\s*4px/)
 })
 
 test("a marked square is filled with its colour, and keeps a ring when it is the one being read", () => {
@@ -574,7 +595,7 @@ test("a marked square is filled with its colour, and keeps a ring when it is the
 test("the stylesheet respects reduced motion, stays under the app's dialogs and mirrors for right-to-left", () => {
   expect(css).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\{[^}]*animation\s*:\s*none/)
   expect(css).toMatch(/\.wp-rail\s*\{[^}]*z-index\s*:\s*40/)
-  expect(css).toMatch(/\.wp-rail\[data-side="?right"?\]\s*\{[^}]*right\s*:\s*var\(--wp-right\)/)
+  expect(css).toMatch(/\.wp-rail\[data-side="?right"?\]\s*\{[^}]*left\s*:\s*auto[^}]*right\s*:\s*calc\(var\(--wp-right\) - var\(--wp-edge\)\)/)
   for (const color of ["red", "orange", "green", "blue", "purple"]) expect(css).toContain(`--wp-${color}:`)
 })
 

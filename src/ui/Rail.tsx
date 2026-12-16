@@ -15,6 +15,9 @@ const COMPACT_SQUARE = 18
 const SPACE = 4
 /** How far the wheel turns over the strip to move the window by one message, in px. */
 const WHEEL_STEP = 40
+/** What the strip and the space around a card take from the free margin, and the least a card can be, in px. */
+const CARD_MARGIN = 52
+const CARD_MIN = 220
 
 export interface RailProps {
   /** What to show, already filtered: waypoints, compaction marks and pending prompts. */
@@ -195,6 +198,7 @@ export function Rail(props: RailProps): JSX.Element {
         "--wp-height": `${props.box.height}px`,
         "--wp-right": `${props.box.right}px`,
         "--wp-left": `${props.box.left}px`,
+        "--wp-card": `${Math.max(CARD_MIN, Math.round(props.side === "left" ? props.box.roomLeft : props.box.roomRight) - CARD_MARGIN)}px`,
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && props.seeking !== undefined) props.onCancelJump()
