@@ -6,7 +6,12 @@
   --wp-green: #30a46c;
   --wp-blue: #3e63dd;
   --wp-purple: #8e4ec6;
-  --wp-on-mark: #fff;
+  /* The number on each fill: whichever of dark and white reads at 4.5 to 1 or better. */
+  --wp-on-red: #141414;
+  --wp-on-orange: #141414;
+  --wp-on-green: #141414;
+  --wp-on-blue: #fff;
+  --wp-on-purple: #fff;
 }
 
 /* The strip takes the whole height of the reading area and centres its block in it.
@@ -97,20 +102,20 @@
 .wp-square[data-mark] {
   background: var(--wp-mark-color);
   border-color: var(--wp-mark-color);
-  color: var(--wp-on-mark);
+  color: var(--wp-mark-ink);
 }
 .wp-square[data-mark]:hover {
-  color: var(--wp-on-mark);
+  color: var(--wp-mark-ink);
   border-color: var(--v2-text-text-base, #e6e6e6);
 }
 .wp-square[data-mark][aria-current="true"] {
   box-shadow: 0 0 0 1.5px var(--v2-background-bg-base, #141414), 0 0 0 3px var(--v2-text-text-base, #e6e6e6);
 }
-.wp-square[data-mark="red"] { --wp-mark-color: var(--wp-red); }
-.wp-square[data-mark="orange"] { --wp-mark-color: var(--wp-orange); }
-.wp-square[data-mark="green"] { --wp-mark-color: var(--wp-green); }
-.wp-square[data-mark="blue"] { --wp-mark-color: var(--wp-blue); }
-.wp-square[data-mark="purple"] { --wp-mark-color: var(--wp-purple); }
+.wp-square[data-mark="red"] { --wp-mark-color: var(--wp-red); --wp-mark-ink: var(--wp-on-red); }
+.wp-square[data-mark="orange"] { --wp-mark-color: var(--wp-orange); --wp-mark-ink: var(--wp-on-orange); }
+.wp-square[data-mark="green"] { --wp-mark-color: var(--wp-green); --wp-mark-ink: var(--wp-on-green); }
+.wp-square[data-mark="blue"] { --wp-mark-color: var(--wp-blue); --wp-mark-ink: var(--wp-on-blue); }
+.wp-square[data-mark="purple"] { --wp-mark-color: var(--wp-purple); --wp-mark-ink: var(--wp-on-purple); }
 
 /* A run of hidden messages: no frame, so it does not read as a message. */
 .wp-gap {
