@@ -130,14 +130,47 @@
   font-size: 12px;
   cursor: pointer;
   user-select: none;
+  /* For the two lines below. */
+  position: relative;
 }
+/* Only the colour behind: the shorthand would take the dots of the hidden marks away. */
 .wp-gap:hover {
   color: var(--v2-text-text-base, #e6e6e6);
-  background: var(--v2-background-bg-layer-02, rgba(128, 128, 128, 0.12));
+  background-color: var(--v2-background-bg-layer-02, rgba(128, 128, 128, 0.12));
 }
 .wp-gap:focus-visible {
   outline: 2px solid var(--v2-border-border-focus, #5b9dff);
   outline-offset: 1px;
+}
+/* What a gap hides, drawn inside it so it keeps its size: a day line above its dots and a
+   compaction line below them, each like the one between two squares, only shorter. */
+.wp-gap[data-days]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 5px;
+  right: 5px;
+  border-top: 1px dotted var(--v2-text-text-muted, #8a8a8a);
+}
+.wp-gap[data-compactions]::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 6px;
+  right: 6px;
+  border-top: 2px solid var(--v2-border-border-strong, rgba(128, 128, 128, 0.7));
+}
+/* Hidden marks: the three dots take their colours. They are painted in place of the text,
+   which stays there out of sight. After the hover rule, so hovering does not bring it back. */
+.wp-gap[data-marks] {
+  color: transparent;
+  background-image:
+    radial-gradient(circle, var(--wp-dot-1) 1px, transparent 1.5px),
+    radial-gradient(circle, var(--wp-dot-2) 1px, transparent 1.5px),
+    radial-gradient(circle, var(--wp-dot-3) 1px, transparent 1.5px);
+  background-size: 3px 3px;
+  background-repeat: no-repeat;
+  background-position: calc(50% - 5px) 50%, 50% 50%, calc(50% + 5px) 50%;
 }
 
 .wp-seeking {
@@ -198,6 +231,22 @@
 }
 .wp-compaction.wp-running {
   animation: wp-pulse 0.9s ease-in-out infinite;
+}
+
+/* The start of a new day: a dotted line in the space between two squares. It is as high as
+   that space and its margins take back the space on either side, so no number moves. */
+.wp-day {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: var(--wp-square);
+  height: 4px;
+  margin-block: -4px;
+}
+.wp-day::before {
+  content: "";
+  flex: 1;
+  border-top: 1px dotted var(--v2-text-text-muted, #8a8a8a);
 }
 
 .wp-preview,

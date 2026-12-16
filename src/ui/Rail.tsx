@@ -1,8 +1,9 @@
 import { batch, createEffect, createMemo, createSignal, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js"
 import type { RailBox } from "../host/timeline"
-import type { MarkColor, Marks } from "../model/marks"
+import type { Row } from "../model/days"
+import { MARK_COLORS, type MarkColor, type Marks } from "../model/marks"
 import type { Item, MessageID } from "../model/types"
-import { clampFocus, slotsFor, windowItems, type Entry } from "../model/window"
+import { clampFocus, slotsFor, windowItems, type Entry, type Gap } from "../model/window"
 import { MarkMenu } from "./MarkMenu"
 import { Preview } from "./Preview"
 import { Square } from "./Square"
@@ -20,8 +21,8 @@ const CARD_MARGIN = 52
 const CARD_MIN = 220
 
 export interface RailProps {
-  /** What to show, already filtered: waypoints, compaction marks and pending prompts. */
-  items: readonly Item[]
+  /** What to show, already filtered: waypoints, compaction marks, pending prompts and the start of each new day. */
+  items: readonly Row[]
   marks: Marks
   /** The waypoint being read. */
   active: MessageID | undefined
@@ -42,6 +43,10 @@ export interface RailProps {
   t(key: string, params?: Record<string, string | number>): string
   plural(key: string, count: number): string
   time(created: number): string
+  /** The date of a day line. */
+  day(created: number): string
+  /** The dates a gap covers. */
+  span(from: number, to: number): string
   onJump(id: MessageID): void
   onCancelJump(): void
   onBack(): void
@@ -52,6 +57,10 @@ export interface RailProps {
 type Waypoint = Extract<Item, { kind: "waypoint" }>
 const isWaypoint = (entry: Entry): entry is Waypoint => entry.kind === "waypoint"
 const keyOf = (entry: Entry) => `${entry.kind}:${entry.id}`
+/** The dots a gap has for the colours of the marks it hides. */
+const DOTS = 3
+// A stored mark may be anything. Only the names of the five colours go into markup or a style.
+const isColor = (value: unknown): value is MarkColor => (MARK_COLORS as readonly unknown[]).includes(value)
 
 /**
  * The strip of numbered squares beside the conversation. A long session is cut the way a
@@ -149,7 +158,7 @@ export function Rail(props: RailProps): JSX.Element {
   })
 
   // Rows are keyed by id, so a square keeps its element, focus and menu when the list is rebuilt.
-  const entries = createMemo(() => windowItems(props.items, focus(), slots()))
+  const entries = createMemo(() => windowItems(props.items, focus(), slots(), props.marks.marks))
   const keys = createMemo(() => entries().map(keyOf))
   const byKey = createMemo(() => new Map(entries().map((entry) => [keyOf(entry), entry])))
   const drawn = createMemo(() => entries().filter(isWaypoint))
@@ -162,6 +171,21 @@ export function Rail(props: RailProps): JSX.Element {
     const text = summary(item)
     return text ? `${name}: ${text}` : name
   }
+  // The dates of a gap say something only in a session that has more than one day.
+  const severalDays = createMemo(() => props.items.some((item) => item.kind === "day"))
+  /** Which messages a gap hides and what goes unseen with them. A part with nothing to say is left out. */
+  const gapLabel = (gap: Gap) =>
+    [
+      props.t("gap.label", { from: gap.from, to: gap.to }),
+      severalDays() ? props.span(gap.hides.first, gap.hides.last) : "",
+      gap.hides.marked > 0 ? props.plural("gap.marked", gap.hides.marked) : "",
+      gap.hides.compactions > 0 ? props.plural("gap.compactions", gap.hides.compactions) : "",
+    ]
+      .filter((part) => part.trim() !== "")
+      .join(" · ")
+  /** One colour for each dot: they fill from the first dot and the last colour repeats. */
+  const dotStyle = (colors: readonly MarkColor[]) =>
+    colors.length > 0 ? Object.fromEntries(Array.from({ length: DOTS }, (_, dot) => [`--wp-dot-${dot + 1}`, `var(--wp-${colors[Math.min(dot, colors.length - 1)]})`])) : undefined
   const place = (id: MessageID) => {
     const square = squares.get(id)
     if (!square) return
@@ -361,21 +385,35 @@ export function Rail(props: RailProps): JSX.Element {
                       />
                     )}
                   </Match>
+                  <Match when={(() => { const it = item(); return it?.kind === "day" ? it : undefined })()}>
+                    {(day) => {
+                      const date = createMemo(() => props.day(day().created) || undefined)
+                      return <div class="wp-day" role="separator" title={date()} aria-label={date()} />
+                    }}
+                  </Match>
                   <Match when={(() => { const it = item(); return it?.kind === "gap" ? it : undefined })()}>
-                    {(gap) => (
-                      <button
-                        type="button"
-                        class="wp-gap"
-                        tabindex={-1}
-                        data-from={gap().from}
-                        data-to={gap().to}
-                        aria-label={props.t("gap.label", { from: gap().from, to: gap().to })}
-                        title={props.t("gap.label", { from: gap().from, to: gap().to })}
-                        onClick={() => browse(gap().target)}
-                      >
-                        …
-                      </button>
-                    )}
+                    {(gap) => {
+                      const text = createMemo(() => gapLabel(gap()))
+                      const colors = createMemo(() => gap().hides.colors.filter(isColor))
+                      return (
+                        <button
+                          type="button"
+                          class="wp-gap"
+                          tabindex={-1}
+                          data-from={gap().from}
+                          data-to={gap().to}
+                          data-days={gap().hides.days > 0 ? "" : undefined}
+                          data-compactions={gap().hides.compactions > 0 ? "" : undefined}
+                          data-marks={colors().join(" ") || undefined}
+                          style={dotStyle(colors())}
+                          aria-label={text()}
+                          title={text()}
+                          onClick={() => browse(gap().target)}
+                        >
+                          …
+                        </button>
+                      )
+                    }}
                   </Match>
                   <Match when={(() => { const it = item(); return it?.kind === "pending" ? it : undefined })()}>
                     {(pending) => (

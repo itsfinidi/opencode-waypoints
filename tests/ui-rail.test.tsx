@@ -3,6 +3,7 @@ import { createStore } from "solid-js/store"
 import { render } from "solid-js/web"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { buildModel } from "../src/model/build"
+import { withDays } from "../src/model/days"
 import type { MarkColor, Marks } from "../src/model/marks"
 import type { MessageID } from "../src/model/types"
 import css from "../src/ui/rail.css?inline"
@@ -39,10 +40,16 @@ const words: Record<string, string> = {
   "filter.on": "Show only marked messages",
   "filter.off": "Show all messages",
   "gap.label": "Show messages {{from}} to {{to}}",
+  "gap.marked.one": "{{count}} marked",
+  "gap.marked.other": "{{count}} marked",
+  "gap.compactions.one": "{{count}} compaction",
+  "gap.compactions.other": "{{count}} compactions",
   back: "Go back to where you were",
   "jump.seeking": "Looking for message {{number}}…",
 }
 const t = (key: string, params: Record<string, string | number> = {}) => (words[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name) => String(params[name]))
+/** The app's own plural: the `.one` or the `.other` text of a key. Attachments are the only ones the fixture words leave out. */
+const plural = (key: string, count: number) => (key === "preview.attachments" ? `${count} attachment${count === 1 ? "" : "s"}` : t(`${key}.${count === 1 ? "one" : "other"}`, { count }))
 
 let dispose: (() => void) | undefined
 function mount(overrides: Partial<RailProps> = {}) {
@@ -61,8 +68,10 @@ function mount(overrides: Partial<RailProps> = {}) {
     seeking: undefined,
     reply: () => undefined,
     t,
-    plural: (_key, count) => `${count} attachment${count === 1 ? "" : "s"}`,
+    plural,
     time: (created) => `t${created}`,
+    day: (created) => `d${created}`,
+    span: (from, to) => `s${from}-${to}`,
     onJump: (id) => calls.jump.push(id),
     onCancelJump: () => calls.cancel++,
     onBack: () => calls.back++,
@@ -731,6 +740,222 @@ test("a list that shrinks under a window far down does not break the strip", () 
   expect(shown()).toBe("1 … 6 7 8 9 10 11 12")
   setProps("items", long.items.slice(0, 3))
   expect(shown()).toBe("1 2 3")
+})
+
+/** The four messages over three days: the second day starts at the compaction, the third at message 4. */
+const days = withDays(model.items, (created) => Math.floor(created / 2500))
+
+test("a day line shows where a new day starts, between the two squares and without being one", () => {
+  const { rail, square } = mount({ items: days })
+  const rows = [...rail.querySelectorAll(".wp-list > *")]
+  const kinds = ["wp-waypoint", "wp-waypoint", "wp-day", "wp-compaction", "wp-waypoint", "wp-day", "wp-waypoint", "wp-pending"]
+  expect(rows).toHaveLength(kinds.length)
+  kinds.forEach((kind, index) => expect(rows[index]!.classList.contains(kind), `row ${index}`).toBe(true))
+  const [first, second] = [...rail.querySelectorAll(".wp-day")]
+  expect(first!.tagName).toBe("DIV")
+  expect(first!.getAttribute("role")).toBe("separator")
+  expect(first!.getAttribute("title")).toBe("d4000")
+  expect(first!.getAttribute("aria-label")).toBe("d4000")
+  expect(second!.getAttribute("title")).toBe("d5000")
+  expect(first!.textContent).toBe("")
+  expect(first!.hasAttribute("tabindex")).toBe(false)
+  expect(rail.querySelectorAll("button.wp-waypoint")).toHaveLength(4)
+  expect(square(3).getAttribute("aria-label")).toBe("Message 3: 2 attachments")
+})
+
+test("the arrows, Home and End step over the day lines", () => {
+  const { rail, square } = mount({ items: days })
+  expect([...rail.querySelectorAll("button.wp-waypoint")].map((button) => button.getAttribute("tabindex"))).toEqual(["-1", "0", "-1", "-1"])
+  square(2).focus()
+  key(square(2), "ArrowDown")
+  expect(document.activeElement).toBe(square(3))
+  key(square(3), "ArrowDown")
+  expect(document.activeElement).toBe(square(4))
+  key(square(4), "ArrowUp")
+  expect(document.activeElement).toBe(square(3))
+  key(square(3), "Home")
+  expect(document.activeElement).toBe(square(1))
+  key(square(1), "End")
+  expect(document.activeElement).toBe(square(4))
+})
+
+test("a day line with a date that cannot be written has no empty label", () => {
+  const { rail } = mount({ items: days, day: () => "" })
+  const line = rail.querySelector(".wp-day")!
+  expect(line.hasAttribute("title")).toBe(false)
+  expect(line.hasAttribute("aria-label")).toBe(false)
+})
+
+/** The thirty messages over four days: a new one starts at messages 10, 20 and 30. */
+const longDays = withDays(long.items, (created) => Math.floor(created / 10_000))
+/** What a gap carries only when it hides something worth showing. */
+const extras = (gap: HTMLElement) => ["data-days", "data-compactions", "data-marks"].filter((name) => gap.hasAttribute(name))
+const dots = (gap: HTMLElement) => [1, 2, 3].map((dot) => gap.style.getPropertyValue(`--wp-dot-${dot}`))
+
+test("a gap that hides the start of a day shows it, and says which dates it covers", () => {
+  const { rail, gap, shown } = mountLong({ items: longDays })
+  expect(shown()).toBe("1 … 13 14 15 16 17 … 30")
+  expect(extras(gap(0))).toEqual(["data-days"])
+  expect(gap(0).getAttribute("data-days")).toBe("")
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · s2000-12000")
+  expect(gap(0).getAttribute("title")).toBe("Show messages 2 to 12 · s2000-12000")
+  expect(dots(gap(0))).toEqual(["", "", ""])
+  // The tail hides the days that start at 20 and at 30.
+  expect(extras(gap(1))).toEqual(["data-days"])
+  expect(gap(1).getAttribute("aria-label")).toBe("Show messages 18 to 29 · s18000-29000")
+  // What it was before: its size comes from its text, and the real app reads that text.
+  for (const button of rail.querySelectorAll<HTMLButtonElement>("button.wp-gap")) {
+    expect(button.textContent).toBe("…")
+    expect(button.getAttribute("tabindex")).toBe("-1")
+  }
+  expect(gap(0).dataset.from).toBe("2")
+  expect(gap(0).dataset.to).toBe("12")
+  // Shown, the day that starts at message 10 is a line again, between 9 and 10, and no longer the gap's.
+  gap(0).click()
+  expect(rail.querySelector(".wp-day")!.previousElementSibling!.textContent).toBe("9")
+  expect(rail.querySelector(".wp-day")!.nextElementSibling!.textContent).toBe("10")
+  expect(rail.querySelectorAll(".wp-day")).toHaveLength(1)
+  expect(extras(gap(0))).toEqual([])
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 7 · s2000-7000")
+})
+
+test("a gap shows the colours of the marked messages it hides, and counts them", () => {
+  const { gap, setProps } = mountLong({ items: longDays, marks: { version: 1, marks: { m_3: "red", m_5: "blue" } }, hasMarks: true })
+  expect(gap(0).getAttribute("data-marks")).toBe("red blue")
+  // Three dots: the colours fill from the first one and the last colour repeats.
+  expect(dots(gap(0))).toEqual(["var(--wp-red)", "var(--wp-blue)", "var(--wp-blue)"])
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · s2000-12000 · 2 marked")
+  expect(gap(0).textContent).toBe("…")
+  expect(gap(1).hasAttribute("data-marks")).toBe(false)
+  expect(dots(gap(1))).toEqual(["", "", ""])
+  setProps("marks", { version: 1, marks: { m_3: "green" } })
+  expect(gap(0).getAttribute("data-marks")).toBe("green")
+  expect(dots(gap(0))).toEqual(["var(--wp-green)", "var(--wp-green)", "var(--wp-green)"])
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · s2000-12000 · 1 marked")
+  setProps("marks", { version: 1, marks: { m_3: "green", m_4: "purple", m_6: "orange", m_7: "red" } })
+  expect(gap(0).getAttribute("data-marks")).toBe("green purple orange")
+  expect(dots(gap(0))).toEqual(["var(--wp-green)", "var(--wp-purple)", "var(--wp-orange)"])
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · s2000-12000 · 4 marked")
+  // The marks go: so do the dots, and the gap reads as it did.
+  setProps("marks", none)
+  expect(extras(gap(0))).toEqual(["data-days"])
+  expect(dots(gap(0))).toEqual(["", "", ""])
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · s2000-12000")
+})
+
+test("a gap shows that it hides a compaction, and counts it", () => {
+  const compacted = buildModel({
+    users: Array.from({ length: 30 }, (_, index) => ({ id: `m_${index + 1}`, created: (index + 1) * 1000, text: `message ${index + 1}`, files: 0 })),
+    compactions: [{ id: "m_c", created: 5_500, status: "completed", reason: "auto" }],
+    pending: [],
+    child: false,
+  })
+  const { rail, gap, setProps } = mountLong({ items: withDays(compacted.items, (created) => Math.floor(created / 10_000)), marks: { version: 1, marks: { m_3: "red", m_5: "blue" } }, hasMarks: true })
+  expect(extras(gap(0))).toEqual(["data-days", "data-compactions", "data-marks"])
+  expect(gap(0).getAttribute("data-compactions")).toBe("")
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · s2000-12000 · 2 marked · 1 compaction")
+  expect(extras(gap(1))).toEqual(["data-days"])
+  expect(rail.querySelector(".wp-compaction")).toBeNull()
+  // In a session of a single day the dates say nothing: only what else it hides.
+  setProps({ items: compacted.items, marks: none })
+  expect(extras(gap(0))).toEqual(["data-compactions"])
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12 · 1 compaction")
+})
+
+test("in a session of a single day a gap is what it always was", () => {
+  const { rail, gap } = mountLong()
+  expect(gap(0).getAttribute("aria-label")).toBe("Show messages 2 to 12")
+  expect(gap(0).getAttribute("title")).toBe("Show messages 2 to 12")
+  for (const button of rail.querySelectorAll<HTMLButtonElement>("button.wp-gap")) {
+    expect(extras(button)).toEqual([])
+    expect(button.getAttribute("style") ?? "").toBe("")
+    expect(button.getAttribute("aria-label")).not.toContain("·")
+  }
+  expect(rail.querySelector(".wp-day")).toBeNull()
+})
+
+test("a gap's label never has an empty part", () => {
+  const marks: Marks = { version: 1, marks: { m_3: "red" } }
+  const whole = (label: string | null) => {
+    expect(label).not.toContain("·  ·")
+    expect(label).not.toMatch(/·\s*$/)
+    return label
+  }
+  // No date to write.
+  const dateless = mountLong({ items: longDays, span: () => "" })
+  expect(whole(dateless.gap(0).getAttribute("aria-label"))).toBe("Show messages 2 to 12")
+  dateless.setProps("marks", marks)
+  expect(whole(dateless.gap(0).getAttribute("aria-label"))).toBe("Show messages 2 to 12 · 1 marked")
+  expect(whole(dateless.gap(0).getAttribute("title"))).toBe("Show messages 2 to 12 · 1 marked")
+  dispose?.()
+  document.body.replaceChildren()
+  // No words for the count, or only white space for the dates.
+  const wordless = mountLong({ items: longDays, marks, plural: () => "", span: () => " " })
+  expect(whole(wordless.gap(0).getAttribute("aria-label"))).toBe("Show messages 2 to 12")
+  wordless.setProps({ span: () => "s" })
+  expect(whole(wordless.gap(0).getAttribute("aria-label"))).toBe("Show messages 2 to 12 · s")
+})
+
+test("only a known colour of a hidden mark reaches the gap", () => {
+  // The marks are whatever is stored: nothing but the five colour names may go into markup or a style.
+  const stored = (marks: Record<string, string>) => ({ version: 1, marks }) as Marks
+  const hostile = 'red"; background: url(x)'
+  const { gap, setProps } = mountLong({ marks: stored({ m_3: hostile, m_5: "blue", m_6: "constructor" }), hasMarks: true })
+  expect(gap(0).getAttribute("data-marks")).toBe("blue")
+  expect(dots(gap(0))).toEqual(["var(--wp-blue)", "var(--wp-blue)", "var(--wp-blue)"])
+  expect(gap(0).getAttribute("style")).not.toContain("url")
+  setProps("marks", stored({ m_3: hostile, m_4: "pink" }))
+  expect(gap(0).hasAttribute("data-marks")).toBe(false)
+  expect(dots(gap(0))).toEqual(["", "", ""])
+  expect(gap(0).getAttribute("style") ?? "").toBe("")
+  expect(gap(0).textContent).toBe("…")
+})
+
+test("the stylesheet draws a day line in the space between two squares, so no number moves", () => {
+  const day = /\.wp-day\s*\{([^}]*)\}/.exec(css)![1]!
+  expect(day).toMatch(/flex\s*:\s*none/)
+  expect(day).toMatch(/width\s*:\s*var\(--wp-square\)/)
+  expect(day).toMatch(/height\s*:\s*4px/)
+  // As much as the list leaves between two rows: with both margins the line takes no room at all.
+  expect(day).toMatch(/margin-block\s*:\s*-4px/)
+  expect(css).toMatch(/\.wp-list\s*\{[^}]*gap\s*:\s*4px/)
+  expect(css).toMatch(/\.wp-day::before\s*\{[^}]*content\s*:\s*""[^}]*border-top\s*:\s*1px dotted var\(--v2-text-text-muted, #8a8a8a\)/)
+})
+
+test("the stylesheet marks a gap with what it hides, without changing its size", () => {
+  expect(css).toMatch(/\.wp-gap\s*\{[^}]*position\s*:\s*relative/)
+  const days = /\.wp-gap\[data-days\]::before\s*\{([^}]*)\}/.exec(css)![1]!
+  expect(days).toMatch(/content\s*:\s*""/)
+  expect(days).toMatch(/position\s*:\s*absolute/)
+  expect(days).toMatch(/top\s*:\s*2px/)
+  expect(days).toMatch(/left\s*:\s*5px/)
+  expect(days).toMatch(/right\s*:\s*5px/)
+  expect(days).toMatch(/1px dotted var\(--v2-text-text-muted, #8a8a8a\)/)
+  const compactions = /\.wp-gap\[data-compactions\]::after\s*\{([^}]*)\}/.exec(css)![1]!
+  expect(compactions).toMatch(/content\s*:\s*""/)
+  expect(compactions).toMatch(/position\s*:\s*absolute/)
+  expect(compactions).toMatch(/bottom\s*:\s*2px/)
+  expect(compactions).toMatch(/left\s*:\s*6px/)
+  expect(compactions).toMatch(/right\s*:\s*6px/)
+  expect(compactions).toMatch(/2px solid var\(--v2-border-border-strong, rgba\(128, 128, 128, 0\.7\)\)/)
+})
+
+test("the stylesheet paints the hidden marks as three dots in place of the gap's text", () => {
+  const marks = /\.wp-gap\[data-marks\]\s*\{([^}]*)\}/.exec(css)![1]!
+  expect(marks).toMatch(/(^|[\s;])color\s*:\s*transparent/)
+  for (const dot of [1, 2, 3]) expect(marks).toContain(`var(--wp-dot-${dot})`)
+  expect(marks).toMatch(/background-size\s*:\s*3px 3px/)
+  expect(marks).toMatch(/background-repeat\s*:\s*no-repeat/)
+  expect(marks).toMatch(/background-position\s*:\s*calc\(50% - 5px\) 50%,\s*50% 50%,\s*calc\(50% \+ 5px\) 50%/)
+  // Hovering changes the colour behind the dots and nothing else: the shorthand would take them away,
+  // and the text must stay out of sight, so the dots' rule comes after the hover's.
+  const hover = /\.wp-gap:hover\s*\{([^}]*)\}/.exec(css)![1]!
+  expect(hover).toMatch(/background-color\s*:/)
+  expect(hover).not.toMatch(/background\s*:/)
+  expect(css.indexOf(".wp-gap[data-marks] {")).toBeGreaterThan(css.indexOf(".wp-gap:hover {"))
+  // The colours are declared for the whole page, so they reach a gap as they reach a square.
+  const root = /:root\s*\{([^}]*)\}/.exec(css)![1]!
+  for (const color of ["red", "orange", "green", "blue", "purple"]) expect(root).toMatch(new RegExp(`--wp-${color}\\s*:`))
 })
 
 test("a low window shows fewer slots, never fewer than five", () => {

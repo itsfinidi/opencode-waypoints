@@ -5,6 +5,7 @@ import { Command, Plugin, SettingsPage, Slot, Store, Style } from "@opencode/plu
 import { Schema } from "effect"
 import { createEffect, createMemo, createSignal, ErrorBoundary, onCleanup, Show, untrack, type JSX } from "solid-js"
 import { Portal } from "solid-js/web"
+import { formatDay, formatSpan } from "./dates"
 import { turnInView } from "./host/active"
 import { diagnose } from "./host/diagnose"
 import { jump, type JumpHost } from "./host/jump"
@@ -278,6 +279,8 @@ const setup: Plugin.Setup<typeof declarations> = (ctx) => {
                 t={(key, params) => ctx.t(key as never, params)}
                 plural={(key, count) => ctx.plural(key as never, count)}
                 time={time}
+                day={(created) => attempt(() => formatDay(attempt(() => ctx.locale.locale()), created)) ?? ""}
+                span={(from, to) => attempt(() => formatSpan(attempt(() => ctx.locale.locale()), from, to)) ?? ""}
                 onJump={(id) => void go(id)}
                 onCancelJump={cancel}
                 onBack={() => void back()}
