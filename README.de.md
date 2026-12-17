@@ -23,6 +23,9 @@
 
 ---
 
+> [!WARNING]
+> **Waypoints 0.2.1 und ältere Versionen funktionieren nicht in OpenCode Desktop 2.6.** Diese Version der App lädt keine Plugins mehr, die wie Waypoints gebaut sind, deshalb erscheint die Leiste nicht. In OpenCode Desktop 2.5.1 funktionieren sie weiterhin. Eine Version für 2.6 ist in Arbeit.
+
 Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo weit oben? Dieses inoffizielle Plugin für OpenCode Desktop setzt eine Leiste mit nummerierten Quadraten neben die Unterhaltung, eines für jede Nachricht, die du gesendet hast. Klicke auf ein Quadrat, und die Unterhaltung springt zu dieser Nachricht. Dieselbe Nummer steht neben der Nachricht selbst, „die 7“ meint also an beiden Stellen dasselbe. Waypoints liest deine Sitzung nur: Es sendet nichts, macht nichts rückgängig und löscht nichts.
 
 ![Eine Sitzung mit der Leiste nummerierter Quadrate links, mit Auslassungspunkten gekürzt, zwei markierten Quadraten und der Vorschau einer Nachricht](docs/screenshots/en.png)

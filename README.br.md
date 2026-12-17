@@ -23,6 +23,9 @@
 
 ---
 
+> [!WARNING]
+> **O Waypoints 0.2.1 e as versões anteriores não funcionam no OpenCode Desktop 2.6.** Essa versão do app não carrega mais plugins feitos como o Waypoints, então a faixa não aparece. Eles continuam funcionando no OpenCode Desktop 2.5.1. Uma versão para a 2.6 está sendo preparada.
+
 Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá em cima? Este plugin não oficial para o OpenCode Desktop coloca uma faixa de quadrados numerados ao lado da conversa, um para cada mensagem que você enviou. Clique em um quadrado e a conversa salta para essa mensagem. O mesmo número aparece ao lado da própria mensagem, então “o 7” quer dizer a mesma coisa nos dois lugares. O Waypoints só lê a sua sessão: nunca envia, desfaz nem exclui nada.
 
 ![Uma sessão com a faixa de quadrados numerados à esquerda, cortada com reticências, dois quadrados marcados e a prévia de uma mensagem](docs/screenshots/en.png)

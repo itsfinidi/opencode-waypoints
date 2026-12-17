@@ -23,6 +23,9 @@
 
 ---
 
+> [!WARNING]
+> **Waypoints 0.2.1 y las versiones anteriores no funcionan en OpenCode Desktop 2.6.** Esa versión de la app ya no carga plugins hechos como Waypoints, así que la tira no aparece. Siguen funcionando en OpenCode Desktop 2.5.1. Se está preparando una versión para la 2.6.
+
 ¿Una sesión larga y lo que pediste hace una hora queda muy arriba? Este plugin no oficial para OpenCode Desktop pone junto a la conversación una tira de cuadrados numerados, uno por cada mensaje que enviaste. Pulsa un cuadrado y la conversación salta a ese mensaje. El mismo número aparece junto al propio mensaje, así «el 7» significa lo mismo en los dos sitios. Waypoints solo lee tu sesión: nunca envía, rebobina ni borra nada.
 
 ![Una sesión con la tira de cuadrados numerados a la izquierda, cortada con puntos suspensivos, dos cuadrados marcados y la vista previa de un mensaje](docs/screenshots/es.png)
