@@ -40,11 +40,13 @@ by itself:
 - the checkout these scripts run from, when it is one of OpenCode's session worktrees.
 
 A change to an ignored path is still printed as `ignored: <path> (…)`. The databases are
-ignored only when modified, and in `log/` and `snapshot/` only files that already existed:
-a new log file or a new snapshot still fails the check.
+ignored only when modified, and in `log/` only files that already existed: a new log file
+fails the check. In `snapshot/` a new file is accepted only inside a `snapshot/<hash>/`
+folder that was already there before the run (your server adds git objects to a project it
+already snapshots); a new `snapshot/<hash>/` folder, or any removal, fails the check.
 
 This check can fail on the safe side: when your own OpenCode writes a new file during a run
-(a new log, a snapshot, `tool-output/`), or another of OpenCode's worktrees changes while a
+(a new log, the snapshot of a new project, `tool-output/`), or another of OpenCode's worktrees changes while a
 check runs, the run reports the real profile as changed although the harness never touched
 it. Look at the listed paths before deciding it is a leak.
 
@@ -90,7 +92,8 @@ node dev/check.mjs [--via npm] [--keep] [--big] [--only R1,R2]
 ```
 
 The whole check of Waypoints in the app (see the top of `dev/check.mjs`): one line per step,
-`PASS`, `FAIL` or `SKIP`, then the totals.
+`PASS`, `FAIL` or `SKIP`, then the totals and the steps that did not pass. A SKIP fails a
+full run as a FAIL does; with `--only` it does not.
 
 ## Input and screenshots
 

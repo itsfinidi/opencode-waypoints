@@ -14,7 +14,8 @@
 //   --shots DIR   Where shots go. Default: notas.local/evidencia/2026-12-17-waypoints-0.3/check/ when
 //                 that folder exists, else the profile (deleted with it).
 //
-// Exit code 1 on any FAIL, on a setup error, or when the real profile changed.
+// Exit code 1 on any FAIL, on any SKIP (unless --only), on a setup error, or when the real
+// profile changed. The summary lists every step that did not pass.
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -295,7 +296,11 @@ async function main() {
   }
   const count = (status) => results.filter((result) => result.status === status).length
   console.log(`\n${count("PASS")} PASS · ${count("FAIL")} FAIL · ${count("SKIP")} SKIP`)
-  process.exitCode = failedSetup || count("FAIL") > 0 ? 1 : 0
+  // A skipped step was not checked: in a full run it fails the run. With --only a step may skip
+  // because the step it needs did not run.
+  const notPassed = results.filter((result) => result.status !== "PASS")
+  if (notPassed.length) console.log(`not passed: ${notPassed.map((result) => `${result.id} (${result.status})`).join(", ")}${opts.only && !count("FAIL") ? " — SKIP allowed with --only" : ""}`)
+  process.exitCode = failedSetup || count("FAIL") > 0 || (count("SKIP") > 0 && !opts.only) ? 1 : 0
 }
 
 async function runSteps(steps, context, opts, results) {

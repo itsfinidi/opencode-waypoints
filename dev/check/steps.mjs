@@ -1039,7 +1039,13 @@ export const NPM_STEPS = [
         ran = await until(async () => (await c.helper.order("ping")).plugins.includes("opencode-waypoints"), 15_000)
       }
       const capabilities = texts.filter((text) => /capabilit|Run local programs/i.test(text))
-      return pass(`dialog: ${texts.join(" ¦ ")} — capability lines: ${capabilities.length ? capabilities.join(" ¦ ") : "none"}; ${how}; plugin running afterwards: ${ran ? "yes" : "no"}`)
+      // Recorded wording (2.6.1): "UI and read-only access only — no privileged system capabilities requested."
+      const none = texts.find((text) => /no privileged .*capabilities requested/i.test(text))
+      const detail = `dialog: ${texts.join(" ¦ ")} — capability lines: ${capabilities.length ? capabilities.join(" ¦ ") : "none"}; ${how}; plugin running afterwards: ${ran ? "yes" : "no"}`
+      expect(none, `no "no privileged … capabilities requested" line; ${detail}`)
+      expect(enable, detail)
+      expect(ran, `Enable did not start the plugin within 15 s; ${detail}`)
+      return pass(detail)
     },
   },
   {

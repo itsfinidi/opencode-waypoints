@@ -242,14 +242,16 @@ export const WATCHED = [".config/opencode", ".local/share/opencode", ".local/sha
  */
 export const IGNORED = [
   // `only`: the kinds of change the rule accepts (added, removed, modified); every kind without it.
+  // `addedInsideExisting`: an added path is accepted only inside a `<path>/<name>/` folder that
+  // was already there before the run; a new `<path>/<name>` fails.
   { path: ".local/share/opencode/opencode.db", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/opencode.db-wal", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/opencode.db-shm", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/log", tree: true, only: ["modified"], reason: "log of the user's running server (files it already had)" },
   { path: ".local/share/opencode/shell", tree: true, reason: "output of the shell commands of the user's open sessions" },
-  // Added too: the user's server writes new git objects whenever one of their sessions works on a
-  // project, another one included (seen during a check). A removal still fails.
-  { path: ".local/share/opencode/snapshot", tree: true, only: ["modified", "added"], reason: "git snapshots the user's server takes after each step of a session" },
+  // The user's server writes new git objects into a project's existing snapshot/<hash>/ whenever
+  // one of their sessions works on it (seen during a check). A new snapshot/<hash>/ or a removal fails.
+  { path: ".local/share/opencode/snapshot", tree: true, only: ["modified", "added"], addedInsideExisting: true, reason: "git snapshots the user's server takes after each step of a session (in projects it already had)" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-wal", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-shm", reason: "state database of the user's running app" },
@@ -263,8 +265,18 @@ function checkoutRule() {
   return [{ path: checkout, tree: true, reason: "the checkout these scripts run from (npm test, build, git)" }]
 }
 
-const ignoredBy = (path, what) =>
-  IGNORED.find((rule) => (path === rule.path || (rule.tree && path.startsWith(`${rule.path}/`))) && (!rule.only || rule.only.includes(what)))
+/** The rule that accepts this change of `path`, if any. `before` is the snapshot's entries before the run. */
+function ignoredBy(path, what, before) {
+  return IGNORED.find((rule) => {
+    if (!(path === rule.path || (rule.tree && path.startsWith(`${rule.path}/`)))) return false
+    if (rule.only && !rule.only.includes(what)) return false
+    if (what === "added" && rule.addedInsideExisting) {
+      const [name, ...below] = path.slice(rule.path.length + 1).split("/")
+      return path !== rule.path && below.length > 0 && before[`${rule.path}/${name}`] !== undefined
+    }
+    return true
+  })
+}
 
 function walk(home, rel, out) {
   let stat
@@ -301,7 +313,7 @@ export function realHomeChanges(before, after) {
   for (const path of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (a[path] === b[path]) continue
     const what = a[path] === undefined ? "added" : b[path] === undefined ? "removed" : "modified"
-    ;(ignoredBy(path, what) ? ignored : changed).push(`${path} (${what})`)
+    ;(ignoredBy(path, what, a) ? ignored : changed).push(`${path} (${what})`)
   }
   return { changed: changed.sort(), ignored: ignored.sort() }
 }
