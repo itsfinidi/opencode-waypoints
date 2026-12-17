@@ -39,7 +39,17 @@ by itself:
 - the shell output and git snapshots of your open sessions;
 - the checkout these scripts run from, when it is one of OpenCode's session worktrees.
 
-A change to an ignored path is still printed as `ignored: <path> (…)`.
+A change to an ignored path is still printed as `ignored: <path> (…)`. The databases are
+ignored only when modified, and in `log/` and `snapshot/` only files that already existed:
+a new log file or a new snapshot still fails the check.
+
+This check can fail on the safe side: when your own OpenCode writes a new file during a run
+(a new log, a snapshot, `tool-output/`), or another of OpenCode's worktrees changes while a
+check runs, the run reports the real profile as changed although the harness never touched
+it. Look at the listed paths before deciding it is a leak.
+
+Once `close()` has started, `exec` and `spawn` throw instead of starting anything new in the
+profile. A profile whose folder cannot be set up removes the folder before the error reaches you.
 
 `smoke` and `hold` close the profile and run this check however they end: normally, on an
 error, or on SIGINT, SIGTERM or SIGHUP (exit 130, 143 or 129). A second Ctrl+C while it is

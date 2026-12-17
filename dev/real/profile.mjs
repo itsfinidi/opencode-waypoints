@@ -103,31 +103,45 @@ function signal(pid, sig) {
  */
 export async function createProfile() {
   await mkdir(BASE, { recursive: true })
-  const root = await mkdtemp(join(BASE, PREFIX))
   const ports = { server: await freePort(), mock: await freePort() }
-  const env = profileEnv(root, ports)
+  // The environment is checked before the folder exists: a refusal leaves nothing behind.
+  const env = profileEnv(join(BASE, `${PREFIX}XXXXXX`), ports)
+  const root = await mkdtemp(join(BASE, PREFIX))
+  Object.assign(env, profileEnv(root, ports))
   const children = new Set()
   let closing = null
 
-  for (const dir of [".config/opencode", ".local/share/opencode", ".local/state", ".cache", "rune", "bin", "work/sandbox", "logs"])
-    await mkdir(join(root, dir), { recursive: true })
-  await mkdir(env.XDG_RUNTIME_DIR, { mode: 0o700 })
-  await chmod(env.XDG_RUNTIME_DIR, 0o700)
-  await writeFile(join(root, MARKER), "")
-  // dev/seed.mjs and the app's own scripts call `opencode` for the command line interface.
-  await symlink(CLI, join(root, "bin/opencode"))
-  await symlink(CLI, join(root, "bin/opencode-cli"))
+  // Nothing runs in the folder yet: if it cannot be set up, it is simply removed.
+  try {
+    for (const dir of [".config/opencode", ".local/share/opencode", ".local/state", ".cache", "rune", "bin", "work/sandbox", "logs"])
+      await mkdir(join(root, dir), { recursive: true })
+    await mkdir(env.XDG_RUNTIME_DIR, { mode: 0o700 })
+    await chmod(env.XDG_RUNTIME_DIR, 0o700)
+    await writeFile(join(root, MARKER), "")
+    // dev/seed.mjs and the app's own scripts call `opencode` for the command line interface.
+    await symlink(CLI, join(root, "bin/opencode"))
+    await symlink(CLI, join(root, "bin/opencode-cli"))
+  } catch (error) {
+    await rm(root, { recursive: true, force: true })
+    throw error
+  }
 
+  /** Once close() has started, nothing new may start in the profile: it would outlive the cleanup. */
+  const open = (what) => {
+    if (closing) throw new Error(`The profile is closing: cannot ${what}`)
+  }
   const profile = {
     root,
     env,
     ports,
     /** Runs a command in the profile and resolves with its output. */
     async exec(command, args = [], options = {}) {
+      open(`run ${command}`)
       return run(command, args, { env: { ...env, ...options.env }, cwd: options.cwd ?? root, timeout: options.timeout ?? 120_000, maxBuffer: 64 * 1024 * 1024 })
     },
     /** Starts a long-running command in its own process group, logged to <root>/logs/<name>.log. close() kills it. */
     spawn(name, command, args = [], options = {}) {
+      open(`start ${command}`)
       const log = join(root, "logs", `${name}.log`)
       const out = openSync(log, "a")
       const child = spawnChild(command, args, { env: { ...env, ...options.env }, cwd: options.cwd ?? root, detached: true, stdio: ["ignore", out, out] })
@@ -220,12 +234,13 @@ export const WATCHED = [".config/opencode", ".local/share/opencode", ".local/sha
  * whole walk is about 76 000 stat calls and takes a quarter of a second.
  */
 export const IGNORED = [
-  { path: ".local/share/opencode/opencode.db", reason: "database of the user's running server" },
-  { path: ".local/share/opencode/opencode.db-wal", reason: "database of the user's running server" },
-  { path: ".local/share/opencode/opencode.db-shm", reason: "database of the user's running server" },
-  { path: ".local/share/opencode/log", tree: true, reason: "log of the user's running server" },
+  // `only`: the kinds of change the rule accepts (added, removed, modified); every kind without it.
+  { path: ".local/share/opencode/opencode.db", only: ["modified"], reason: "database of the user's running server" },
+  { path: ".local/share/opencode/opencode.db-wal", only: ["modified"], reason: "database of the user's running server" },
+  { path: ".local/share/opencode/opencode.db-shm", only: ["modified"], reason: "database of the user's running server" },
+  { path: ".local/share/opencode/log", tree: true, only: ["modified"], reason: "log of the user's running server (files it already had)" },
   { path: ".local/share/opencode/shell", tree: true, reason: "output of the shell commands of the user's open sessions" },
-  { path: ".local/share/opencode/snapshot", tree: true, reason: "git snapshots the user's server takes after each step of a session" },
+  { path: ".local/share/opencode/snapshot", tree: true, only: ["modified"], reason: "git snapshots the user's server takes after each step of a session (files it already had)" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-wal", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-shm", reason: "state database of the user's running app" },
@@ -239,7 +254,8 @@ function checkoutRule() {
   return [{ path: checkout, tree: true, reason: "the checkout these scripts run from (npm test, build, git)" }]
 }
 
-const ignoredBy = (path) => IGNORED.find((rule) => path === rule.path || (rule.tree && path.startsWith(`${rule.path}/`)))
+const ignoredBy = (path, what) =>
+  IGNORED.find((rule) => (path === rule.path || (rule.tree && path.startsWith(`${rule.path}/`))) && (!rule.only || rule.only.includes(what)))
 
 function walk(home, rel, out) {
   let stat
@@ -276,7 +292,7 @@ export function realHomeChanges(before, after) {
   for (const path of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (a[path] === b[path]) continue
     const what = a[path] === undefined ? "added" : b[path] === undefined ? "removed" : "modified"
-    ;(ignoredBy(path) ? ignored : changed).push(`${path} (${what})`)
+    ;(ignoredBy(path, what) ? ignored : changed).push(`${path} (${what})`)
   }
   return { changed: changed.sort(), ignored: ignored.sort() }
 }
