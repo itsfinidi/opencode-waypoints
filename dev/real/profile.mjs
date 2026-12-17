@@ -240,7 +240,9 @@ export const IGNORED = [
   { path: ".local/share/opencode/opencode.db-shm", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/log", tree: true, only: ["modified"], reason: "log of the user's running server (files it already had)" },
   { path: ".local/share/opencode/shell", tree: true, reason: "output of the shell commands of the user's open sessions" },
-  { path: ".local/share/opencode/snapshot", tree: true, only: ["modified"], reason: "git snapshots the user's server takes after each step of a session (files it already had)" },
+  // Added too: the user's server writes new git objects whenever one of their sessions works on a
+  // project, another one included (seen during a check). A removal still fails.
+  { path: ".local/share/opencode/snapshot", tree: true, only: ["modified", "added"], reason: "git snapshots the user's server takes after each step of a session" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-wal", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-shm", reason: "state database of the user's running app" },
