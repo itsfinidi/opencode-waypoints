@@ -160,8 +160,10 @@ test("answerNumbers maps each reply to the question before it", () => {
   expect(answerNumbers(list, numbers)).toEqual(new Map([["a1", 1], ["a2", 1], ["a3", 2]]))
 })
 
-test("answerNumbers keeps the last numbered question across an unnumbered one", () => {
+test("answerNumbers never carries a number past a question without one", () => {
   const list = [user("u1", 1), assistant("a1", 2), user("u2", 3), assistant("a2", 4)]
-  expect(answerNumbers(list, new Map([["u1", 1]]))).toEqual(new Map([["a1", 1], ["a2", 1]]))
+  expect(answerNumbers(list, new Map([["u1", 1]]))).toEqual(new Map([["a1", 1]]))
+  const unsafe = [user("u1", 1), assistant("a1", 2), user('x"]{}', 3), assistant("a2", 4)]
+  expect(answerNumbers(unsafe, new Map([["u1", 1]]))).toEqual(new Map([["a1", 1]]))
   expect(answerNumbers([null, 7, assistant("a1", 1)], new Map())).toEqual(new Map())
 })

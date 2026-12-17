@@ -119,9 +119,9 @@ export function toPendingInput(item: unknown): PendingInput | undefined {
 }
 
 /**
- * The number each reply answers: for every `assistant` message, the number of the last
- * numbered user message before it in `messages` (oldest first). A reply with no numbered
- * user message before it gets no entry.
+ * The number each reply answers: for every `assistant` message, the number of the last user
+ * message before it in `messages` (oldest first). When that user message has no number
+ * (hidden by a revert, pending, unusable) or there is none, the reply gets no entry.
  */
 export function answerNumbers(messages: readonly unknown[], numbers: ReadonlyMap<MessageID, number>): ReadonlyMap<MessageID, number> {
   const answers = new Map<MessageID, number>()
@@ -129,9 +129,8 @@ export function answerNumbers(messages: readonly unknown[], numbers: ReadonlyMap
   for (const message of messages) {
     const value = shape(message)
     const id = safeID(value?.id)
-    if (id === undefined) continue
-    if (value?.type === "user") current = numbers.get(id) ?? current
-    else if (value?.type === "assistant" && current !== undefined) answers.set(id, current)
+    if (value?.type === "user") current = id === undefined ? undefined : numbers.get(id)
+    else if (value?.type === "assistant" && id !== undefined && current !== undefined) answers.set(id, current)
   }
   return answers
 }
