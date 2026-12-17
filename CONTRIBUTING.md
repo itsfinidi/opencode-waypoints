@@ -86,8 +86,8 @@ across a whole UTC hour: it waits for that hour (up to 60 minutes) and opens the
 app in the time zone where that hour is midnight, so the screen must stay
 unlocked from the hour on.
 
-Run it for any change to `src/host/` or `src/gui.tsx`, and again after
-upgrading OpenCode Desktop. Report its result in the pull request.
+Run `node dev/check.mjs` for any change to `src/host/` or `src/gui.tsx`, and
+again after upgrading OpenCode Desktop. Report its result in the pull request.
 
 ## Native packages
 
