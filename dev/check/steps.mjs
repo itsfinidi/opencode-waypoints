@@ -1070,10 +1070,14 @@ export const STEPS = [
       const reopened = (await state(c)).routed
       const keptReopened = await kept()
       const gone = await c.helper.order("get", { path: `/api/session/${id}` })
-      return pass(
-        `mark stored and kept while the session existed; deleted while shown: the app then routes ${routedAfter === id ? "it still" : "another session"}, mark ${keptAfter ? "kept" : "dropped"}; ` +
-          `opening it again by id: routed ${reopened === id ? "it" : "another session"}, mark ${keptReopened ? "kept" : "dropped"}; GET of the session now ok=${gone.ok} status=${gone.status}`,
-      )
+      const detail =
+        `deleted while shown: the app then routes ${routedAfter === id ? "it still" : "another session"}, mark ${keptAfter ? "kept" : "dropped"}; ` +
+        `opening it again by id: routed ${reopened === id ? "it" : "another session"}, mark ${keptReopened ? "kept" : "dropped"}; ` +
+        `GET of the session now ok=${gone.ok} status=${gone.status} error ${JSON.stringify(gone.error ?? null)}`
+      // In OpenCode Desktop 2.6.1 the app never routes a deleted session again, so Waypoints never
+      // hears the server's not-found: the mark must still be there.
+      expect(keptAfter && keptReopened, `the mark was lost: ${detail}`)
+      return pass(`mark stored and kept while the session existed; ${detail}`)
     },
   },
   {

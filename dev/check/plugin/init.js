@@ -191,7 +191,8 @@ module.exports = plugin.defineWindow((ctx) => {
     focus: (arg) => Layout.Focus(arg.key),
     get: async (arg) => {
       const r = await Server.RequestAsync("GET", arg.path)
-      return { ok: r.ok, status: r.status }
+      // The server's error text (no message text: it names the path and the id at most).
+      return { ok: r.ok, status: r.status, error: typeof r.error === "string" ? r.error.slice(0, 300) : null }
     },
   }
 
