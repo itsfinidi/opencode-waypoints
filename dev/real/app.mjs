@@ -75,59 +75,102 @@ function held(root) {
   return JSON.parse(readFileSync(file, "utf8"))
 }
 
-function untilSignal(stopFile) {
-  return new Promise((done) => {
-    const finish = () => {
-      clearInterval(timer)
-      done()
-    }
-    process.once("SIGINT", finish)
-    process.once("SIGTERM", finish)
-    const timer = setInterval(() => stopFile && existsSync(stopFile) && finish(), 500)
-  })
-}
+const SIGNALS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 }
 
-/** Until the returned function is called, SIGINT or SIGTERM closes the profile before Node exits. */
-function closeOnSignal(profile) {
-  const handler = () => profile.close().finally(() => process.exit(130))
-  process.once("SIGINT", handler)
-  process.once("SIGTERM", handler)
-  return () => {
-    process.off("SIGINT", handler)
-    process.off("SIGTERM", handler)
+/**
+ * Runs `body(profile, untilStopped)` in a new disposable profile. However the run ends (the body returns
+ * or throws, an error escapes it, or SIGINT, SIGTERM or SIGHUP arrives), the profile is closed and
+ * deleted and the real profile is compared with a snapshot taken before the profile existed.
+ * `untilStopped(file)` waits for a signal or for `file` to appear; a signal while waiting is a normal stop.
+ */
+async function inProfile(body) {
+  const before = await snapshotRealHome()
+  const creating = createProfile()
+  let profile = null
+  let waiting = false
+  let signalled = null
+  let stop
+  const stopped = new Promise((done) => (stop = done))
+  let ending = null
+  const end = (error) => (ending ??= finish(error))
+
+  async function finish(error) {
+    const problems = error ? [error] : []
+    profile ??= await creating.catch(() => null) // a profile that failed to build has removed itself
+    try {
+      await profile?.close()
+    } catch (caught) {
+      problems.push(caught)
+    }
+    if (profile && existsSync(profile.root)) problems.push(new Error(`Profile still there: ${profile.root}`))
+    else if (profile) console.log(`profile closed and removed: ${profile.root}`)
+    try {
+      await assertRealHomeUnchanged(before)
+    } catch (caught) {
+      problems.push(caught)
+    }
+    if (problems.length) throw new Error(problems.map((problem) => problem?.message ?? String(problem)).join("\n"))
+  }
+
+  const onSignal = (signal) => {
+    if (waiting) return stop(signal)
+    if (signalled) return // already closing; a second Ctrl+C must not cut the cleanup short
+    signalled = signal
+    console.error(`${signal}: closing the profile`)
+    end(null)
+      .catch((caught) => console.error(caught.message))
+      .finally(() => process.exit(SIGNALS[signal]))
+  }
+  const onCrash = (caught) => {
+    console.error(caught?.stack ?? String(caught))
+    end(caught)
+      .catch((problem) => console.error(problem.message))
+      .finally(() => process.exit(1))
+  }
+  const untilStopped = (file) =>
+    new Promise((done) => {
+      waiting = true
+      const timer = setInterval(() => existsSync(file) && stop("stop file"), 500)
+      stopped.then((why) => {
+        clearInterval(timer)
+        done(why)
+      })
+    })
+
+  for (const signal of Object.keys(SIGNALS)) process.on(signal, onSignal)
+  process.on("uncaughtException", onCrash)
+  process.on("unhandledRejection", onCrash)
+  let error = null
+  try {
+    profile = await creating
+    await body(profile, untilStopped)
+  } catch (caught) {
+    error = caught
+  }
+  // After an interrupt the signal handler finishes the cleanup and exits.
+  if (signalled) return new Promise(() => {})
+  try {
+    await end(error)
+  } finally {
+    for (const signal of Object.keys(SIGNALS)) process.off(signal, onSignal)
+    process.off("uncaughtException", onCrash)
+    process.off("unhandledRejection", onCrash)
   }
 }
 
 async function smoke(out, opts) {
-  const before = await snapshotRealHome()
-  const profile = await createProfile()
-  const release = closeOnSignal(profile)
-  let error
-  try {
+  await inProfile(async (profile) => {
     const compositor = await startCompositor(profile)
     await launchApp(profile, compositor, { pluginDirs: opts.pluginDirs })
     await sleep(Number(process.env.WAYPOINTS_SMOKE_WAIT ?? 20) * 1000)
     await focusWindow(profile, compositor)
     await sleep(1500)
     console.log(await tool(profile, compositor, "shot.py", resolve(out)))
-  } catch (caught) {
-    error = caught
-  } finally {
-    await profile.close()
-    release()
-  }
-  await assertRealHomeUnchanged(before)
-  if (existsSync(profile.root)) throw new Error(`Profile still there: ${profile.root}`)
-  if (error) throw error
-  console.log("real profile unchanged; profile removed")
+  })
 }
 
 async function hold(opts) {
-  const before = await snapshotRealHome()
-  const profile = await createProfile()
-  let release = closeOnSignal(profile)
-  let error
-  try {
+  await inProfile(async (profile, untilStopped) => {
     const { start } = await import("../mock-provider.mjs")
     const mock = await start(profile.ports.mock)
     try {
@@ -139,21 +182,11 @@ async function hold(opts) {
       const sessions = (state.sessions = await seedSessions(profile, opts.seed))
       await save()
       console.log(JSON.stringify({ root: profile.root, sessions }))
-      release()
-      release = () => {}
-      await untilSignal(join(profile.root, "stop"))
+      await untilStopped(join(profile.root, "stop"))
     } finally {
       await new Promise((done) => mock.close(done))
     }
-  } catch (caught) {
-    error = caught
-  } finally {
-    await profile.close()
-    release()
-  }
-  await assertRealHomeUnchanged(before)
-  if (error) throw error
-  console.log("closed; real profile unchanged; profile removed")
+  })
 }
 
 async function launch(root, opts) {

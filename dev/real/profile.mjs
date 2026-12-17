@@ -6,7 +6,8 @@ import { closeSync, existsSync, lstatSync, openSync, readdirSync, readFileSync }
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { createServer } from "node:net"
 import { userInfo } from "node:os"
-import { join } from "node:path"
+import { join, relative } from "node:path"
+import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
 const run = promisify(execFile)
@@ -208,79 +209,84 @@ export async function writeConfig(profile, extra = {}) {
 
 // ---- The real profile must not change.
 
-/** Paths under the real home that the checks must never touch, and the entries the user's own running app rewrites in them. */
-const WATCHED = [
-  { dir: ".config/opencode", deep: true, ignore: [] },
-  { dir: ".local/share/rune-opencode.stable", deep: true, ignore: [/^opencode\.sqlite(-wal|-shm)?$/, /^last-exit\.bin$/] },
-  // The user's own server writes all over this folder: only its top level is compared, by name, and the database files by presence.
-  { dir: ".local/share/opencode", deep: false, ignore: [/^opencode\.db(-wal|-shm)?$/, /^(log|snapshot|tool-output|worktree|repos|shell|storage)$/] },
-  { dir: ".config/ai.opencode.desktop", deep: false, ignore: "modified" },
+/** The folders of the user's own OpenCode. Every file and folder in them is stat'ed, never read, before and after a run. */
+export const WATCHED = [".config/opencode", ".local/share/opencode", ".local/share/rune-opencode.stable", ".config/ai.opencode.desktop"]
+
+/**
+ * What the user's own running OpenCode rewrites by itself while a check runs (seen by comparing full
+ * snapshots taken while idle and around npm test and check runs). Paths are relative to the real home: `tree` rules cover the
+ * folder and everything under it. A change that matches is still printed as "ignored: <path>"; any other
+ * change, including to the four folders themselves, fails the check. No folder is skipped for speed: the
+ * whole walk is about 76 000 stat calls and takes a quarter of a second.
+ */
+export const IGNORED = [
+  { path: ".local/share/opencode/opencode.db", reason: "database of the user's running server" },
+  { path: ".local/share/opencode/opencode.db-wal", reason: "database of the user's running server" },
+  { path: ".local/share/opencode/opencode.db-shm", reason: "database of the user's running server" },
+  { path: ".local/share/opencode/log", tree: true, reason: "log of the user's running server" },
+  { path: ".local/share/opencode/shell", tree: true, reason: "output of the shell commands of the user's open sessions" },
+  { path: ".local/share/opencode/snapshot", tree: true, reason: "git snapshots the user's server takes after each step of a session" },
+  { path: ".local/share/rune-opencode.stable/opencode.sqlite", reason: "state database of the user's running app" },
+  { path: ".local/share/rune-opencode.stable/opencode.sqlite-wal", reason: "state database of the user's running app" },
+  { path: ".local/share/rune-opencode.stable/opencode.sqlite-shm", reason: "state database of the user's running app" },
+  ...checkoutRule(),
 ]
 
-function walk(dir, deep, out, prefix = "") {
-  let names
+/** When these scripts run from a session worktree inside a watched folder, npm and git write to that checkout. */
+function checkoutRule() {
+  const checkout = relative(realHome(), fileURLToPath(new URL("../..", import.meta.url))).replace(/\/+$/, "")
+  if (!WATCHED.some((dir) => checkout.startsWith(`${dir}/`))) return []
+  return [{ path: checkout, tree: true, reason: "the checkout these scripts run from (npm test, build, git)" }]
+}
+
+const ignoredBy = (path) => IGNORED.find((rule) => path === rule.path || (rule.tree && path.startsWith(`${rule.path}/`)))
+
+function walk(home, rel, out) {
+  let stat
   try {
-    names = readdirSync(join(dir, prefix))
+    stat = lstatSync(join(home, rel), { bigint: true })
   } catch {
     return
   }
-  for (const name of names) {
-    const rel = prefix ? `${prefix}/${name}` : name
-    let stat
-    try {
-      stat = lstatSync(join(dir, rel), { bigint: true })
-    } catch {
-      continue
-    }
-    out[rel] = `${stat.mtimeNs}:${stat.isDirectory() ? "dir" : stat.size}`
-    if (deep && stat.isDirectory()) walk(dir, deep, out, rel)
+  out[rel] = `${stat.mtimeNs} ${stat.size} ${stat.mode.toString(8)}`
+  if (!stat.isDirectory()) return
+  let names = []
+  try {
+    names = readdirSync(join(home, rel))
+  } catch {
+    out[rel] += " unreadable"
   }
+  for (const name of names) walk(home, `${rel}/${name}`, out)
 }
 
-/** The mtimes of the watched folders of the real profile, and of what is inside them. Paths are relative to the real home. */
+/** Path, mtime, size and mode of every file and folder in the watched folders, relative to the real home. */
 export async function snapshotRealHome() {
-  const home = realHome()
-  const snapshot = {}
-  for (const { dir, deep } of WATCHED) {
-    const root = join(home, dir)
-    const entries = {}
-    let self = null
-    try {
-      self = String(lstatSync(root, { bigint: true }).mtimeNs)
-    } catch {}
-    walk(root, deep, entries)
-    snapshot[dir] = { self, entries }
-  }
-  return JSON.stringify(snapshot)
+  const entries = {}
+  for (const dir of WATCHED) walk(realHome(), dir, entries)
+  return JSON.stringify({ version: 2, entries })
 }
 
-/** The changes since `before` that the user's own running app does not explain. */
+/** Every path added, removed or modified since `before`: `changed` fails a check, `ignored` matched IGNORED. */
 export function realHomeChanges(before, after) {
-  const a = JSON.parse(before)
-  const b = JSON.parse(after)
-  const changes = []
-  for (const { dir, ignore } of WATCHED) {
-    const old = a[dir] ?? { self: null, entries: {} }
-    const now = b[dir] ?? { self: null, entries: {} }
-    if (old.self !== now.self) changes.push(`${dir}: folder changed (an entry was added, removed or renamed)`)
-    const names = new Set([...Object.keys(old.entries), ...Object.keys(now.entries)])
-    for (const name of names) {
-      const was = old.entries[name]
-      const is = now.entries[name]
-      if (was === is) continue
-      if (was === undefined) changes.push(`${dir}/${name}: added`)
-      else if (is === undefined) changes.push(`${dir}/${name}: removed`)
-      else if (ignore === "modified") continue
-      else if (!ignore.some((pattern) => pattern.test(name))) changes.push(`${dir}/${name}: modified`)
-    }
+  const a = JSON.parse(before).entries
+  const b = JSON.parse(after).entries
+  if (!a || !b) throw new Error("Snapshots of different versions of profile.mjs")
+  const changed = []
+  const ignored = []
+  for (const path of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (a[path] === b[path]) continue
+    const what = a[path] === undefined ? "added" : b[path] === undefined ? "removed" : "modified"
+    ;(ignoredBy(path) ? ignored : changed).push(`${path} (${what})`)
   }
-  return changes
+  return { changed: changed.sort(), ignored: ignored.sort() }
 }
 
-/** Throws when the real profile changed in a way its own running app does not explain. */
-export async function assertRealHomeUnchanged(before) {
-  const changes = realHomeChanges(before, await snapshotRealHome())
-  if (changes.length) throw new Error(`The real profile changed:\n${changes.join("\n")}`)
+/** Prints what was ignored and throws when anything else in the real profile changed. */
+export async function assertRealHomeUnchanged(before, print = console.log) {
+  const { changed, ignored } = realHomeChanges(before, await snapshotRealHome())
+  for (const line of ignored) print(`ignored: ${line}`)
+  if (changed.length) throw new Error(`The real profile changed:\n${changed.map((line) => `changed: ${line}`).join("\n")}`)
+  print(`real profile unchanged (${ignored.length} ignored)`)
 }
 
 /** Harness profiles left behind by a run that could not clean up. */

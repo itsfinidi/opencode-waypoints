@@ -26,8 +26,24 @@ unless `WAYPOINTS_LANG` sets another `LANG`.
 `close()` stops what the profile started: the process groups it spawned, the background
 service, and every other process whose environment carries the profile's `HOME` or
 `XDG_RUNTIME_DIR` (the service, gvfs and `ibus-daemon` leave their group). Then it deletes
-the folder. `snapshotRealHome()` and `assertRealHomeUnchanged()` compare the folders of the
-real OpenCode before and after a run, leaving out the files your own running app rewrites.
+the folder.
+
+`snapshotRealHome()` records the path, mtime, size and mode of every file and folder in the four
+folders of your own OpenCode: `~/.config/opencode`, `~/.local/share/opencode`,
+`~/.local/share/rune-opencode.stable` and `~/.config/ai.opencode.desktop`. It only stats them;
+it never reads a file. `assertRealHomeUnchanged()` takes the snapshot again and fails on any
+path that was added, removed or modified. The only exceptions are the paths in `IGNORED`
+(`profile.mjs`), each listed with its reason. They are what your running OpenCode rewrites
+by itself:
+- its databases and its log;
+- the shell output and git snapshots of your open sessions;
+- the checkout these scripts run from, when it is one of OpenCode's session worktrees.
+
+A change to an ignored path is still printed as `ignored: <path> (…)`.
+
+`smoke` and `hold` close the profile and run this check however they end: normally, on an
+error, or on SIGINT, SIGTERM or SIGHUP (exit 130, 143 or 129). A second Ctrl+C while it is
+closing does not cut the cleanup short.
 
 On its first launch in a profile the app downloads its browser engine (about 600 MB) into
 the profile.
@@ -46,7 +62,7 @@ node dev/real/app.mjs hold --seed short,long,compacted,attachments,subagent
 
 Keeps a profile up (compositor, background service, fake provider) with seeded sessions
 and prints its folder and the session ids. Stop it with Ctrl+C or by creating
-`<profile>/stop`; it then closes everything and checks the real profile. In another terminal:
+`<profile>/stop`. In another terminal:
 
 ```sh
 node dev/real/app.mjs launch <profile> --plugin-dir <plugin>/gui [--env LANG=es_ES.UTF-8]
