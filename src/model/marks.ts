@@ -73,7 +73,7 @@ export function readBook(value: unknown): MarkBook {
 
 /** The marks of one session of the book. */
 export function marksOf(book: MarkBook, key: string): Marks {
-  return { version: 1, marks: Object.hasOwn(book.sessions, key) ? book.sessions[key]! : {} }
+  return { version: 1, marks: Object.prototype.hasOwnProperty.call(book.sessions, key) ? book.sessions[key]! : {} }
 }
 
 function sameMarks(a: Record<MessageID, MarkColor>, b: Record<MessageID, MarkColor>): boolean {
@@ -85,13 +85,13 @@ function sameMarks(a: Record<MessageID, MarkColor>, b: Record<MessageID, MarkCol
 /** The book with one session's marks replaced; an empty session leaves the book. Same object when nothing changes. */
 export function withMarks(book: MarkBook, key: string, marks: Marks): MarkBook {
   if (Object.keys(marks.marks).length === 0) return dropSession(book, key)
-  if (Object.hasOwn(book.sessions, key) && sameMarks(book.sessions[key]!, marks.marks)) return book
+  if (Object.prototype.hasOwnProperty.call(book.sessions, key) && sameMarks(book.sessions[key]!, marks.marks)) return book
   return { version: 1, sessions: { ...book.sessions, [key]: marks.marks } }
 }
 
 /** The book without one session. Same object when it had no marks there. */
 export function dropSession(book: MarkBook, key: string): MarkBook {
-  if (!Object.hasOwn(book.sessions, key)) return book
+  if (!Object.prototype.hasOwnProperty.call(book.sessions, key)) return book
   const { [key]: _dropped, ...rest } = book.sessions
   return { version: 1, sessions: rest }
 }

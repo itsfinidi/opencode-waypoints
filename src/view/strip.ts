@@ -45,7 +45,6 @@ export interface StripActions {
   page(target: number): void
   back(): void
   filter(): void
-  wheel(delta: number): void
   /** The pointer came into the strip or left it. */
   hover(inside: boolean): void
   /** One of the list's keys was pressed while it had the keyboard. */

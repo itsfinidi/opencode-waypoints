@@ -1,0 +1,139 @@
+// The session this window shows, and keeping its list current.
+import type { Feed } from "../source/feed"
+import { readFacts, type SessionFacts } from "../source/facts"
+import { isGone, safeID, SessionGone, shape, type Request } from "../source/messages"
+import { guard } from "./guard"
+
+/** A session the window routes: its id and the key of its own server (`local` for the app's). */
+export interface Routed {
+  id: string
+  server: string
+}
+
+export interface SessionTracker {
+  current(): Routed | undefined
+  /** Calls `listener` after the window routes another session, or none. */
+  onChange(listener: () => void): void
+  /** Opens the session routed now and starts following the app. Call it once everything listens. */
+  start(): void
+}
+
+/** The server events after which the list may have changed. The text and step stream is not among them. */
+export const REFRESH_EVENTS: ReadonlySet<string> = new Set([
+  "session.inbox.enqueued",
+  "session.inbox.delivered",
+  "session.execution.succeeded",
+  "session.compaction.started",
+  "session.compaction.ended",
+  "session.revert.staged",
+  "session.revert.cleared",
+  "session.revert.committed",
+])
+
+/** A session as Waypoints can use it: a plain id and a server key, or nothing. */
+function routedOf(value: unknown): Routed | undefined {
+  const session = shape(value)
+  const id = safeID(session?.id)
+  const server = session?.serverId
+  return id !== undefined && typeof server === "string" && server !== "" ? { id, server } : undefined
+}
+
+/**
+ * Follows `Sessions.RoutedChanged` and opens the feed on the routed session; refreshes it on
+ * `Timeline.Changed` and on that session's own server events; reloads it when the server
+ * connection comes back (the feed ignores a refresh while it has failed). Nothing happens
+ * before `start`.
+ */
+export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
+  let current: Routed | undefined
+  let events: Connection | undefined
+  const listeners: (() => void)[] = []
+  const server = guard("session.server", () => ctx.GetService("Server"), undefined)
+
+  function follow(value: unknown) {
+    const next = routedOf(value)
+    if (next?.id === current?.id && next?.server === current?.server) return
+    guard("session.events", () => events?.Disconnect(), undefined)
+    events = undefined
+    current = next
+    // The same id on another server is another session: start over either way.
+    feed.open(undefined)
+    feed.open(next?.id)
+    if (next && server) {
+      events = guard(
+        "session.events",
+        () =>
+          server.OnEvent("session.", { server: next.server }).Connect((event) =>
+            guard(
+              "session.event",
+              () => {
+                const value = shape(event)
+                if (shape(value?.data)?.sessionID === next.id && typeof value?.type === "string" && REFRESH_EVENTS.has(value.type)) feed.refresh()
+              },
+              undefined,
+            ),
+          ),
+        undefined,
+      )
+    }
+    for (const listener of listeners) guard("session.listener", listener, undefined)
+  }
+
+  return {
+    current: () => current,
+    onChange: (listener) => void listeners.push(listener),
+    start() {
+      guard("session.routed", () => {
+        const sessions = ctx.GetService("Sessions")
+        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(session), undefined))
+        follow(sessions.Routed())
+      }, undefined)
+      guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), undefined)), undefined)
+      guard("session.connected", () =>
+        server?.Connected.Connect((up) =>
+          guard(
+            "session.connected",
+            () => {
+              if (up !== true || current === undefined) return
+              feed.open(undefined)
+              feed.open(current.id)
+            },
+            undefined,
+          ),
+        ),
+      undefined)
+    },
+  }
+}
+
+/** A GET to the server of the routed session, answered the way the feed reads it. */
+export function serverRequest(server: ServerService, target: () => string | undefined): Request {
+  return async (path) => {
+    const key = target()
+    if (key === undefined) throw new Error("No session is routed")
+    const response = shape(await server.RequestAsync("GET", path, undefined, { server: key }))
+    const error = response?.error
+    return {
+      ok: response?.ok === true,
+      status: typeof response?.status === "number" ? response.status : 0,
+      json: response?.json,
+      ...(typeof error === "string" ? { error } : {}),
+    }
+  }
+}
+
+/**
+ * The facts of exactly `sessionID`: its session and its inbox. Undefined when either cannot be
+ * read or the session answered is another one; `SessionGone` when the server says it is gone.
+ */
+export function sessionFacts(request: Request): (sessionID: string) => Promise<SessionFacts | undefined> {
+  return async (sessionID) => {
+    const path = `/api/session/${encodeURIComponent(sessionID)}`
+    const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)])
+    if (isGone(session)) throw new SessionGone(sessionID)
+    if (!session.ok || !inbox.ok) return undefined
+    const data = shape(session.json)?.data
+    if (shape(data)?.id !== sessionID) return undefined
+    return readFacts(data, shape(inbox.json)?.data)
+  }
+}

@@ -14,7 +14,7 @@ const waypoint = (number: number, preview = `Question ${number}`): Waypoint => (
 const waypoints = (count: number) => Array.from({ length: count }, (_, index) => waypoint(index + 1))
 const NO_MARKS: Marks = { version: 1, marks: {} }
 
-const actions = (): StripActions => ({ jump: vi.fn(), menu: vi.fn(), page: vi.fn(), back: vi.fn(), filter: vi.fn(), wheel: vi.fn(), hover: vi.fn(), key: vi.fn() })
+const actions = (): StripActions => ({ jump: vi.fn(), menu: vi.fn(), page: vi.fn(), back: vi.fn(), filter: vi.fn(), hover: vi.fn(), key: vi.fn() })
 const model = (entries: readonly Entry[], extra: Partial<StripModel> = {}): StripModel => ({
   entries,
   marks: NO_MARKS,

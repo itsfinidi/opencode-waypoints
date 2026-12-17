@@ -1,0 +1,110 @@
+// Going to a message. The app pages older history in on its own, so a far message may not be
+// there yet when the first scroll runs: the jump checks, scrolls again, and gives up with a toast.
+import type { MessageID } from "../model/types"
+import type { Texts } from "../view/texts"
+
+/** How often a jump checks whether its message is there. */
+export const CHECK_SECONDS = 0.25
+/** How long a scroll gets to bring the message in before the next one. */
+export const RETRY_SECONDS = 1.5
+export const MAX_SCROLLS = 3
+/** When a jump gives up. */
+export const GIVE_UP_SECONDS = 6
+
+// Elapsed time is summed in steps of 0.25 s; this absorbs the rounding of the sums.
+const EPSILON = 1e-9
+
+export interface JumperDeps {
+  /** `Timeline.ScrollToMessage`. */
+  scroll(sessionID: string, messageID: MessageID): boolean
+  /** The message is among the turns the app has loaded. */
+  loaded(sessionID: string, messageID: MessageID): boolean
+  /** The message at the top of the conversation. */
+  active(): MessageID | undefined
+  delay(seconds: number, fn: () => void): { cancel(): void }
+  toast(text: string): void
+  texts: Pick<Texts, "t" | "number">
+  /** `seeking()` changed. */
+  changed?(): void
+}
+
+export interface Jumper {
+  /** Goes to `messageID`, the message numbered `number`. Stops any jump under way. */
+  jump(sessionID: string, messageID: MessageID, number: number): void
+  /** Stops the jump under way, without a toast. */
+  cancel(): void
+  /** The number of the message a jump is looking for. */
+  seeking(): number | undefined
+}
+
+interface Run {
+  sessionID: string
+  messageID: MessageID
+  number: number
+  scrolls: number
+  elapsed: number
+  sinceScroll: number
+  timer?: { cancel(): void }
+}
+
+/**
+ * Scrolls, checks every 0.25 s, scrolls again when the message is still not loaded after 1.5 s:
+ * three scrolls and six seconds at most, then one toast. A dependency that throws ends the jump.
+ */
+export function createJumper(deps: JumperDeps): Jumper {
+  let run: Run | undefined
+
+  const quietly = (fn: () => void) => {
+    try {
+      fn()
+    } catch {
+      // A toast or a redraw that fails must not keep the jump alive.
+    }
+  }
+  function end(failed: boolean) {
+    const done = run
+    if (!done) return
+    run = undefined
+    quietly(() => done.timer?.cancel())
+    if (failed) quietly(() => deps.toast(deps.texts.t("jump.failed", { number: deps.texts.number(done.number) })))
+    quietly(() => deps.changed?.())
+  }
+  function scroll(current: Run) {
+    current.scrolls++
+    current.sinceScroll = 0
+    deps.scroll(current.sessionID, current.messageID)
+  }
+  function wait(current: Run) {
+    current.timer = deps.delay(CHECK_SECONDS, () => tick(current))
+  }
+  function tick(current: Run) {
+    if (run !== current) return
+    try {
+      current.elapsed += CHECK_SECONDS
+      current.sinceScroll += CHECK_SECONDS
+      if (deps.loaded(current.sessionID, current.messageID) || deps.active() === current.messageID) return end(false)
+      if (current.elapsed >= GIVE_UP_SECONDS - EPSILON) return end(true)
+      if (current.sinceScroll >= RETRY_SECONDS - EPSILON && current.scrolls < MAX_SCROLLS) scroll(current)
+      wait(current)
+    } catch {
+      if (run === current) end(false)
+    }
+  }
+
+  return {
+    jump(sessionID, messageID, number) {
+      end(false)
+      const current: Run = { sessionID, messageID, number, scrolls: 0, elapsed: 0, sinceScroll: 0 }
+      run = current
+      try {
+        scroll(current)
+        wait(current)
+        quietly(() => deps.changed?.())
+      } catch {
+        if (run === current) end(false)
+      }
+    },
+    cancel: () => end(false),
+    seeking: () => run?.number,
+  }
+}
