@@ -660,7 +660,6 @@ function trackSession(ctx, feed) {
         sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(withServer(session)), void 0));
         follow(sessions.Routed());
       }, void 0);
-      guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), void 0)), void 0);
       guard(
         "session.connected",
         () => server?.Connected.Connect(

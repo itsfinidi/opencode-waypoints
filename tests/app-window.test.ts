@@ -119,3 +119,18 @@ test("a listener that throws reaches the test", () => {
   })
   expect(() => fake.services.Timeline.Changed.emit()).toThrow("boom")
 })
+
+test("older history paging in (Timeline.Changed) does not reload the list", async () => {
+  // OpenCode Desktop 2.6.1 fires Timeline.Changed 3 or 4 times for every page of older turns it
+  // loads while the user scrolls up; the session's own events cover every real change.
+  const fake = fakeCtx()
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(30), inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  const before = fake.server.paths.length
+  for (let page = 0; page < 4; page++) fake.services.Timeline.Changed.emit()
+  await fake.clock.advance(5)
+  expect(fake.server.paths.length).toBe(before)
+  expect(fake.services.Timeline.Changed.listeners()).toBe(0)
+})

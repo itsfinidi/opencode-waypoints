@@ -60,9 +60,10 @@ function routedOf(value: unknown): Routed | undefined {
 
 /**
  * Follows `Sessions.RoutedChanged` and opens the feed on the routed session; refreshes it on
- * `Timeline.Changed` and on that session's own server events; reloads it when the server
- * connection comes back (the feed ignores a refresh while it has failed). Nothing happens
- * before `start`.
+ * that session's own server events; reloads it when the server connection comes back (the feed
+ * ignores a refresh while it has failed). Nothing happens before `start`. Not on
+ * `Timeline.Changed`: OpenCode Desktop 2.6.1 fires it 3 or 4 times for every page of older
+ * history it loads as the user scrolls up, and nothing in the list changes then.
  */
 export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
   let current: Routed | undefined
@@ -117,7 +118,6 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
         sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(withServer(session)), undefined))
         follow(sessions.Routed())
       }, undefined)
-      guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), undefined)), undefined)
       guard("session.connected", () =>
         server?.Connected.Connect((up) =>
           guard(
