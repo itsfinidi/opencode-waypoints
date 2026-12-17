@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, expect, test } from "vitest"
+import { messages } from "../src/i18n"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const read = (path) => JSON.parse(readFileSync(path, "utf8"))
@@ -33,6 +34,13 @@ test("a Git install needs no preparation", () => {
   const tracked = execFileSync("git", ["ls-files", ...wanted], { cwd: root, encoding: "utf8" }).trim().split("\n")
   expect(tracked.sort()).toEqual(wanted)
   expect([...pkg.files].sort()).toEqual(["LICENSE", "README.es.md", "README.md", "gui"])
+})
+
+test("every dictionary's locale file is in the repository", () => {
+  // The build writes gui/locales/<id>.json; an untracked one would be missing from a clone, a ZIP and a Git install.
+  const wanted = Object.keys(messages).map((id) => `gui/locales/${id}.json`).sort()
+  const tracked = execFileSync("git", ["ls-files", "--", "gui/locales"], { cwd: root, encoding: "utf8" }).trim().split("\n").sort()
+  expect(tracked).toEqual(wanted)
 })
 
 test("the npm archive ships only the built plugin and public docs", () => {
