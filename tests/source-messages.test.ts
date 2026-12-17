@@ -1,124 +1,167 @@
 import { expect, test } from "vitest"
-import { fetchAll, mergeOrder, PAGE_LIMIT, toCompactionInput, toUserInput, type ListInput } from "../src/source/messages"
-import { assistant, compaction, pagedLister, user } from "./fixtures/server"
+import { answerNumbers, fetchAll, isGone, MAX_PAGES, PAGE_LIMIT, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
+import { assistant, compaction, gone, idle, inboxItem, messageServer, msgID, system, transcript, unreachable, user } from "./fixtures/api"
 
-const transcript = (count: number) => Array.from({ length: count }, (_, index) => [user(`msg_u${String(index + 1).padStart(4, "0")}`, index * 10), assistant(`msg_a${index}`, index * 10 + 1)]).flat()
-const never = new AbortController().signal
+const SESSION = "ses_sample0000000000000000"
+const running = () => false
+const ids = (list: readonly unknown[]) => list.map((message) => (message as { id: string }).id)
+const page = (data: readonly unknown[], next?: string) => ({ ok: true, status: 200, json: { data, cursor: next === undefined ? { previous: "p" } : { next, previous: "p" } } })
 
-test("walks every page and returns oldest first", async () => {
-  const lister = pagedLister(() => transcript(430))
-  const all = (await fetchAll(lister, "ses_1", "user", never)) as { id: string }[]
-  expect(all).toHaveLength(430)
-  expect(all[0]!.id).toBe("msg_u0001")
-  expect(all.at(-1)!.id).toBe("msg_u0430")
-  expect(lister.calls.map((call) => call.input.limit)).toEqual([PAGE_LIMIT, PAGE_LIMIT, PAGE_LIMIT, PAGE_LIMIT])
+test("fetchAll walks every page oldest first", async () => {
+  const all = transcript(150)
+  const server = messageServer(SESSION, () => all)
+  const list = await fetchAll(server.request, SESSION, running)
+  expect(server.paths).toHaveLength(3)
+  expect(server.paths[0]).toBe(`/api/session/${SESSION}/message?limit=${PAGE_LIMIT}`)
+  expect(ids(list)).toEqual(ids(all))
 })
 
-test("stops on an empty page even if a cursor came with it", async () => {
-  const pages = [{ data: [user("msg_2", 2), user("msg_1", 1)], cursor: { next: "a" } }, { data: [], cursor: { next: "b" } }]
+test("fetchAll rejects a repeated cursor", async () => {
   let call = 0
-  const all = await fetchAll({ list: async () => pages[call++]! }, "ses_1", "user", never)
-  expect(all.map((message: any) => message.id)).toEqual(["msg_1", "msg_2"])
+  const request: Request = async () => page([user(msgID(++call), call)], "same")
+  await expect(fetchAll(request, SESSION, running)).rejects.toThrow(/cursor/i)
+})
+
+test("fetchAll rejects a failed page", async () => {
+  const all = transcript(150)
+  const server = messageServer(SESSION, () => all)
+  const request: Request = async (path) => (path.includes("cursor=") ? unreachable(path) : server.request(path))
+  const failure = fetchAll(request, SESSION, running)
+  await expect(failure).rejects.toThrow(/lookup address/)
+  await expect(failure).rejects.not.toBeInstanceOf(SessionGone)
+})
+
+test("fetchAll rejects a first page that fails without being a 404", async () => {
+  const request: Request = async (path) => unreachable(path)
+  await expect(fetchAll(request, SESSION, running)).rejects.not.toBeInstanceOf(SessionGone)
+  await expect(fetchAll(async () => ({ ok: false, status: 500, error: "boom" }), SESSION, running)).rejects.not.toBeInstanceOf(SessionGone)
+})
+
+test("fetchAll rejects a page that is not a list", async () => {
+  await expect(fetchAll(async () => ({ ok: true, status: 200, json: { data: "x" } }), SESSION, running)).rejects.toThrow()
+  await expect(fetchAll(async () => ({ ok: true, status: 200 }), SESSION, running)).rejects.toThrow()
+  await expect(fetchAll(async () => page([user(msgID(1), 1)], 7 as unknown as string), SESSION, running)).rejects.toThrow(/cursor/i)
+})
+
+test("fetchAll rejects more than MAX_PAGES pages", async () => {
+  let call = 0
+  const request: Request = async () => (call++, page([user(msgID(call), call)], `c${call}`))
+  await expect(fetchAll(request, SESSION, running)).rejects.toThrow(/pages/)
+  expect(call).toBe(MAX_PAGES)
+})
+
+test("fetchAll stops when cancelled", async () => {
+  const all = transcript(150)
+  const server = messageServer(SESSION, () => all)
+  let cancelled = false
+  const request: Request = async (path) => {
+    const answer = await server.request(path)
+    cancelled = true
+    return answer
+  }
+  await expect(fetchAll(request, SESSION, () => cancelled)).rejects.toThrow(/cancel/i)
+  expect(server.paths).toHaveLength(1)
+  await expect(fetchAll(server.request, SESSION, () => true)).rejects.toThrow(/cancel/i)
+  expect(server.paths).toHaveLength(1)
+})
+
+test("fetchAll throws SessionGone on 404", async () => {
+  const server = messageServer(SESSION, () => transcript(3))
+  await expect(fetchAll(server.request, "ses_other00000000000000000", running)).rejects.toBeInstanceOf(SessionGone)
+  await expect(fetchAll(async () => ({ ok: false, status: 404 }), SESSION, running)).rejects.toBeInstanceOf(SessionGone)
+})
+
+test("fetchAll treats a 404 after the first page as a failure, not as a gone session", async () => {
+  const all = transcript(150)
+  const server = messageServer(SESSION, () => all)
+  const request: Request = async (path) => (path.includes("cursor=") ? gone(path, SESSION) : server.request(path))
+  const failure = fetchAll(request, SESSION, running)
+  await expect(failure).rejects.toThrow()
+  await expect(failure).rejects.not.toBeInstanceOf(SessionGone)
+})
+
+test("fetchAll encodes the id and cursor", async () => {
+  const paths: string[] = []
+  const request: Request = async (path) => (paths.push(path), paths.length === 1 ? page([user(msgID(2), 2)], "a+b/c=") : page([user(msgID(1), 1)]))
+  const list = await fetchAll(request, "ses odd/id", running)
+  expect(paths).toEqual([`/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMIT}`, `/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMIT}&cursor=a%2Bb%2Fc%3D`])
+  expect(ids(list)).toEqual([msgID(1), msgID(2)])
+})
+
+test("fetchAll stops on an empty page even if a cursor came with it", async () => {
+  let call = 0
+  const pages = [page([user(msgID(2), 2), user(msgID(1), 1)], "a"), page([], "b")]
+  const list = await fetchAll(async () => pages[call++]!, SESSION, running)
+  expect(ids(list)).toEqual([msgID(1), msgID(2)])
   expect(call).toBe(2)
 })
 
-test("stops when a page has no next cursor", async () => {
+test("fetchAll drops duplicate ids across pages", async () => {
   let call = 0
-  const all = await fetchAll({ list: async () => (call++, { data: [user("msg_1", 1)], cursor: {} }) }, "ses_1", "user", never)
-  expect(all).toHaveLength(1)
-  expect(call).toBe(1)
+  const pages = [page([user(msgID(3), 3), user(msgID(2), 2)], "a"), page([user(msgID(2), 2), user(msgID(1), 1)])]
+  const list = await fetchAll(async () => pages[call++]!, SESSION, running)
+  expect(ids(list)).toEqual([msgID(1), msgID(2), msgID(3)])
 })
 
-test("rejects instead of returning a partial list when a cursor repeats", async () => {
-  const lister = { list: async () => ({ data: [user(`msg_${Math.random()}`.replace(".", ""), 1)], cursor: { next: "same" } }) }
-  await expect(fetchAll(lister, "ses_1", "user", never)).rejects.toThrow(/cursor/i)
-})
-
-test("rejects when aborted", async () => {
-  const controller = new AbortController()
-  const lister = pagedLister(() => transcript(430))
-  const original = lister.list.bind(lister)
-  lister.list = async (input, options) => {
-    const page = await original(input, options)
-    controller.abort()
-    return page
-  }
-  await expect(fetchAll(lister, "ses_1", "user", controller.signal)).rejects.toThrow()
-})
-
-test("drops duplicate ids across pages", async () => {
-  const pages = [
-    { data: [user("msg_3", 3), user("msg_2", 2)], cursor: { next: "a" } },
-    { data: [user("msg_2", 2), user("msg_1", 1)], cursor: {} },
-  ]
-  let call = 0
-  const all = await fetchAll({ list: async () => pages[call++]! }, "ses_1", "user", never)
-  expect(all.map((message: any) => message.id)).toEqual(["msg_1", "msg_2", "msg_3"])
-})
-
-test("never sends order, and sends the cursor with the type and limit", async () => {
-  const lister = pagedLister(() => transcript(250))
-  await fetchAll(lister, "ses_1", "user", never)
-  const inputs: ListInput[] = lister.calls.map((call) => call.input)
-  expect(inputs.every((input) => !("order" in input))).toBe(true)
-  expect(inputs[1]).toEqual({ sessionID: "ses_1", type: "user", limit: PAGE_LIMIT, cursor: "200" })
-})
-
-test("passes the abort signal to every request", async () => {
-  const controller = new AbortController()
-  const lister = pagedLister(() => transcript(250))
-  await fetchAll(lister, "ses_1", "user", controller.signal)
-  expect(lister.calls.every((call) => call.signal === controller.signal)).toBe(true)
+test("isGone knows a missing session from a failed request", () => {
+  const path = `/api/session/${SESSION}/message?limit=200`
+  expect(isGone(gone(path, SESSION))).toBe(true)
+  expect(isGone({ ok: false, status: 404 })).toBe(true)
+  expect(isGone(unreachable(path))).toBe(false)
+  expect(isGone({ ok: false, status: 0 })).toBe(false)
+  expect(isGone({ ok: false, status: 0, error: "GET x: http status: 404 later" })).toBe(false)
+  expect(isGone({ ok: true, status: 200, json: {} })).toBe(false)
 })
 
 test("toUserInput reads a user message", () => {
-  expect(toUserInput(user("msg_1", 5, "hello", { files: [{}, {}] }))).toEqual({ id: "msg_1", created: 5, text: "hello", files: 2 })
+  expect(toUserInput(user(msgID(1), 5, "Sample question"))).toEqual({ id: msgID(1), created: 5, text: "Sample question", files: 0 })
 })
 
-test("toUserInput takes the typed text and path attachments from the metadata", () => {
-  const message = user("msg_1", 5, "expanded", { metadata: { displayText: "/review", attachments: [{ path: "a.ts" }] } })
-  expect(toUserInput(message)).toEqual({ id: "msg_1", created: 5, text: "expanded", displayText: "/review", files: 1 })
+test("toUserInput skips a message without time.created", () => {
+  expect(toUserInput({ id: msgID(1), text: "Sample", type: "user" })).toBeUndefined()
+  expect(toUserInput({ id: msgID(1), text: "Sample", time: {}, type: "user" })).toBeUndefined()
+  expect(toUserInput({ id: msgID(1), text: "Sample", time: { created: Number.NaN }, type: "user" })).toBeUndefined()
+})
+
+test("toUserInput counts attachments", () => {
+  const message = user(msgID(1), 5, "Sample", { files: [{}, {}], metadata: { attachments: [{ path: "sample.ts" }] } })
+  expect(toUserInput(message)?.files).toBe(3)
+})
+
+test("toUserInput keeps an attachment-only message with empty text", () => {
+  expect(toUserInput(user(msgID(1), 5, "", { files: [{}] }))).toEqual({ id: msgID(1), created: 5, text: "", files: 1 })
+  const { text: _, ...withoutText } = user(msgID(2), 6, "", { files: [{}] })
+  expect(toUserInput(withoutText)).toEqual({ id: msgID(2), created: 6, text: "", files: 1 })
+})
+
+test("toUserInput takes the typed text from the metadata", () => {
+  expect(toUserInput(user(msgID(1), 5, "Sample expanded", { metadata: { displayText: "/sample" } }))?.displayText).toBe("/sample")
 })
 
 test("toUserInput ignores other types and unsafe ids", () => {
-  expect(toUserInput({ type: "synthetic", id: "msg_1", time: { created: 1 }, text: "x" })).toBeUndefined()
-  expect(toUserInput({ type: "user", id: 'x"]{}', time: { created: 1 }, text: "x" })).toBeUndefined()
-  expect(toUserInput(null)).toBeUndefined()
-  expect(toUserInput({ type: "user", id: "msg_1", text: "no time" })).toBeUndefined()
+  for (const other of [assistant(msgID(1), 1), idle(msgID(2), 2), system(msgID(3), 3), compaction(msgID(4), 4), null, "user"]) expect(toUserInput(other)).toBeUndefined()
+  expect(toUserInput(user('x"]{}', 1))).toBeUndefined()
 })
 
 test("toCompactionInput reads a compaction and ignores anything else", () => {
-  expect(toCompactionInput(compaction("msg_c", 7, "running", "manual"))).toEqual({ id: "msg_c", created: 7, status: "running", reason: "manual" })
-  expect(toCompactionInput(user("msg_1", 1))).toBeUndefined()
-  expect(toCompactionInput({ type: "compaction", id: "msg_c", time: { created: 1 }, status: "odd", reason: "auto" })).toBeUndefined()
+  expect(toCompactionInput(compaction(msgID(1), 7, "running", "manual"))).toEqual({ id: msgID(1), created: 7, status: "running", reason: "manual" })
+  expect(toCompactionInput(user(msgID(2), 1))).toBeUndefined()
+  expect(toCompactionInput(compaction(msgID(3), 1, "odd", "auto"))).toBeUndefined()
 })
 
-test("mergeOrder keeps fetched ids first and lets the live order win for the rest", () => {
-  const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => ({ id }))
-  expect(mergeOrder([a!, b!, c!], [c!, b!, d!]).map((item) => item.id)).toEqual(["a", "c", "b", "d"])
+test("toPendingInput reads a queued inbox prompt", () => {
+  expect(toPendingInput(inboxItem(msgID(1), SESSION, "Sample queued"))).toEqual({ id: msgID(1), delivery: "queue", text: "Sample queued" })
+  expect(toPendingInput({ ...inboxItem(msgID(2), SESSION), type: "compaction" })).toBeUndefined()
 })
 
-test("mergeOrder takes the live copy of a message that is in both", () => {
-  const fetched = [{ id: "a", created: 1 }]
-  const live = [{ id: "a", created: 99 }]
-  expect(mergeOrder(fetched, live)).toEqual([{ id: "a", created: 99 }])
+test("answerNumbers maps each reply to the question before it", () => {
+  const list = [assistant("a0", 0), user("u1", 1), assistant("a1", 2), idle("i1", 3), assistant("a2", 4), compaction("c1", 5), user("u2", 6), assistant("a3", 7)]
+  const numbers = new Map([["u1", 1], ["u2", 2]])
+  expect(answerNumbers(list, numbers)).toEqual(new Map([["a1", 1], ["a2", 1], ["a3", 2]]))
 })
 
-test("replyStart gives the first text of the reply to a message", async () => {
-  const { replyStart } = await import("../src/source/messages")
-  const live = [
-    user("msg_1", 1),
-    { id: "msg_a1", type: "assistant", time: { created: 2 }, content: [{ type: "reasoning", text: "thinking" }, { type: "text", text: "  Sure,\n here it is " }] },
-    user("msg_2", 3),
-    assistant("msg_a2", 4),
-  ]
-  expect(replyStart(live, "msg_1")).toBe("Sure, here it is")
-  expect(replyStart(live, "msg_2")).toBe("ok")
-})
-
-test("replyStart is undefined when the reply is not loaded or has no text yet", async () => {
-  const { replyStart } = await import("../src/source/messages")
-  expect(replyStart([user("msg_1", 1), user("msg_2", 2), assistant("msg_a", 3)], "msg_1")).toBeUndefined()
-  expect(replyStart([user("msg_1", 1)], "msg_gone")).toBeUndefined()
-  expect(replyStart([user("msg_1", 1), { id: "msg_a", type: "assistant", time: { created: 2 }, content: [] }], "msg_1")).toBeUndefined()
+test("answerNumbers keeps the last numbered question across an unnumbered one", () => {
+  const list = [user("u1", 1), assistant("a1", 2), user("u2", 3), assistant("a2", 4)]
+  expect(answerNumbers(list, new Map([["u1", 1]]))).toEqual(new Map([["a1", 1], ["a2", 1]]))
+  expect(answerNumbers([null, 7, assistant("a1", 1)], new Map())).toEqual(new Map())
 })

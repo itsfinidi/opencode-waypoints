@@ -1,54 +1,70 @@
-import { preview } from "../model/build"
 import type { CompactionInput, MessageID, PendingInput, UserInput } from "../model/types"
 
-/** The most the server returns in one page. */
+/** The most the server returns in one page; it refuses a larger `limit`. */
 export const PAGE_LIMIT = 200
 /** A session with more pages than this is treated as a failure rather than walked forever. */
 export const MAX_PAGES = 100
 
-export interface ListInput {
-  sessionID: string
-  type: "user" | "compaction"
-  limit: number
-  cursor?: string
+/** A GET to the session's own server, answered the way `Server.RequestAsync` answers. */
+export type Request = (path: string) => Promise<{ ok: boolean; status: number; json?: unknown; error?: string }>
+type Response = Awaited<ReturnType<Request>>
+
+/** The server answered that the session does not exist (any more). */
+export class SessionGone extends Error {
+  constructor(readonly sessionID: string) {
+    super(`The session ${sessionID} is not on its server`)
+    this.name = "SessionGone"
+  }
 }
 
-/** The part of a session's client that lists messages. */
-export interface MessageLister {
-  list(input: ListInput, options?: { signal?: AbortSignal }): Promise<{ data: readonly unknown[]; cursor?: { next?: string } }>
+/**
+ * Whether a response says "no such session". `Server.RequestAsync` never returns status 404:
+ * it gives status 0 and an error ending in the server's status. Any other status 0 is a
+ * failure (the server cannot be reached, say), not a missing session.
+ */
+export function isGone(response: Response): boolean {
+  if (response.status === 404) return true
+  return !response.ok && response.status === 0 && /http status: 404$/.test(response.error ?? "")
 }
 
-// An id goes into a CSS selector and a link, so only plain ids are accepted anywhere.
-const SAFE_ID = /^[A-Za-z0-9_-]+$/
+// An id goes into a link and a key, so only plain ids are accepted anywhere.
+export const SAFE_ID = /^[A-Za-z0-9_-]+$/
 
 type Shape = Record<string, unknown>
-const shape = (value: unknown): Shape | undefined => (typeof value === "object" && value !== null ? (value as Shape) : undefined)
-const safeID = (value: unknown): string | undefined => (typeof value === "string" && SAFE_ID.test(value) ? value : undefined)
+export const shape = (value: unknown): Shape | undefined => (typeof value === "object" && value !== null ? (value as Shape) : undefined)
+export const safeID = (value: unknown): string | undefined => (typeof value === "string" && SAFE_ID.test(value) ? value : undefined)
 const created = (message: Shape): number | undefined => {
   const time = shape(message.time)?.created
   return typeof time === "number" && Number.isFinite(time) ? time : undefined
 }
 
 /**
- * Every message of one type in a session, oldest first.
+ * Every message of a session, oldest first, from `GET /api/session/<id>/message`.
  *
- * The server pages from the newest message back and its cursor carries the order, so no
- * `order` is sent. It never returns part of the list: a repeated cursor, too many pages
- * or an aborted signal rejects.
+ * The server pages from the newest message back and its cursor carries the order. It never
+ * returns part of the list: a failed page, a repeated cursor, too many pages or `cancelled()`
+ * rejects. A first page that says the session does not exist rejects with `SessionGone`.
  */
-export async function fetchAll(lister: MessageLister, sessionID: string, type: ListInput["type"], signal: AbortSignal): Promise<readonly unknown[]> {
+export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean): Promise<readonly unknown[]> {
+  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}`
   const newestFirst: unknown[] = []
   const cursors = new Set<string>()
   let cursor: string | undefined
   for (let page = 0; page < MAX_PAGES; page++) {
-    signal.throwIfAborted()
-    const input: ListInput = cursor === undefined ? { sessionID, type, limit: PAGE_LIMIT } : { sessionID, type, limit: PAGE_LIMIT, cursor }
-    const result = await lister.list(input, { signal })
-    signal.throwIfAborted()
-    if (result.data.length === 0) return oldestFirst(newestFirst)
-    newestFirst.push(...result.data)
-    const next = result.cursor?.next
-    if (next === undefined) return oldestFirst(newestFirst)
+    if (cancelled()) throw new Error("Cancelled")
+    const path = cursor === undefined ? base : `${base}&cursor=${encodeURIComponent(cursor)}`
+    const response = await request(path)
+    if (cancelled()) throw new Error("Cancelled")
+    if (page === 0 && isGone(response)) throw new SessionGone(sessionID)
+    if (!response.ok) throw new Error(`The message list failed: ${response.error ?? `status ${response.status}`}`)
+    const body = shape(response.json)
+    const data = body?.data
+    if (!Array.isArray(data)) throw new Error("The message list answered without a list")
+    if (data.length === 0) return oldestFirst(newestFirst)
+    newestFirst.push(...data)
+    const next = shape(body?.cursor)?.next
+    if (next === undefined || next === null) return oldestFirst(newestFirst)
+    if (typeof next !== "string") throw new Error("The server sent a message cursor that is not text")
     if (cursors.has(next)) throw new Error("The server repeated a message cursor; the list would be incomplete")
     cursors.add(next)
     cursor = next
@@ -103,30 +119,19 @@ export function toPendingInput(item: unknown): PendingInput | undefined {
 }
 
 /**
- * Joins a complete list fetched earlier with what the app has loaded now: fetched items
- * that are not loaded, in their order, then the loaded ones in the app's order. The app
- * loads the newest end of the transcript, and a prompt only moves while it is pending.
+ * The number each reply answers: for every `assistant` message, the number of the last
+ * numbered user message before it in `messages` (oldest first). A reply with no numbered
+ * user message before it gets no entry.
  */
-export function mergeOrder<T extends { id: string }>(fetched: readonly T[], live: readonly T[]): readonly T[] {
-  const loaded = new Set(live.map((item) => item.id))
-  return [...fetched.filter((item) => !loaded.has(item.id)), ...live]
-}
-
-/**
- * The start of the reply to a user's message, from the messages the app has loaded:
- * the first text of the first assistant message before the user's next message.
- */
-export function replyStart(live: readonly unknown[], id: MessageID): string | undefined {
-  const start = live.findIndex((message) => shape(message)?.id === id)
-  if (start < 0) return undefined
-  for (const message of live.slice(start + 1)) {
+export function answerNumbers(messages: readonly unknown[], numbers: ReadonlyMap<MessageID, number>): ReadonlyMap<MessageID, number> {
+  const answers = new Map<MessageID, number>()
+  let current: number | undefined
+  for (const message of messages) {
     const value = shape(message)
-    if (!value || value.type === "user") return undefined
-    if (value.type !== "assistant" || !Array.isArray(value.content)) continue
-    for (const part of value.content) {
-      const piece = shape(part)
-      if (piece?.type === "text" && typeof piece.text === "string" && piece.text.trim()) return preview(piece.text)
-    }
+    const id = safeID(value?.id)
+    if (id === undefined) continue
+    if (value?.type === "user") current = numbers.get(id) ?? current
+    else if (value?.type === "assistant" && current !== undefined) answers.set(id, current)
   }
-  return undefined
+  return answers
 }
