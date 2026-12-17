@@ -691,14 +691,18 @@ function setup(ctx) {
       return { strip: shown(), gaps }
     })
 
-    await step("D4 only the marked messages, and no day line", async () => {
+    await step("D4 only the marked messages, with the day line between those of different days", async () => {
+      // 3 and 5 are of the first day. One more mark on the second, or no line would be due among the marked.
+      await mark(20, 2)
+      const marked = drawn(20)?.dataset.mark
       const filter = rail().querySelector(".wp-filter")
       filter?.click()
-      await until(() => (squares().length === 2 ? true : undefined), 3000)
+      await until(() => (squares().length === 3 ? true : undefined), 3000)
       await wait(300)
-      const only = squares().map((button) => button.textContent).join(" ")
+      const lines = [...document.querySelectorAll(".wp-day")]
+      const [line] = lines
       await report.shot("D4-only-marked")
-      return { ok: !!filter && only === "3 5" && !document.querySelector(".wp-day"), squares: only, strip: shown(), lines: document.querySelectorAll(".wp-day").length, pressed: filter?.getAttribute("aria-pressed") }
+      return { ok: !!filter && marked === "green" && shown() === "3 5 ┄ 20" && lines.length === 1 && line.previousElementSibling?.textContent === "5" && line.nextElementSibling?.textContent === "20" && !!line.getAttribute("title"), strip: shown(), marked, lines: lines.length, before: line?.previousElementSibling?.textContent, after: line?.nextElementSibling?.textContent, title: line?.getAttribute("title"), pressed: filter?.getAttribute("aria-pressed") }
     })
 
     result.finished = new Date().toISOString()
