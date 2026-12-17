@@ -28,6 +28,74 @@ export function pruneMarks(marks: Marks, existing: ReadonlySet<MessageID>): Mark
   return { version: 1, marks: Object.fromEntries(kept) }
 }
 
+/** The marks of every session, under `markKey(server, sessionID)`. A session with no marks has no entry. */
+export interface MarkBook {
+  version: 1
+  sessions: Record<string, Record<MessageID, MarkColor>>
+}
+
+export const EMPTY_BOOK: MarkBook = Object.freeze({ version: 1, sessions: Object.freeze({}) })
+
+const ID = /^[A-Za-z0-9_-]+$/
+
+/**
+ * The book key of a session. `server` is the session's own server key (`"local"` for the app's
+ * own server), never the slot's `server` prop. Throws on an empty part: the caller guards.
+ */
+export function markKey(server: string, sessionID: string): string {
+  if (!server) throw new Error("markKey: empty server")
+  if (!sessionID) throw new Error("markKey: empty session id")
+  return `${server}/${sessionID}`
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isColor(value: unknown): value is MarkColor {
+  return (MARK_COLORS as readonly unknown[]).includes(value)
+}
+
+/** A stored value as a book: only well-formed keys, ids and colours survive. */
+export function readBook(value: unknown): MarkBook {
+  if (!isRecord(value) || !isRecord(value.sessions)) return EMPTY_BOOK
+  const sessions: [string, Record<MessageID, MarkColor>][] = []
+  for (const [key, marks] of Object.entries(value.sessions)) {
+    if (!key.includes("/") || !isRecord(marks)) continue
+    const kept = Object.entries(marks).filter(
+      (entry): entry is [MessageID, MarkColor] => ID.test(entry[0]) && isColor(entry[1]),
+    )
+    if (kept.length > 0) sessions.push([key, Object.fromEntries(kept)])
+  }
+  if (sessions.length === 0) return EMPTY_BOOK
+  return { version: 1, sessions: Object.fromEntries(sessions) }
+}
+
+/** The marks of one session of the book. */
+export function marksOf(book: MarkBook, key: string): Marks {
+  return { version: 1, marks: Object.hasOwn(book.sessions, key) ? book.sessions[key]! : {} }
+}
+
+function sameMarks(a: Record<MessageID, MarkColor>, b: Record<MessageID, MarkColor>): boolean {
+  if (a === b) return true
+  const ids = Object.keys(a)
+  return ids.length === Object.keys(b).length && ids.every((id) => b[id] === a[id])
+}
+
+/** The book with one session's marks replaced; an empty session leaves the book. Same object when nothing changes. */
+export function withMarks(book: MarkBook, key: string, marks: Marks): MarkBook {
+  if (Object.keys(marks.marks).length === 0) return dropSession(book, key)
+  if (Object.hasOwn(book.sessions, key) && sameMarks(book.sessions[key]!, marks.marks)) return book
+  return { version: 1, sessions: { ...book.sessions, [key]: marks.marks } }
+}
+
+/** The book without one session. Same object when it had no marks there. */
+export function dropSession(book: MarkBook, key: string): MarkBook {
+  if (!Object.hasOwn(book.sessions, key)) return book
+  const { [key]: _dropped, ...rest } = book.sessions
+  return { version: 1, sessions: rest }
+}
+
 /** What the strip shows: everything, or only the marked waypoints. */
 export function visibleItems(model: Model, marks: Marks, onlyMarked: boolean): readonly Item[] {
   if (!onlyMarked) return model.items

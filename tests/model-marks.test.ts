@@ -1,6 +1,19 @@
 import { expect, test } from "vitest"
 import { buildModel } from "../src/model/build"
-import { MARK_COLORS, pruneMarks, setMark, visibleItems, type Marks } from "../src/model/marks"
+import {
+  dropSession,
+  EMPTY_BOOK,
+  MARK_COLORS,
+  markKey,
+  marksOf,
+  pruneMarks,
+  readBook,
+  setMark,
+  visibleItems,
+  withMarks,
+  type MarkBook,
+  type Marks,
+} from "../src/model/marks"
 
 const none: Marks = { version: 1, marks: {} }
 const model = buildModel({
@@ -49,4 +62,77 @@ test("visibleItems shows everything unless only marked ones are asked for", () =
 test("visibleItems with only marked keeps marked waypoints and nothing else", () => {
   const marks = setMark(none, "msg_2", "purple")
   expect(visibleItems(model, marks, true)).toEqual([model.items.find((item) => item.id === "msg_2")])
+})
+
+test("readBook keeps good entries of a damaged value", () => {
+  expect(readBook(undefined)).toEqual(EMPTY_BOOK)
+  expect(readBook("x")).toEqual(EMPTY_BOOK)
+  expect(readBook({ version: 1, sessions: [] })).toEqual(EMPTY_BOOK)
+  const damaged = {
+    version: 1,
+    sessions: {
+      "local/ses_1": { msg_1: "red", msg_2: "pink", "bad id": "green", msg_3: 7 },
+      "local/ses_2": { msg_9: "teal" },
+      "local/ses_3": "red",
+      noslash: { msg_1: "blue" },
+      "acme:remote/ses_1": { msg_4: "purple" },
+    },
+  }
+  expect(readBook(damaged)).toEqual({
+    version: 1,
+    sessions: { "local/ses_1": { msg_1: "red" }, "acme:remote/ses_1": { msg_4: "purple" } },
+  })
+})
+
+test("withMarks removes an empty session", () => {
+  const key = markKey("local", "ses_1")
+  const book = withMarks(EMPTY_BOOK, key, setMark(none, "msg_1", "red"))
+  expect(book.sessions).toEqual({ [key]: { msg_1: "red" } })
+  const emptied = withMarks(book, key, setMark(marksOf(book, key), "msg_1", undefined))
+  expect(emptied.sessions).toEqual({})
+  expect(key in emptied.sessions).toBe(false)
+  expect(book.sessions).toEqual({ [key]: { msg_1: "red" } })
+})
+
+test("withMarks returns the same book when nothing changes", () => {
+  const key = markKey("local", "ses_1")
+  expect(withMarks(EMPTY_BOOK, key, none)).toBe(EMPTY_BOOK)
+  const book = withMarks(EMPTY_BOOK, key, setMark(none, "msg_1", "red"))
+  expect(withMarks(book, key, marksOf(book, key))).toBe(book)
+  expect(withMarks(book, key, { version: 1, marks: { msg_1: "red" } })).toBe(book)
+  expect(withMarks(book, key, setMark(marksOf(book, key), "msg_1", "red"))).toBe(book)
+  expect(dropSession(book, markKey("local", "ses_other"))).toBe(book)
+})
+
+test("two sessions with the same id on two servers stay apart", () => {
+  const here = markKey("local", "ses_1")
+  const there = markKey("acme:remote", "ses_1")
+  expect(here).toBe("local/ses_1")
+  expect(there).toBe("acme:remote/ses_1")
+  let book = withMarks(EMPTY_BOOK, here, setMark(none, "msg_1", "red"))
+  book = withMarks(book, there, setMark(none, "msg_1", "blue"))
+  expect(marksOf(book, here).marks).toEqual({ msg_1: "red" })
+  expect(marksOf(book, there).marks).toEqual({ msg_1: "blue" })
+  const dropped = dropSession(book, there)
+  expect(marksOf(dropped, there).marks).toEqual({})
+  expect(marksOf(dropped, here).marks).toEqual({ msg_1: "red" })
+  expect(marksOf(book, there).marks).toEqual({ msg_1: "blue" })
+})
+
+test("markKey refuses an empty server", () => {
+  expect(markKey("local", "ses_1")).toBe("local/ses_1")
+  expect(() => markKey("", "ses_1")).toThrow(/server/)
+  expect(() => markKey("local", "")).toThrow(/session/)
+})
+
+test("a book of 5000 marks round-trips through JSON", () => {
+  let book: MarkBook = EMPTY_BOOK
+  for (let s = 0; s < 50; s++) {
+    let marks = none
+    for (let m = 0; m < 100; m++) marks = setMark(marks, `msg_${s}_${m}`, MARK_COLORS[(s + m) % MARK_COLORS.length])
+    book = withMarks(book, markKey(s % 2 ? "local" : "acme:remote", `ses_${s}`), marks)
+  }
+  const count = Object.values(book.sessions).reduce((n, marks) => n + Object.keys(marks).length, 0)
+  expect(count).toBe(5000)
+  expect(readBook(JSON.parse(JSON.stringify(book)))).toEqual(book)
 })
