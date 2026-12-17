@@ -3,11 +3,8 @@ import type { MessageID } from "./types"
 /** How many reading points "go back" remembers per session. */
 export const BACK_MAX = 20
 
-/** Where the user was reading: at the end of the session, or at a row of a turn. */
-export type ReadingPoint =
-  | { kind: "end" }
-  /** `key` is the row's timeline key; `offset` its distance in px from the top of the reading area. */
-  | { kind: "row"; turnID: MessageID; key: string; offset: number }
+/** Where the user was reading: at the end of the session, or at a message. */
+export type ReadingPoint = { kind: "end" } | { kind: "message"; messageID: MessageID }
 
 export function pushBack(stack: readonly ReadingPoint[], point: ReadingPoint): readonly ReadingPoint[] {
   return [...stack, point].slice(-BACK_MAX)

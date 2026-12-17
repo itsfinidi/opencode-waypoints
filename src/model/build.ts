@@ -1,22 +1,52 @@
 import type { Item, MessageID, Model, ModelInput } from "./types"
 
-/** Longest preview, in user-perceived characters. */
+/** Longest preview, in code points, before stepping back to a whole character. */
 export const PREVIEW_MAX = 280
 
-const segmenter = new Intl.Segmenter()
 const EMPTY: Model = { items: [], count: 0, numbers: new Map() }
 
-/** One line of plain text for a preview: whitespace collapsed, cut on a character boundary. */
+/**
+ * One line of plain text for a preview: whitespace collapsed, cut after `PREVIEW_MAX` code
+ * points and then stepped back to a place between two characters. The engine has no
+ * segmenter, so the cut follows a few rules: it counts code points (never half of a
+ * surrogate pair) and never falls before a combining mark, a variation selector or a skin
+ * tone, nor on either side of a zero-width joiner. When no such place is left, it cuts at
+ * the limit.
+ */
 export function preview(text: string): string {
   const line = text.replace(/\s+/g, " ").trim()
-  // A string is never shorter in UTF-16 units than in characters, so this needs no segmenting.
+  // A string is never shorter in UTF-16 units than in code points, so this needs no counting.
   if (line.length <= PREVIEW_MAX) return line
-  let count = 0
-  for (const { index } of segmenter.segment(line)) {
-    if (count === PREVIEW_MAX) return `${line.slice(0, index)}…`
-    count++
+  // The first code points, one past the limit: enough to know whether and where to cut.
+  const points: string[] = []
+  for (const point of line) {
+    points.push(point)
+    if (points.length > PREVIEW_MAX) break
   }
-  return line
+  if (points.length <= PREVIEW_MAX) return line
+  let cut = PREVIEW_MAX
+  while (cut > 0 && !cutsCleanly(points[cut - 1], points[cut])) cut--
+  return `${points.slice(0, cut || PREVIEW_MAX).join("")}…`
+}
+
+const ZWJ = "\u200D"
+
+/** Whether a cut between two code points leaves both characters whole. */
+const cutsCleanly = (before: string | undefined, after: string | undefined) => !joins(after) && before !== ZWJ
+
+/** Whether a code point belongs to the character before it. */
+const joins = (point: string | undefined) => {
+  const code = point?.codePointAt(0) ?? 0
+  return (
+    (code >= 0x0300 && code <= 0x036f) ||
+    (code >= 0x1ab0 && code <= 0x1aff) ||
+    (code >= 0x20d0 && code <= 0x20ff) ||
+    (code >= 0xfe20 && code <= 0xfe2f) ||
+    code === 0x200d ||
+    code === 0xfe0e ||
+    code === 0xfe0f ||
+    (code >= 0x1f3fb && code <= 0x1f3ff)
+  )
 }
 
 /**
