@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { answerNumbers, fetchAll, isGone, MAX_PAGES, PAGE_LIMIT, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
+import { answerNumbers, Cancelled, fetchAll, isGone, MAX_PAGES, PAGE_LIMIT, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
 import { assistant, compaction, gone, idle, inboxItem, messageServer, msgID, system, transcript, unreachable, user } from "./fixtures/api"
 
 const SESSION = "ses_sample0000000000000000"
@@ -59,9 +59,9 @@ test("fetchAll stops when cancelled", async () => {
     cancelled = true
     return answer
   }
-  await expect(fetchAll(request, SESSION, () => cancelled)).rejects.toThrow(/cancel/i)
+  await expect(fetchAll(request, SESSION, () => cancelled)).rejects.toBeInstanceOf(Cancelled)
   expect(server.paths).toHaveLength(1)
-  await expect(fetchAll(server.request, SESSION, () => true)).rejects.toThrow(/cancel/i)
+  await expect(fetchAll(server.request, SESSION, () => true)).rejects.toBeInstanceOf(Cancelled)
   expect(server.paths).toHaveLength(1)
 })
 

@@ -1,0 +1,189 @@
+import { buildModel } from "../model/build"
+import type { MessageID, Model } from "../model/types"
+import { modelInput, type SessionFacts } from "./facts"
+import { answerNumbers, fetchAll, safeID, SessionGone, shape, type Request } from "./messages"
+
+/** Refresh calls closer together than this give one fetch. */
+export const COALESCE_SECONDS = 0.3
+/** The waits before each retry after a failure; the last one repeats. */
+export const BACKOFF_SECONDS = [1, 2, 4, 8, 16, 30] as const
+
+export type FeedState =
+  | { status: "idle" }
+  | { status: "loading"; sessionID: string }
+  | {
+      status: "ready"
+      sessionID: string
+      model: Model
+      /** The number each reply answers, by the reply's id. */
+      answers: ReadonlyMap<MessageID, number>
+      /** Every message id of the complete list, of any type: what marks may be pruned against. */
+      existing: ReadonlySet<MessageID>
+      loadedAt: number
+    }
+  | { status: "failed"; sessionID: string; retryIn: number }
+  | { status: "gone"; sessionID: string }
+
+export interface FeedDeps {
+  request: Request
+  /** The facts of exactly this session; undefined is a failure, `SessionGone` means it is gone. */
+  facts: (sessionID: string) => Promise<SessionFacts | undefined>
+  delay: (seconds: number, fn: () => void) => { cancel(): void }
+  now: () => number
+}
+
+export interface Feed {
+  /** Follow this session (none for undefined). Another id drops what is shown at once. */
+  open(sessionID: string | undefined): void
+  /** The session may have changed: fetch it again soon. */
+  refresh(): void
+  state(): FeedState
+  onChange(listener: () => void): () => void
+  /** Stop for good: timers cancelled, answers ignored, listeners dropped. */
+  close(): void
+}
+
+const IDLE: FeedState = { status: "idle" }
+
+/**
+ * Keeps the complete list of one session current, without any framework.
+ *
+ * Every `open` starts a generation; an answer of an older generation never changes the state.
+ * Only one fetch runs at a time: a refresh asked for while one runs fetches once more after it.
+ * While a refresh runs a ready state stays shown; a failure hides it and retries with backoff
+ * (a refresh while failed waits for that retry); a session that is gone is not asked again.
+ */
+export function createFeed(deps: FeedDeps): Feed {
+  let state: FeedState = IDLE
+  let generation = 0
+  let closed = false
+  let running = false
+  let again = false
+  let failures = 0
+  let coalesce: { cancel(): void } | undefined
+  let retry: { cancel(): void } | undefined
+  const listeners = new Set<() => void>()
+
+  const set = (next: FeedState) => {
+    state = next
+    for (const listener of [...listeners]) {
+      try {
+        listener()
+      } catch {
+        // A listener's failure is its own; the others still hear the change.
+      }
+    }
+  }
+  const later = (seconds: number, fn: () => void) => {
+    try {
+      return deps.delay(seconds, fn)
+    } catch {
+      return undefined
+    }
+  }
+  const stop = (timer: { cancel(): void } | undefined) => {
+    try {
+      timer?.cancel()
+    } catch {
+      // Nothing to do: the generation check below ignores a timer that still fires.
+    }
+  }
+  const stopTimers = () => {
+    stop(coalesce)
+    stop(retry)
+    coalesce = retry = undefined
+  }
+  const fetching = (): string | undefined => (state.status === "loading" || state.status === "ready" ? state.sessionID : undefined)
+
+  function reset() {
+    generation++
+    stopTimers()
+    running = again = false
+    failures = 0
+  }
+
+  function load(sessionID: string) {
+    stop(retry)
+    retry = undefined
+    running = true
+    again = false
+    void attempt(sessionID, generation)
+  }
+
+  async function attempt(sessionID: string, gen: number) {
+    const live = () => !closed && gen === generation
+    try {
+      const facts = Promise.resolve().then(() => deps.facts(sessionID))
+      const [list, read] = await Promise.allSettled([fetchAll(deps.request, sessionID, () => !live()), facts])
+      // A newer `open` or `close` owns the state now; `Cancelled` only ever comes from that.
+      if (!live()) return
+      running = false
+      if ([list, read].some((result) => result.status === "rejected" && result.reason instanceof SessionGone)) {
+        stopTimers()
+        again = false
+        return set({ status: "gone", sessionID })
+      }
+      if (list.status !== "fulfilled" || read.status !== "fulfilled" || read.value === undefined) return fail(sessionID, gen)
+      const model = buildModel(modelInput(list.value, read.value))
+      const answers = answerNumbers(list.value, model.numbers)
+      const existing = new Set(list.value.map((message) => safeID(shape(message)?.id)).filter((id) => id !== undefined))
+      failures = 0
+      set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() })
+      if (again && live()) load(sessionID)
+    } catch {
+      if (live()) fail(sessionID, gen)
+    }
+  }
+
+  function fail(sessionID: string, gen: number) {
+    running = again = false
+    const retryIn = BACKOFF_SECONDS[Math.min(failures, BACKOFF_SECONDS.length - 1)]!
+    failures++
+    set({ status: "failed", sessionID, retryIn })
+    if (closed || gen !== generation) return
+    retry = later(retryIn, () => {
+      if (closed || gen !== generation) return
+      retry = undefined
+      load(sessionID)
+    })
+  }
+
+  return {
+    open(sessionID) {
+      if (closed) return
+      const id = sessionID === "" ? undefined : sessionID
+      const current = state.status === "idle" ? undefined : state.sessionID
+      if (id === current) return
+      reset()
+      if (id === undefined) return set(IDLE)
+      const gen = generation
+      set({ status: "loading", sessionID: id })
+      // A listener may already have opened another session or closed the feed.
+      if (!closed && gen === generation) load(id)
+    },
+    refresh() {
+      if (closed || coalesce !== undefined || fetching() === undefined) return
+      const gen = generation
+      coalesce = later(COALESCE_SECONDS, () => {
+        if (closed || gen !== generation) return
+        coalesce = undefined
+        const sessionID = fetching()
+        if (sessionID === undefined) return
+        if (running) again = true
+        else load(sessionID)
+      })
+    },
+    state: () => state,
+    onChange(listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    close() {
+      if (closed) return
+      closed = true
+      reset()
+      listeners.clear()
+      state = IDLE
+    },
+  }
+}

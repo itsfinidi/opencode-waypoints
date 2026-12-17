@@ -17,6 +17,14 @@ export class SessionGone extends Error {
   }
 }
 
+/** The caller stopped wanting the list before it was complete. */
+export class Cancelled extends Error {
+  constructor() {
+    super("Cancelled")
+    this.name = "Cancelled"
+  }
+}
+
 /**
  * Whether a response says "no such session". `Server.RequestAsync` never returns status 404:
  * it gives status 0 and an error ending in the server's status. Any other status 0 is a
@@ -42,8 +50,8 @@ const created = (message: Shape): number | undefined => {
  * Every message of a session, oldest first, from `GET /api/session/<id>/message`.
  *
  * The server pages from the newest message back and its cursor carries the order. It never
- * returns part of the list: a failed page, a repeated cursor, too many pages or `cancelled()`
- * rejects. A first page that says the session does not exist rejects with `SessionGone`.
+ * returns part of the list: a failed page, a repeated cursor or too many pages rejects, and
+ * `cancelled()` rejects with `Cancelled`. A first page that says the session does not exist rejects with `SessionGone`.
  */
 export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean): Promise<readonly unknown[]> {
   const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}`
@@ -51,10 +59,10 @@ export async function fetchAll(request: Request, sessionID: string, cancelled: (
   const cursors = new Set<string>()
   let cursor: string | undefined
   for (let page = 0; page < MAX_PAGES; page++) {
-    if (cancelled()) throw new Error("Cancelled")
+    if (cancelled()) throw new Cancelled()
     const path = cursor === undefined ? base : `${base}&cursor=${encodeURIComponent(cursor)}`
     const response = await request(path)
-    if (cancelled()) throw new Error("Cancelled")
+    if (cancelled()) throw new Cancelled()
     if (page === 0 && isGone(response)) throw new SessionGone(sessionID)
     if (!response.ok) throw new Error(`The message list failed: ${response.error ?? `status ${response.status}`}`)
     const body = shape(response.json)

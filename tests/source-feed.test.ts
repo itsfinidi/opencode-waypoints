@@ -1,0 +1,356 @@
+import { expect, test } from "vitest"
+import { createFeed, type FeedState } from "../src/source/feed"
+import type { SessionFacts } from "../src/source/facts"
+import { SessionGone, type Request } from "../src/source/messages"
+import { assistant, gone, messageServer, msgID, transcript, unreachable, user } from "./fixtures/api"
+
+const A = "ses_sampleA000000000000000"
+const B = "ses_sampleB000000000000000"
+const PLAIN: SessionFacts = { child: false, pending: [] }
+
+/** Lets every answer that is already due reach the feed. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** A `delay` that waits until the test fires it. */
+function clock() {
+  const timers: { seconds: number; fn: () => void; cancelled: boolean; fired: boolean }[] = []
+  const delay = (seconds: number, fn: () => void) => {
+    const timer = { seconds, fn, cancelled: false, fired: false }
+    timers.push(timer)
+    return { cancel: () => void (timer.cancelled = true) }
+  }
+  const pending = () => timers.filter((timer) => !timer.cancelled && !timer.fired)
+  const fire = () => {
+    for (const timer of pending()) {
+      timer.fired = true
+      timer.fn()
+    }
+  }
+  return { delay, timers, pending, fire }
+}
+
+/** A request whose answers wait until the test releases them. */
+function held(serve: Request) {
+  const calls: { path: string; released: boolean; release: () => void }[] = []
+  const request: Request = (path) =>
+    new Promise((resolve) => {
+      const call = { path, released: false, release: () => ((call.released = true), resolve(serve(path))) }
+      calls.push(call)
+    })
+  const waiting = (session?: string) => calls.filter((call) => !call.released && (session === undefined || call.path.includes(session)))
+  /** Answers every request of `session` (all if omitted), page after page, until none is left. */
+  const drain = async (session?: string) => {
+    await settle()
+    for (let list = waiting(session); list.length > 0; list = waiting(session)) {
+      for (const call of list) call.release()
+      await settle()
+    }
+  }
+  return { request, calls, waiting, drain }
+}
+
+function setup(options: { request?: Request; facts?: (sessionID: string) => Promise<SessionFacts | undefined> } = {}) {
+  const time = clock()
+  let now = 1000
+  const factCalls: string[] = []
+  const feed = createFeed({
+    request: options.request ?? messageServer(A, () => transcript(3)).request,
+    facts: (sessionID) => (factCalls.push(sessionID), options.facts ? options.facts(sessionID) : Promise.resolve(PLAIN)),
+    delay: time.delay,
+    now: () => ++now,
+  })
+  const seen: FeedState[] = []
+  feed.onChange(() => seen.push(feed.state()))
+  return { feed, time, seen, factCalls }
+}
+
+const ready = (state: FeedState) => {
+  if (state.status !== "ready") throw new Error(`Expected a ready state, got ${state.status}`)
+  return state
+}
+
+test("feed ignores a list that arrives after the session changed", async () => {
+  const listA = transcript(3)
+  const listB = [user(msgID(1, "B"), 1797521844324, "Sample B"), assistant(msgID(1, "C"), 1797521844334)]
+  const servers = { [A]: messageServer(A, () => listA), [B]: messageServer(B, () => listB) }
+  const server = held((path) => (path.includes(A) ? servers[A] : servers[B]).request(path))
+  const { feed, seen } = setup({ request: server.request })
+
+  feed.open(A)
+  expect(feed.state()).toEqual({ status: "loading", sessionID: A })
+  await settle()
+  feed.open(B)
+  expect(feed.state()).toEqual({ status: "loading", sessionID: B })
+  await server.drain(A)
+  expect(feed.state()).toEqual({ status: "loading", sessionID: B })
+
+  await server.drain(B)
+  const state = ready(feed.state())
+  expect(state.sessionID).toBe(B)
+  expect(state.model.count).toBe(1)
+  expect([...state.existing]).toEqual([msgID(1, "B"), msgID(1, "C")])
+  expect(seen.map((item) => `${item.status} ${"sessionID" in item ? item.sessionID : ""}`)).toEqual([`loading ${A}`, `loading ${B}`, `ready ${B}`])
+})
+
+test("feed ignores facts that arrive after the session changed", async () => {
+  const servers = { [A]: messageServer(A, () => transcript(3)), [B]: messageServer(B, () => transcript(2)) }
+  const answers: Record<string, (facts: SessionFacts | undefined) => void> = {}
+  const { feed } = setup({
+    request: (path) => (path.includes(A) ? servers[A] : servers[B]).request(path),
+    facts: (sessionID) => new Promise((resolve) => (answers[sessionID] = resolve)),
+  })
+  feed.open(A)
+  await settle()
+  feed.open(B)
+  answers[A]!(PLAIN)
+  await settle()
+  expect(feed.state()).toEqual({ status: "loading", sessionID: B })
+  answers[B]!({ child: true, pending: [] })
+  await settle()
+  expect(ready(feed.state()).model.count).toBe(0)
+})
+
+test("ready carries the model, the answers and every id of the list", async () => {
+  const list = transcript(2)
+  const { feed } = setup({ request: messageServer(A, () => list).request })
+  feed.open(A)
+  await settle()
+  const state = ready(feed.state())
+  expect(state.model.count).toBe(2)
+  expect([...state.answers]).toEqual([
+    [msgID(1, "a"), 1],
+    [msgID(2, "a"), 2],
+  ])
+  expect([...state.existing]).toEqual(list.map((message) => message.id))
+  expect(state.loadedAt).toBe(1001)
+})
+
+test("refresh coalesces a burst", async () => {
+  const server = messageServer(A, () => transcript(3))
+  const { feed, time, factCalls } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  expect(server.paths).toHaveLength(1)
+  for (let call = 0; call < 10; call++) feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
+  time.fire()
+  await settle()
+  expect(server.paths).toHaveLength(2)
+  expect(factCalls).toEqual([A, A])
+  expect(time.pending()).toEqual([])
+})
+
+test("a refresh during a fetch fetches once more after it", async () => {
+  let list = transcript(1)
+  const server = held(messageServer(A, () => list).request)
+  const { feed, time } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  list = transcript(2)
+  feed.refresh()
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(server.calls).toHaveLength(1)
+  await server.drain()
+  expect(server.calls).toHaveLength(2)
+  expect(ready(feed.state()).model.count).toBe(2)
+})
+
+test("ready stays shown during a refresh", async () => {
+  let list = transcript(1)
+  const server = held(messageServer(A, () => list).request)
+  const { feed, time, seen } = setup({ request: server.request })
+  feed.open(A)
+  await server.drain()
+  const shown = ready(feed.state())
+  const changes = seen.length
+
+  list = transcript(2)
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(server.waiting()).toHaveLength(1)
+  expect(feed.state()).toBe(shown)
+  expect(seen).toHaveLength(changes)
+
+  await server.drain()
+  expect(ready(feed.state()).model.count).toBe(2)
+  expect(ready(feed.state()).loadedAt).toBeGreaterThan(shown.loadedAt)
+})
+
+test("failed refresh keeps marks and hides numbers", async () => {
+  const server = messageServer(A, () => transcript(3))
+  let down = false
+  const { feed, time } = setup({ request: (path) => (down ? Promise.resolve(unreachable(path)) : server.request(path)) })
+  feed.open(A)
+  await settle()
+  ready(feed.state())
+  down = true
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect("existing" in feed.state()).toBe(false)
+})
+
+test("a list that fails half-way is a failure, never a partial ready", async () => {
+  const server = messageServer(A, () => transcript(150))
+  const { feed } = setup({ request: (path) => (path.includes("cursor=") ? Promise.resolve(unreachable(path)) : server.request(path)) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+})
+
+test("retries back off 1 2 4 8 16 30 30", async () => {
+  const paths: string[] = []
+  const { feed, time } = setup({ request: async (path) => (paths.push(path), unreachable(path)) })
+  feed.open(A)
+  await settle()
+  const waits: number[] = []
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const state = feed.state()
+    if (state.status !== "failed") throw new Error(`Expected a failed state, got ${state.status}`)
+    expect(time.pending().map((timer) => timer.seconds)).toEqual([state.retryIn])
+    waits.push(state.retryIn)
+    time.fire()
+    await settle()
+  }
+  expect(waits).toEqual([1, 2, 4, 8, 16, 30, 30])
+  expect(paths).toHaveLength(8)
+})
+
+test("backoff starts over after a success", async () => {
+  const server = messageServer(A, () => transcript(1))
+  let down = true
+  const { feed, time } = setup({ request: (path) => (down ? Promise.resolve(unreachable(path)) : server.request(path)) })
+  feed.open(A)
+  await settle()
+  time.fire()
+  await settle()
+  expect(feed.state()).toMatchObject({ status: "failed", retryIn: 2 })
+  down = false
+  time.fire()
+  await settle()
+  ready(feed.state())
+  down = true
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+})
+
+test("a refresh while failed waits for the retry", async () => {
+  const paths: string[] = []
+  const { feed, time } = setup({ request: async (path) => (paths.push(path), unreachable(path)) })
+  feed.open(A)
+  await settle()
+  feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
+  expect(paths).toHaveLength(1)
+})
+
+test("a 404 gives gone and no retry", async () => {
+  const { feed, time } = setup({ request: async (path) => gone(path, A) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "gone", sessionID: A })
+  expect(time.pending()).toEqual([])
+  feed.refresh()
+  expect(time.pending()).toEqual([])
+})
+
+test("facts that say the session is gone give gone", async () => {
+  const { feed, time } = setup({ facts: async (sessionID) => Promise.reject(new SessionGone(sessionID)) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "gone", sessionID: A })
+  expect(time.pending()).toEqual([])
+})
+
+test("facts undefined is a failure", async () => {
+  const { feed, time } = setup({ facts: async () => undefined })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
+})
+
+test("facts that reject or throw are a failure", async () => {
+  const rejecting = setup({ facts: async () => Promise.reject(new Error("boom")) })
+  rejecting.feed.open(A)
+  const throwing = setup({
+    facts: () => {
+      throw new Error("boom")
+    },
+  })
+  throwing.feed.open(A)
+  await settle()
+  expect(rejecting.feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(throwing.feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+})
+
+test("open cancels the timers of the session before", async () => {
+  const { feed, time } = setup({ request: async (path) => (path.includes(A) ? unreachable(path) : messageServer(B, () => transcript(1)).request(path)) })
+  feed.open(A)
+  await settle()
+  expect(time.pending()).toHaveLength(1)
+  feed.open(B)
+  expect(time.pending()).toEqual([])
+  await settle()
+  expect(ready(feed.state()).sessionID).toBe(B)
+  feed.refresh()
+  feed.open(undefined)
+  expect(feed.state()).toEqual({ status: "idle" })
+  expect(time.pending()).toEqual([])
+})
+
+test("open with the same session keeps what is shown", async () => {
+  const server = messageServer(A, () => transcript(1))
+  const { feed } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  const shown = feed.state()
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toBe(shown)
+  expect(server.paths).toHaveLength(1)
+})
+
+test("close cancels timers and ignores answers", async () => {
+  const server = held(messageServer(A, () => transcript(1)).request)
+  const { feed, time, seen } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  feed.refresh()
+  const changes = seen.length
+  feed.close()
+  expect(time.pending()).toEqual([])
+  await server.drain()
+  expect(feed.state()).toEqual({ status: "idle" })
+  expect(seen).toHaveLength(changes)
+
+  const failing = setup({ request: async (path) => unreachable(path) })
+  failing.feed.open(A)
+  await settle()
+  expect(failing.time.pending()).toHaveLength(1)
+  failing.feed.close()
+  expect(failing.time.pending()).toEqual([])
+  failing.feed.open(B)
+  expect(failing.feed.state()).toEqual({ status: "idle" })
+})
+
+test("listeners never see an exception", async () => {
+  const { feed } = setup()
+  const heard: string[] = []
+  feed.onChange(() => {
+    throw new Error("listener")
+  })
+  const stop = feed.onChange(() => heard.push(feed.state().status))
+  expect(() => feed.open(A)).not.toThrow()
+  await settle()
+  expect(heard).toEqual(["loading", "ready"])
+  stop()
+  feed.open(undefined)
+  expect(heard).toEqual(["loading", "ready"])
+})
