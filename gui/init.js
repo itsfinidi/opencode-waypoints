@@ -28,7 +28,6 @@ var Cancelled = class extends Error {
   }
 };
 function isGone(response, sessionID) {
-  if (response.status === 404) return true;
   return !response.ok && response.status === 0 && (response.error ?? "").endsWith(`: Session not found: ${sessionID}: http status: 404`);
 }
 var SAFE_ID = /^[A-Za-z0-9_-]+$/;

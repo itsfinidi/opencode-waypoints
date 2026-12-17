@@ -50,10 +50,10 @@ export class Cancelled extends Error {
  * may prove a session gone: a 404 of the message list or the inbox can come from a renamed or
  * missing route. `Server.RequestAsync` never returns status 404: it gives status 0 and an error
  * that ends with the server's own text, `Session not found: <id>: http status: 404` (OpenCode
- * Desktop 2.6.1). Any other status 0, or another session's not-found, is a failure.
+ * Desktop 2.6.1). Only that answer, for that exact id, proves the session gone; any other
+ * answer, a bare status 404 included, or another session's not-found, is a failure.
  */
 export function isGone(response: Response, sessionID: string): boolean {
-  if (response.status === 404) return true
   return !response.ok && response.status === 0 && (response.error ?? "").endsWith(`: Session not found: ${sessionID}: http status: 404`)
 }
 

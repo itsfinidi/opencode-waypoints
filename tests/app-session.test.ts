@@ -17,7 +17,8 @@ test("a 404 of the inbox, or another 404 of the details, is a failure, not gone"
   const inbox404: Request = async (path) => (path === DETAILS ? ok(rootSession(SESSION)) : gone(path, SESSION))
   const route404: Request = async (path) => (path === DETAILS ? { ok: false, status: 0, error: `GET ${path}: Not Found: http status: 404` } : ok([]))
   const otherSession: Request = async (path) => (path === DETAILS ? gone(path, "ses_other00000000000000000") : ok([]))
-  for (const request of [inbox404, route404, otherSession]) {
+  const bare404: Request = async (path) => (path === DETAILS ? { ok: false, status: 404 } : ok([]))
+  for (const request of [inbox404, route404, otherSession, bare404]) {
     const result = await outcome(sessionFacts(request)(SESSION))
     expect("error" in result ? result.error : undefined).not.toBeInstanceOf(SessionGone)
     expect("value" in result ? result.value : undefined).toBeUndefined()

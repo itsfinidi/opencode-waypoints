@@ -117,7 +117,9 @@ test("fetchAll drops duplicate ids across pages", async () => {
 test("isGone knows only the server's own answer for a missing session", () => {
   const path = `/api/session/${SESSION}`
   expect(isGone(gone(path, SESSION), SESSION)).toBe(true)
-  expect(isGone({ ok: false, status: 404 }, SESSION)).toBe(true)
+  // OpenCode Desktop 2.6.1 never answers status 404; a bare one proves nothing.
+  expect(isGone({ ok: false, status: 404 }, SESSION)).toBe(false)
+  expect(isGone({ ok: false, status: 404, error: `GET ${path}: Session not found: ${SESSION}: http status: 404` }, SESSION)).toBe(false)
   // Another session's not-found, a 404 of a route, or anything else is not this session gone.
   expect(isGone(gone(path, "ses_other00000000000000000"), SESSION)).toBe(false)
   expect(isGone({ ok: false, status: 0, error: `GET ${path}: Not Found: http status: 404` }, SESSION)).toBe(false)
