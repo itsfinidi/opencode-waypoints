@@ -45,11 +45,11 @@ async function fetchAll(request, sessionID, cancelled) {
     const body = shape(response.json);
     const data = body?.data;
     if (!Array.isArray(data)) throw new Error("The message list answered without a list");
-    if (data.length === 0) return oldestFirst(newestFirst);
-    newestFirst.push(...data);
     const next = shape(body?.cursor)?.next;
-    if (next === void 0 || next === null) return oldestFirst(newestFirst);
+    if (next === void 0 || next === null) return oldestFirst([...newestFirst, ...data]);
     if (typeof next !== "string") throw new Error("The server sent a message cursor that is not text");
+    if (data.length === 0) throw new Error("The server sent an empty page of messages with a cursor to more");
+    newestFirst.push(...data);
     if (cursors.has(next)) throw new Error("The server repeated a message cursor; the list would be incomplete");
     cursors.add(next);
     cursor = next;

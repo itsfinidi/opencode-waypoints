@@ -52,8 +52,8 @@ const created = (message: Shape): number | undefined => {
  * Every message of a session, oldest first, from `GET /api/session/<id>/message`.
  *
  * The server pages from the newest message back and its cursor carries the order. It never
- * returns part of the list: a failed page, a repeated cursor or too many pages rejects, and
- * `cancelled()` rejects with `Cancelled`. A 404 is a failure like any other: only the session's
+ * returns part of the list: a failed page, an empty page with a cursor, a repeated cursor or too
+ * many pages rejects, and `cancelled()` rejects with `Cancelled`. A 404 is a failure like any other: only the session's
  * details may say it is gone (`isGone`).
  */
 export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean): Promise<readonly unknown[]> {
@@ -70,11 +70,12 @@ export async function fetchAll(request: Request, sessionID: string, cancelled: (
     const body = shape(response.json)
     const data = body?.data
     if (!Array.isArray(data)) throw new Error("The message list answered without a list")
-    if (data.length === 0) return oldestFirst(newestFirst)
-    newestFirst.push(...data)
     const next = shape(body?.cursor)?.next
-    if (next === undefined || next === null) return oldestFirst(newestFirst)
+    if (next === undefined || next === null) return oldestFirst([...newestFirst, ...data])
     if (typeof next !== "string") throw new Error("The server sent a message cursor that is not text")
+    // More pages follow an empty one, or none do while the cursor says so: either way not the whole list.
+    if (data.length === 0) throw new Error("The server sent an empty page of messages with a cursor to more")
+    newestFirst.push(...data)
     if (cursors.has(next)) throw new Error("The server repeated a message cursor; the list would be incomplete")
     cursors.add(next)
     cursor = next

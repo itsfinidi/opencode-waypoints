@@ -92,11 +92,18 @@ test("fetchAll encodes the id and cursor", async () => {
   expect(ids(list)).toEqual([msgID(1), msgID(2)])
 })
 
-test("fetchAll stops on an empty page even if a cursor came with it", async () => {
+test("fetchAll ends on an empty page without a cursor", async () => {
   let call = 0
-  const pages = [page([user(msgID(2), 2), user(msgID(1), 1)], "a"), page([], "b")]
+  const pages = [page([user(msgID(2), 2), user(msgID(1), 1)], "a"), page([])]
   const list = await fetchAll(async () => pages[call++]!, SESSION, running)
   expect(ids(list)).toEqual([msgID(1), msgID(2)])
+  expect(call).toBe(2)
+})
+
+test("fetchAll rejects an empty page that carries a cursor: the list would be partial", async () => {
+  let call = 0
+  const pages = [page([user(msgID(3), 3), user(msgID(2), 2)], "a"), page([], "b"), page([user(msgID(1), 1)])]
+  await expect(fetchAll(async () => pages[call++]!, SESSION, running)).rejects.toThrow(/empty/i)
   expect(call).toBe(2)
 })
 
