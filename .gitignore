@@ -6,8 +6,6 @@ node_modules/
 .DS_Store
 coverage/
 *.local
-dist/*
-!dist/gui-experimental.cjs
 .superpowers/
 .opencode/
 !/.opencode/
