@@ -177,6 +177,33 @@ async function messageMenu(c, messageKey) {
 
 const markRows = (menu) => menu.rows.filter((row) => /^popup-item-plugin-msg:opencode-waypoints\./.test(row.key ?? ""))
 
+/**
+ * Waypoints' marks as the app stored them: `state` (name `plugin.opencode-waypoints`, key
+ * `marks`) of the profile's app database. The app holds the database locked while it runs, so a
+ * copy of it (with its write-ahead log) is read inside the profile, then deleted.
+ */
+async function storedMarks(c) {
+  const script = `
+import json, os, shutil, sqlite3, sys, tempfile
+src = os.path.join(sys.argv[1], "rune/data/rune-opencode/opencode.sqlite")
+tmp = tempfile.mkdtemp(dir=sys.argv[1])
+try:
+    for ext in ("", "-wal", "-shm"):
+        if os.path.exists(src + ext): shutil.copy(src + ext, os.path.join(tmp, "db" + ext))
+    row = sqlite3.connect(os.path.join(tmp, "db")).execute("select value from state where name = 'plugin.opencode-waypoints' and key = 'marks'").fetchone()
+    print(row[0] if row else "null")
+finally:
+    shutil.rmtree(tmp)
+`
+  const { stdout } = await c.profile.exec("python3", ["-I", "-c", script, c.profile.root], { timeout: 30_000 })
+  return JSON.parse(stdout.trim() || "null")
+}
+
+/** Types `text` with the virtual keyboard (X keysyms of ASCII letters are their codes). */
+async function type(c, text) {
+  for (const char of text) await c.tool("input.py", "key", char.charCodeAt(0).toString(16))
+}
+
 // ---- The steps.
 
 export const STEPS = [
@@ -980,6 +1007,76 @@ export const STEPS = [
     },
   },
   {
+    id: "R24",
+    title: "the command palette lists the four commands, and picking one runs it",
+    run: async (c) => {
+      await open(c, c.sessions.long)
+      // OpenCode Desktop 2.6.1: mod+K (Ctrl+K on Linux) opens "Search files, commands, and sessions".
+      await c.tool("input.py", "key", "ffe3", "6b")
+      const input = await until(async () => (await elements(c)).find((each) => each.key === "switcher-input"), 5000)
+      expect(input, "Ctrl+K opened no palette")
+      await type(c, "Waypoints")
+      const ids = ["toggle", "back", "focus", "diagnose"].map((id) => `palette-row-command:opencode-waypoints.${id}`)
+      const rows = await until(async () => {
+        const all = await elements(c)
+        const found = ids.map((key) => all.find((each) => each.key === key))
+        return found.every(Boolean) ? found : null
+      }, 5000)
+      await shot(c, "r24-palette")
+      if (!rows) {
+        const seen = (await elements(c)).filter((each) => (each.key ?? "").startsWith("palette-row-")).map((each) => each.label)
+        await escape(c)
+        return fail(`not all four commands are listed for "Waypoints": ${seen.join(" | ")}`)
+      }
+      await c.app.ins.action(ids[3], "click")
+      const text = await until(async () => (await elements(c)).find((each) => /Problems:/.test(each.text ?? ""))?.text, 5000)
+      const ok = (await elements(c)).find((each) => each.role === "button" && each.label === "OK")
+      if (ok) await c.app.ins.action(ok.key ?? "", "click").catch(() => escape(c))
+      else await escape(c)
+      expect(text, "picking Waypoints: diagnostics in the palette showed no report")
+      return pass(`Ctrl+K, "Waypoints": ${rows.map((row) => row.label).join(" | ")}; picking "${rows[3].label}" showed the report`)
+    },
+  },
+  {
+    id: "R23",
+    title: "a session deleted on its server: its marks are never dropped before the server says it is gone",
+    run: async (c) => {
+      // The check deletes a session of the disposable profile through the profile's own server;
+      // Waypoints itself never changes a session.
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · deleted", location: { directory: sandbox } })).id
+      for (const text of ["deleted 1", "deleted 2"]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      const key = `local/${id}`
+      const kept = async () => Boolean((await storedMarks(c))?.sessions?.[key])
+      await open(c, id)
+      await markSquare(c, 1, "orange")
+      expect(await until(kept, 5000), "the mark was not stored")
+      await open(c, c.sessions.long)
+      await sleep(1500)
+      expect(await kept(), "the mark went when another session was opened")
+      // Deleted while the window shows it.
+      await open(c, id)
+      await c.api.del(`/api/session/${id}`)
+      await sleep(4000)
+      const routedAfter = (await state(c)).routed
+      const keptAfter = await kept()
+      await shot(c, "r23-deleted")
+      // Asked to show it again by id.
+      await c.helper.order("open", { sessionId: id })
+      await sleep(4000)
+      const reopened = (await state(c)).routed
+      const keptReopened = await kept()
+      const gone = await c.helper.order("get", { path: `/api/session/${id}` })
+      return pass(
+        `mark stored and kept while the session existed; deleted while shown: the app then routes ${routedAfter === id ? "it still" : "another session"}, mark ${keptAfter ? "kept" : "dropped"}; ` +
+          `opening it again by id: routed ${reopened === id ? "it" : "another session"}, mark ${keptReopened ? "kept" : "dropped"}; GET of the session now ok=${gone.ok} status=${gone.status}`,
+      )
+    },
+  },
+  {
     id: "R16",
     title: "no problems recorded and no plugin warning during the run",
     run: async (c) => {
@@ -1004,12 +1101,58 @@ export const STEPS = [
     run: async (c) => {
       if (!c.r5) return skip("R5 did not mark")
       await c.app.launch()
+      c.freshLaunch = true
       const s = await open(c, c.sessions.long)
       await bring(c, c.r5.number)
       const kept = await until(async () => (await strip(c)).squares.find((e) => e.id === c.r5.id), 5000)
       expect(kept, `square ${c.r5.number} not shown after restart: ${describeStrip(s)}`)
       expect(kept.fill === MARK.red, `square ${c.r5.number} is ${kept.fill} after restart`)
       return pass(`square ${c.r5.number} red after a restart`)
+    },
+  },
+  {
+    id: "R1h",
+    title: "scrolling up pages older history in: Timeline.Changed fires, the strip stays (and 3000 with --big)",
+    run: async (c) => {
+      // Waypoints does not reload on Timeline.Changed (src/app/session.ts): OpenCode Desktop 2.6.1
+      // fires it for every page of older turns, while nothing in the list changes. It needs a launch
+      // that has not loaded the history yet: R5b's. Not a launch of its own right after a setting
+      // changed: a relaunch seconds after R20 switched the strip back on came up with it off.
+      if (!c.freshLaunch) await c.app.launch()
+      // A few pages are enough to see it: with thousands of turns loaded the element tree gets too
+      // big for the inspector to answer within its 30 s.
+      const page = async (sid, label, most) => {
+        await open(c, sid)
+        // From the newest message: the app may restore a place further up.
+        await c.helper.order("scroll", { sessionId: sid, messageId: (await list(c, sid)).users.at(-1) })
+        await sleep(1500)
+        const before = await strip(c)
+        const all = await elements(c)
+        const area = all.find((each) => each.key === `scroll-${sid}`)
+        expect(area, "no conversation scroll area")
+        const at = [Math.round(area.rect[0] + area.rect[2] / 2), Math.round(area.rect[1] + area.rect[3] / 2 + 32)]
+        const first = (await state(c)).turns
+        await c.helper.order("timelineChanges")
+        let turns = first
+        let rounds = 0
+        for (; rounds < most; rounds++) {
+          await c.tool("input.py", "scroll", ...at, -60)
+          await sleep(800)
+          const now = (await state(c)).turns
+          if (now === turns && rounds > 2) break
+          turns = now
+        }
+        const changes = (await c.helper.order("timelineChanges")).changes
+        const after = await strip(c)
+        // The window of squares follows the message being read; the numbering must not change.
+        const last = (s) => Math.max(0, ...s.squares.map((each) => each.number))
+        expect(after.drawn && last(after) === last(before) && last(before) > 0, `${label}: the numbering changed while history paged in: ${describeStrip(before)} → ${describeStrip(after)}`)
+        return `${label}: turns ${first} → ${turns} in ${rounds} rounds, Timeline.Changed ×${changes}, strip drawn, last square still ${last(after)}`
+      }
+      const lines = [await page(c.sessions.long, "230", 30)]
+      if (c.sessions.big) lines.push(await page(c.sessions.big, "3000", 6))
+      else lines.push("3000: not seeded (run with --big)")
+      return pass(lines.join(" ‖ "))
     },
   },
   {

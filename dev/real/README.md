@@ -131,3 +131,9 @@ Things that trip it up:
 Checks read what a plugin writes, not the screen alone. A test plugin with the `process`
 capability can append JSON lines to a file in the profile with
 `Process.RunAsync({ program: "/bin/sh", args: ["-c", 'cat >> "$0"', file], stdin })`.
+
+The app keeps every plugin's `Store` values in its own database,
+`<profile>/rune/data/rune-opencode/opencode.sqlite`, table `state`, with `name =
+'plugin.<plugin id>'` (Waypoints' marks: key `marks`). The running app holds the database
+locked; `dev/check/steps.mjs` reads a copy of it, with its `-wal` and `-shm` files, inside the
+profile.

@@ -94,6 +94,16 @@ module.exports = plugin.defineWindow((ctx) => {
   } catch (e) {
     log("error", { where: "active", error: describe(e) })
   }
+  // How often Timeline.Changed fires (Waypoints refreshes its list on it), and when.
+  const timeline = { changes: 0, times: [] }
+  try {
+    Timeline.Changed.Connect(() => {
+      timeline.changes++
+      if (timeline.times.length < 1000) timeline.times.push(Date.now() - t0)
+    })
+  } catch (e) {
+    log("error", { where: "timeline", error: describe(e) })
+  }
   // The props each message slot gets, once per message and slot.
   const seen = {}
   const slotProps = (slot) => (view, props) => {
@@ -156,6 +166,12 @@ module.exports = plugin.defineWindow((ctx) => {
     activeRate: () => {
       const times = state.activeTimes.splice(0)
       return { changes: times.length, span: times.length > 1 ? times[times.length - 1] - times[0] : 0 }
+    },
+    /** Timeline.Changed since the last call: how many, and when (ms since the helper started). */
+    timelineChanges: () => {
+      const value = { changes: timeline.changes, times: timeline.times.splice(0) }
+      timeline.changes = 0
+      return value
     },
     command: (arg) => Commands.Run(arg.id, arg.input),
     console: (arg) =>
