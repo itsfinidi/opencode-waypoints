@@ -1,5 +1,6 @@
-// Seeds a session in the disposable test profile and prints its id.
-// Usage (with the profile's env.sh sourced):  node dev/seed.mjs <short|long|compacted|attachments|demo>
+// Seeds a session in the disposable test profile and prints its id. The days seed also
+// prints, after the id, the UTC hour that falls between its two halves.
+// Usage (with the profile's env.sh sourced):  node dev/seed.mjs <short|long|compacted|attachments|demo|days>
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
@@ -59,6 +60,21 @@ const seeds = {
       }
     }
   },
+  // Two days in one session. The second half starts 3 s after the next whole UTC hour, and the
+  // seed says which hour: the app shows two days when its time zone has midnight at that hour.
+  async days(sessionID) {
+    for (let i = 1; i <= 8; i++) await prompt(sessionID, `first day ${i}`)
+    await api("post", `/api/session/${sessionID}/compact`, {})
+    await api("post", `/api/experimental/session/${sessionID}/wait`)
+    for (let i = 9; i <= 15; i++) await prompt(sessionID, `first day ${i}`)
+    // Prompt 15 has been delivered: the hour that comes next is after the whole first half.
+    const hour = (Math.floor(Date.now() / 3_600_000) + 1) * 3_600_000
+    const ms = hour + 3000 - Date.now()
+    console.error(`Waiting ${Math.ceil(ms / 1000)} s, until 3 s after ${new Date(hour).toISOString()}, to send the second half.`)
+    await new Promise((resolve) => setTimeout(resolve, ms))
+    for (let i = 16; i <= 30; i++) await prompt(sessionID, `second day ${i}`)
+    return new Date(hour).getUTCHours()
+  },
   async attachments(sessionID) {
     const uri = `data:text/plain;base64,${Buffer.from("an attached note\n").toString("base64")}`
     await prompt(sessionID, "", { files: [{ uri, name: "note.txt" }] })
@@ -73,8 +89,8 @@ export async function seed(name) {
   try {
     const title = name === "demo" ? (demo[process.env.WAYPOINTS_DEMO_LANG] ?? demo.en).title : `waypoints · ${name}`
     const session = await api("post", "/api/session", { title, location: { directory: join(home, "work", "sandbox") } })
-    await seeds[name](session.id)
-    return session.id
+    const extra = await seeds[name](session.id)
+    return extra === undefined ? session.id : `${session.id} ${extra}`
   } finally {
     await stop()
   }

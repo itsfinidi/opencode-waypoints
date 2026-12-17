@@ -18,6 +18,7 @@ const Report = Ipc.define({
     shot: { input: Schema.String },
     api: { input: Schema.String, output: Schema.String },
     resize: { input: Schema.String },
+    hover: { input: Schema.String },
     delay: { input: Schema.String },
   },
 })
@@ -63,6 +64,11 @@ function main(ctx) {
     resize: (json, caller) => {
       const { width, height } = JSON.parse(json)
       ;(ctx.windows.get(caller.window) ?? ctx.windows.list()[0])?.setSize(width, height)
+    },
+    // The pointer moves in the window itself: an event dispatched in the page does not make :hover apply.
+    hover: (json, caller) => {
+      const { x, y } = JSON.parse(json)
+      ;(ctx.windows.get(caller.window) ?? ctx.windows.list()[0])?.webContents.sendInputEvent({ type: "mouseMove", x, y })
     },
     delay: async (ms) => {
       await fetch(`http://127.0.0.1:${process.env.WAYPOINTS_MOCK_PORT}/v1/delay`, { method: "POST", body: ms })
@@ -129,6 +135,12 @@ function setup(ctx) {
       [...document.querySelectorAll("button.wp-gap")].find((gap) => Number(gap.dataset.from) <= number && number <= Number(gap.dataset.to))?.click()
     return drawn(number)
   }
+  // Marks a message through its menu: `dot` is the place of the colour in it.
+  const mark = async (number, dot) => {
+    square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
+    ;(await until(() => document.querySelector(".wp-menu"), 2000)).value?.querySelectorAll(".wp-dot")[dot]?.click()
+    await wait(300)
+  }
   const activeNumber = () => Number(document.querySelector('button.wp-waypoint[aria-current="true"]')?.textContent ?? 0)
   const rowTop = (id) => {
     const row = document.getElementById(`message-${id}`)
@@ -169,7 +181,7 @@ function setup(ctx) {
   }
   const leaveSettings = async (id) => { await open(id) }
 
-  const result = { started: new Date().toISOString(), steps: {}, failed: [], errors }
+  const result = { started: new Date().toISOString(), steps: {}, looks: {}, failed: [], errors }
   const save = (done) => report.write(JSON.stringify({ ...result, done: !!done }))
   const step = async (name, fn) => {
     try {
@@ -179,6 +191,16 @@ function setup(ctx) {
     } catch (error) {
       result.steps[name] = { ok: false, error: String(error?.stack ?? error).slice(0, 500) }
       result.failed.push(name)
+    }
+    await save(false)
+  }
+
+  // Not a check: one more picture of a state the steps leave, with what the page says about it.
+  const look = async (name, fn) => {
+    try {
+      result.looks[name] = await fn()
+    } catch (error) {
+      result.looks[name] = { error: String(error?.stack ?? error).slice(0, 500) }
     }
     await save(false)
   }
@@ -563,19 +585,134 @@ function setup(ctx) {
     await save(true)
   }
 
+  // The session of two days (dev/check.mjs --days): the day line, and what a gap says it hides.
+  async function days(input) {
+    const END = "1 … 24 25 26 27 28 29 30"
+    const headGap = () => document.querySelector("button.wp-gap")
+    const block = () => ({ height: rail().querySelector(".wp-block").getBoundingClientRect().height, slots: document.querySelectorAll(".wp-list > :not(.wp-day)").length })
+    const both = () => drawn(15) && drawn(16)
+    const reveal = () => { for (let tries = 0; tries < 4 && !both(); tries++) { square(15); square(16) } }
+    // The window of the strip follows the reading again once the conversation moves: up, and back to the end.
+    const toEnd = async () => {
+      viewport().scrollTop -= 1500
+      await until(() => (activeNumber() > 0 && activeNumber() < 30 ? true : undefined), 3000)
+      await wait(300)
+      viewport().scrollTop = viewport().scrollHeight
+      return until(() => (shown() === END ? true : undefined), 5000)
+    }
+    // With the side panel open the strip has no margin of its own and goes compact.
+    const compactShot = async (name) => {
+      ctx.commands.run("review.toggle")
+      await wait(1500)
+      const seen = { compact: !!rail()?.hasAttribute("data-compact"), strip: shown(), square: Math.round(squares()[0]?.getBoundingClientRect().width ?? 0) }
+      await report.shot(name)
+      ctx.commands.run("review.toggle")
+      await until(() => (rail() && !rail().hasAttribute("data-compact") ? true : undefined), 5000)
+      await wait(1200)
+      return seen
+    }
+
+    let end
+    await step("D1 reading the end, the gap says it hides a day and a compaction", async () => {
+      await open(input.days)
+      await until(() => (count() >= 30 ? true : undefined), 15000)
+      const [before, after] = (await users()).slice(14, 16).map((message) => message.time?.created)
+      const midnight = Math.floor(after / 3_600_000) * 3_600_000
+      const iso = (time) => (Number.isFinite(time) ? new Date(time).toISOString() : null)
+      // What the window takes for its time zone, next to the one it was started with.
+      result.days = { hour: input.hour, zone: input.zone, window: { zone: Intl.DateTimeFormat().resolvedOptions().timeZone, offset: new Date().getTimezoneOffset() }, prompt15: iso(before), prompt16: iso(after), straddle: before < midnight && new Date(midnight).getUTCHours() === input.hour, pixelRatio: window.devicePixelRatio }
+      await until(() => (shown() === END ? true : undefined), 5000)
+      const gap = headGap()
+      const label = gap?.getAttribute("aria-label") ?? ""
+      const line = gap ? getComputedStyle(gap, "::before").borderTopStyle : null
+      end = block()
+      await report.shot("D1-end")
+      // The dates are the part after the first "·": without them the compaction would be the only other part.
+      const parts = label.split(" · ")
+      return { ok: shown() === END && !!gap?.hasAttribute("data-days") && gap.hasAttribute("data-compactions") && line === "dotted" && parts.length === 3 && /\d/.test(parts[1]), strip: shown(), days: gap?.hasAttribute("data-days"), compactions: gap?.hasAttribute("data-compactions"), marks: gap?.dataset.marks ?? null, line, label, ...end }
+    })
+    await look("D1-compact: the same gap in the compact size", () => compactShot("D1-compact"))
+
+    await step("D2 the day line between 15 and 16 takes no room", async () => {
+      reveal()
+      await wait(300)
+      const lines = [...document.querySelectorAll(".wp-day")]
+      const [line] = lines
+      const now = block()
+      // The same number of slots, or the two heights say nothing about the line.
+      const compared = now.slots === end?.slots
+      const tops = [14, 15, 16, 17].map((number) => drawn(number)?.getBoundingClientRect().top)
+      const box = line?.getBoundingClientRect()
+      await report.shot("D2-day-line")
+      const outcome = {
+        ok: lines.length === 1 && line.previousElementSibling?.textContent === "15" && line.nextElementSibling?.textContent === "16" && !!line.getAttribute("title") && (!compared || Math.abs(now.height - end.height) <= 1),
+        strip: shown(), lines: lines.length, before: line?.previousElementSibling?.textContent, after: line?.nextElementSibling?.textContent, title: line?.getAttribute("title"), label: line?.getAttribute("aria-label"),
+        heightAtEnd: end?.height, height: now.height, slotsAtEnd: end?.slots, slots: now.slots, heightsCompared: compared,
+        // From the top of one square to the top of the next, for 14 to 17: the line sits between 15 and 16.
+        pitches: tops.slice(1).map((top, index) => (top === undefined || tops[index] === undefined ? null : Math.round((top - tops[index]) * 100) / 100)),
+        lineBox: box ? { height: box.height, width: box.width, belowSquare15: Math.round((box.top - drawn(15).getBoundingClientRect().bottom) * 100) / 100 } : null,
+      }
+      // No line although the two halves are on either side of the hour: the app did not take the time zone.
+      if (lines.length === 0 && result.days?.straddle) result.tzIgnored = outcome.tzIgnored = true
+      return outcome
+    })
+
+    await step("D3 the gap takes the colours of the marks it hides", async () => {
+      await mark(3, 0)
+      await mark(5, 3)
+      const marked = [drawn(3)?.dataset.mark, drawn(5)?.dataset.mark]
+      const back = await toEnd()
+      await wait(300)
+      const gap = headGap()
+      const style = gap ? getComputedStyle(gap) : undefined
+      await report.shot("D3-marks")
+      return { ok: !!back.value && gap?.dataset.marks === "red blue" && !!style && style.backgroundImage !== "none" && gap.textContent === "…", strip: shown(), marked, marks: gap?.dataset.marks ?? null, dots: [1, 2, 3].map((dot) => gap?.style.getPropertyValue(`--wp-dot-${dot}`)), image: style?.backgroundImage.slice(0, 240), ink: style?.color, text: gap?.textContent, label: gap?.getAttribute("aria-label") }
+    })
+    await look("D3-hover: the pointer over the gap with dots", async () => {
+      const gap = headGap()
+      const box = gap.getBoundingClientRect()
+      await report.hover(JSON.stringify({ x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) }))
+      const over = await until(() => gap.matches(":hover"), 2000)
+      await wait(300)
+      const style = getComputedStyle(gap)
+      const seen = { hovered: !!over.value, ink: style.color, dots: style.backgroundImage !== "none", behind: style.backgroundColor, strip: shown() }
+      await report.shot("D3-hover")
+      await report.hover(JSON.stringify({ x: window.innerWidth - 8, y: Math.round(window.innerHeight / 2) }))
+      const left = await until(() => (!gap.matches(":hover") ? true : undefined), 2000)
+      await wait(300)
+      return { ...seen, left: !!left.value }
+    })
+    await look("D3-compact: dots and lines in the compact size", () => compactShot("D3-compact"))
+    await look("D3-dots-and-plain: a gap with dots and a plain one", async () => {
+      reveal()
+      await wait(300)
+      const gaps = [...document.querySelectorAll("button.wp-gap")].map((gap) => ({ from: gap.dataset.from, to: gap.dataset.to, days: gap.hasAttribute("data-days"), compactions: gap.hasAttribute("data-compactions"), marks: gap.dataset.marks ?? null, label: gap.getAttribute("aria-label") }))
+      await report.shot("D3-dots-and-plain")
+      return { strip: shown(), gaps }
+    })
+
+    await step("D4 only the marked messages, and no day line", async () => {
+      const filter = rail().querySelector(".wp-filter")
+      filter?.click()
+      await until(() => (squares().length === 2 ? true : undefined), 3000)
+      await wait(300)
+      const only = squares().map((button) => button.textContent).join(" ")
+      await report.shot("D4-only-marked")
+      return { ok: !!filter && only === "3 5" && !document.querySelector(".wp-day"), squares: only, strip: shown(), lines: document.querySelectorAll(".wp-day").length, pressed: filter?.getAttribute("aria-pressed") }
+    })
+
+    result.finished = new Date().toISOString()
+    await save(true)
+  }
+
   // Not a check: sets up the made-up session and takes the picture the guides show.
   async function picture(input) {
     await step("screenshot", async () => {
       await open(input.demo)
       await until(() => (count() >= 10 ? true : undefined), 15000)
       const ids = (await users()).map((message) => message.id)
-      const markWith = async (number, dot) => {
-        square(number).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))
-        ;(await until(() => document.querySelector(".wp-menu"), 2000)).value?.querySelectorAll(".wp-dot")[dot]?.click()
-        await wait(300)
-      }
-      await markWith(6, 1)
-      await markWith(9, 2)
+      await mark(6, 1)
+      await mark(9, 2)
       square(8).click()
       await until(() => (atTop(ids[7]) ? true : undefined), 10000)
       await wait(700)
@@ -601,7 +738,7 @@ function setup(ctx) {
       return save(true)
     }
     await wait(2500)
-    await (input.demo ? picture(input) : input.phase ? second(input) : first(input))
+    await (input.demo ? picture(input) : input.days ? days(input) : input.phase ? second(input) : first(input))
   })().catch((error) => {
     result.fatal = String(error?.stack ?? error).slice(0, 800)
     save(true)
