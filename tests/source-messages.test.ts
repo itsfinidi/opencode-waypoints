@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { fetchAll, mergeOrder, PAGE_LIMIT, toCompactionInput, toUserInput, type ListInput } from "../src/source/fetch"
+import { fetchAll, mergeOrder, PAGE_LIMIT, toCompactionInput, toUserInput, type ListInput } from "../src/source/messages"
 import { assistant, compaction, pagedLister, user } from "./fixtures/server"
 
 const transcript = (count: number) => Array.from({ length: count }, (_, index) => [user(`msg_u${String(index + 1).padStart(4, "0")}`, index * 10), assistant(`msg_a${index}`, index * 10 + 1)]).flat()
@@ -105,7 +105,7 @@ test("mergeOrder takes the live copy of a message that is in both", () => {
 })
 
 test("replyStart gives the first text of the reply to a message", async () => {
-  const { replyStart } = await import("../src/source/fetch")
+  const { replyStart } = await import("../src/source/messages")
   const live = [
     user("msg_1", 1),
     { id: "msg_a1", type: "assistant", time: { created: 2 }, content: [{ type: "reasoning", text: "thinking" }, { type: "text", text: "  Sure,\n here it is " }] },
@@ -117,7 +117,7 @@ test("replyStart gives the first text of the reply to a message", async () => {
 })
 
 test("replyStart is undefined when the reply is not loaded or has no text yet", async () => {
-  const { replyStart } = await import("../src/source/fetch")
+  const { replyStart } = await import("../src/source/messages")
   expect(replyStart([user("msg_1", 1), user("msg_2", 2), assistant("msg_a", 3)], "msg_1")).toBeUndefined()
   expect(replyStart([user("msg_1", 1)], "msg_gone")).toBeUndefined()
   expect(replyStart([user("msg_1", 1), { id: "msg_a", type: "assistant", time: { created: 2 }, content: [] }], "msg_1")).toBeUndefined()

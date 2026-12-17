@@ -1,5 +1,5 @@
 // A fake of the parts of an OpenCode server that Waypoints reads.
-import type { ListInput } from "../../src/source/fetch"
+import type { ListInput } from "../../src/source/messages"
 
 export const user = (id: string, created: number, text = id, extra: Record<string, unknown> = {}) => ({ id, type: "user", time: { created }, text, ...extra })
 export const assistant = (id: string, created: number) => ({ id, type: "assistant", time: { created }, content: [{ type: "text", text: "ok" }] })
