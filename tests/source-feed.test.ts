@@ -404,3 +404,11 @@ test("every request of a generation goes to the server it was opened with", asyn
   expect(ready(feed.state()).sessionID).toBe(A)
   expect(new Set([...routes, ...factRoutes])).toEqual(new Set(["plugin:two"]))
 })
+
+test("ready lets marks on the inbox's prompts stay", async () => {
+  const queued = msgID(9, "q")
+  const { feed } = setup({ facts: async () => ({ child: false, pending: [{ id: queued, delivery: "queue", text: "Sample queued" }] }) })
+  feed.open(A)
+  await settle()
+  expect(ready(feed.state()).existing.has(queued)).toBe(true)
+})

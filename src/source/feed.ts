@@ -17,7 +17,7 @@ export type FeedState =
       model: Model
       /** The number each reply answers, by the reply's id. */
       answers: ReadonlyMap<MessageID, number>
-      /** Every message id of the complete list, of any type: what marks may be pruned against. */
+      /** Every message id of the complete list, of any type, and of the inbox's prompts: what marks may be pruned against. */
       existing: ReadonlySet<MessageID>
       loadedAt: number
     }
@@ -137,7 +137,8 @@ export function createFeed(deps: FeedDeps): Feed {
       if (list.status !== "fulfilled" || read.status !== "fulfilled" || read.value === undefined) return fail(sessionID, gen)
       const model = buildModel(modelInput(list.value, read.value))
       const answers = answerNumbers(list.value, model.numbers)
-      const existing = new Set(list.value.map((message) => safeID(shape(message)?.id)).filter((id) => id !== undefined))
+      // The inbox's prompts are not in the list yet; a mark on one must not be pruned.
+      const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== undefined))
       failures = 0
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() })
       if (again && live()) load(sessionID)

@@ -371,7 +371,7 @@ function createFeed(deps) {
       if (list.status !== "fulfilled" || read.status !== "fulfilled" || read.value === void 0) return fail(sessionID, gen);
       const model = buildModel(modelInput(list.value, read.value));
       const answers = answerNumbers(list.value, model.numbers);
-      const existing = new Set(list.value.map((message) => safeID(shape(message)?.id)).filter((id) => id !== void 0));
+      const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
       failures = 0;
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
