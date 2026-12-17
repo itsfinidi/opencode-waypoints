@@ -26,13 +26,15 @@ export class Cancelled extends Error {
 }
 
 /**
- * Whether a response says "no such session". `Server.RequestAsync` never returns status 404:
- * it gives status 0 and an error ending in the server's status. Any other status 0 is a
- * failure (the server cannot be reached, say), not a missing session.
+ * Whether the answer to `GET /api/session/<sessionID>` says "no such session". Only that request
+ * may prove a session gone: a 404 of the message list or the inbox can come from a renamed or
+ * missing route. `Server.RequestAsync` never returns status 404: it gives status 0 and an error
+ * that ends with the server's own text, `Session not found: <id>: http status: 404` (OpenCode
+ * Desktop 2.6.1). Any other status 0, or another session's not-found, is a failure.
  */
-export function isGone(response: Response): boolean {
+export function isGone(response: Response, sessionID: string): boolean {
   if (response.status === 404) return true
-  return !response.ok && response.status === 0 && /http status: 404$/.test(response.error ?? "")
+  return !response.ok && response.status === 0 && (response.error ?? "").endsWith(`: Session not found: ${sessionID}: http status: 404`)
 }
 
 // An id goes into a link and a key, so only plain ids are accepted anywhere.
@@ -51,7 +53,8 @@ const created = (message: Shape): number | undefined => {
  *
  * The server pages from the newest message back and its cursor carries the order. It never
  * returns part of the list: a failed page, a repeated cursor or too many pages rejects, and
- * `cancelled()` rejects with `Cancelled`. A first page that says the session does not exist rejects with `SessionGone`.
+ * `cancelled()` rejects with `Cancelled`. A 404 is a failure like any other: only the session's
+ * details may say it is gone (`isGone`).
  */
 export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean): Promise<readonly unknown[]> {
   const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}`
@@ -63,7 +66,6 @@ export async function fetchAll(request: Request, sessionID: string, cancelled: (
     const path = cursor === undefined ? base : `${base}&cursor=${encodeURIComponent(cursor)}`
     const response = await request(path)
     if (cancelled()) throw new Cancelled()
-    if (page === 0 && isGone(response)) throw new SessionGone(sessionID)
     if (!response.ok) throw new Error(`The message list failed: ${response.error ?? `status ${response.status}`}`)
     const body = shape(response.json)
     const data = body?.data

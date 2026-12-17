@@ -158,7 +158,8 @@ export function sessionFacts(request: Request): (sessionID: string) => Promise<S
   return async (sessionID) => {
     const path = `/api/session/${encodeURIComponent(sessionID)}`
     const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)])
-    if (isGone(session)) throw new SessionGone(sessionID)
+    // Only this answer may say the session is gone; the inbox's 404 is a failure.
+    if (isGone(session, sessionID)) throw new SessionGone(sessionID)
     if (!session.ok || !inbox.ok) return undefined
     const data = shape(session.json)?.data
     if (shape(data)?.id !== sessionID) return undefined

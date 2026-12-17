@@ -27,7 +27,10 @@ export type FeedState =
 export interface FeedDeps {
   /** A GET to `route`, the server the generation was opened with. */
   request: (path: string, route: string | undefined) => ReturnType<Request>
-  /** The facts of exactly this session on `route`; undefined is a failure, `SessionGone` means it is gone. */
+  /**
+   * The facts of exactly this session on `route`; undefined is a failure. Rejecting with
+   * `SessionGone` is the only way the feed learns that a session is gone.
+   */
   facts: (sessionID: string, route: string | undefined) => Promise<SessionFacts | undefined>
   delay: (seconds: number, fn: () => void) => { cancel(): void }
   now: () => number
@@ -125,7 +128,8 @@ export function createFeed(deps: FeedDeps): Feed {
       // A newer `open` or `close` owns the state now; `Cancelled` only ever comes from that.
       if (!live()) return
       running = false
-      if ([list, read].some((result) => result.status === "rejected" && result.reason instanceof SessionGone)) {
+      // Only the session's details may say it is gone; the list failing proves nothing.
+      if (read.status === "rejected" && read.reason instanceof SessionGone) {
         stopTimers()
         again = false
         return set({ status: "gone", sessionID })

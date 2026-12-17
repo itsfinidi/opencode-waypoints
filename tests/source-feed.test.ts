@@ -272,21 +272,22 @@ test("a refresh while failed waits for the retry", async () => {
   expect(paths).toHaveLength(1)
 })
 
-test("a 404 gives gone and no retry", async () => {
+test("a 404 on the message list alone is a failure, not gone", async () => {
+  // The details answer: the session is there. A missing or renamed list route proves nothing.
   const { feed, time } = setup({ request: async (path) => gone(path, A) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toMatchObject({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
+})
+
+test("facts that say the session is gone give gone and no retry", async () => {
+  const { feed, time } = setup({ facts: async (sessionID) => Promise.reject(new SessionGone(sessionID)) })
   feed.open(A)
   await settle()
   expect(feed.state()).toEqual({ status: "gone", sessionID: A })
   expect(time.pending()).toEqual([])
   feed.refresh()
-  expect(time.pending()).toEqual([])
-})
-
-test("facts that say the session is gone give gone", async () => {
-  const { feed, time } = setup({ facts: async (sessionID) => Promise.reject(new SessionGone(sessionID)) })
-  feed.open(A)
-  await settle()
-  expect(feed.state()).toEqual({ status: "gone", sessionID: A })
   expect(time.pending()).toEqual([])
 })
 

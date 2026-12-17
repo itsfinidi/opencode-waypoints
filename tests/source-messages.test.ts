@@ -65,10 +65,14 @@ test("fetchAll stops when cancelled", async () => {
   expect(server.paths).toHaveLength(1)
 })
 
-test("fetchAll throws SessionGone on 404", async () => {
+test("fetchAll never decides that a session is gone: a 404 on the list is a plain failure", async () => {
+  // Only the session's own details may say it is gone; a missing or renamed list route must not.
   const server = messageServer(SESSION, () => transcript(3))
-  await expect(fetchAll(server.request, "ses_other00000000000000000", running)).rejects.toBeInstanceOf(SessionGone)
-  await expect(fetchAll(async () => ({ ok: false, status: 404 }), SESSION, running)).rejects.toBeInstanceOf(SessionGone)
+  for (const request of [server.request, async () => ({ ok: false, status: 404 }), async (path: string) => ({ ok: false, status: 0, error: `GET ${path}: Not Found: http status: 404` })] as Request[]) {
+    const failure = fetchAll(request, request === server.request ? "ses_other00000000000000000" : SESSION, running)
+    await expect(failure).rejects.toThrow()
+    await expect(failure).rejects.not.toBeInstanceOf(SessionGone)
+  }
 })
 
 test("fetchAll treats a 404 after the first page as a failure, not as a gone session", async () => {
@@ -103,14 +107,17 @@ test("fetchAll drops duplicate ids across pages", async () => {
   expect(ids(list)).toEqual([msgID(1), msgID(2), msgID(3)])
 })
 
-test("isGone knows a missing session from a failed request", () => {
-  const path = `/api/session/${SESSION}/message?limit=200`
-  expect(isGone(gone(path, SESSION))).toBe(true)
-  expect(isGone({ ok: false, status: 404 })).toBe(true)
-  expect(isGone(unreachable(path))).toBe(false)
-  expect(isGone({ ok: false, status: 0 })).toBe(false)
-  expect(isGone({ ok: false, status: 0, error: "GET x: http status: 404 later" })).toBe(false)
-  expect(isGone({ ok: true, status: 200, json: {} })).toBe(false)
+test("isGone knows only the server's own answer for a missing session", () => {
+  const path = `/api/session/${SESSION}`
+  expect(isGone(gone(path, SESSION), SESSION)).toBe(true)
+  expect(isGone({ ok: false, status: 404 }, SESSION)).toBe(true)
+  // Another session's not-found, a 404 of a route, or anything else is not this session gone.
+  expect(isGone(gone(path, "ses_other00000000000000000"), SESSION)).toBe(false)
+  expect(isGone({ ok: false, status: 0, error: `GET ${path}: Not Found: http status: 404` }, SESSION)).toBe(false)
+  expect(isGone(unreachable(path), SESSION)).toBe(false)
+  expect(isGone({ ok: false, status: 0 }, SESSION)).toBe(false)
+  expect(isGone({ ok: false, status: 0, error: `GET x: Session not found: ${SESSION}: http status: 404 later` }, SESSION)).toBe(false)
+  expect(isGone({ ok: true, status: 200, json: {} }, SESSION)).toBe(false)
 })
 
 test("toUserInput reads a user message", () => {

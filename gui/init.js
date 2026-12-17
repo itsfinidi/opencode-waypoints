@@ -20,9 +20,9 @@ var Cancelled = class extends Error {
     this.name = "Cancelled";
   }
 };
-function isGone(response) {
+function isGone(response, sessionID) {
   if (response.status === 404) return true;
-  return !response.ok && response.status === 0 && /http status: 404$/.test(response.error ?? "");
+  return !response.ok && response.status === 0 && (response.error ?? "").endsWith(`: Session not found: ${sessionID}: http status: 404`);
 }
 var SAFE_ID = /^[A-Za-z0-9_-]+$/;
 var shape = (value) => typeof value === "object" && value !== null ? value : void 0;
@@ -41,7 +41,6 @@ async function fetchAll(request, sessionID, cancelled) {
     const path = cursor === void 0 ? base : `${base}&cursor=${encodeURIComponent(cursor)}`;
     const response = await request(path);
     if (cancelled()) throw new Cancelled();
-    if (page === 0 && isGone(response)) throw new SessionGone(sessionID);
     if (!response.ok) throw new Error(`The message list failed: ${response.error ?? `status ${response.status}`}`);
     const body = shape(response.json);
     const data = body?.data;
@@ -364,7 +363,7 @@ function createFeed(deps) {
       const [list, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live()), facts]);
       if (!live()) return;
       running = false;
-      if ([list, read].some((result) => result.status === "rejected" && result.reason instanceof SessionGone)) {
+      if (read.status === "rejected" && read.reason instanceof SessionGone) {
         stopTimers();
         again = false;
         return set({ status: "gone", sessionID });
@@ -682,7 +681,7 @@ function sessionFacts(request) {
   return async (sessionID) => {
     const path = `/api/session/${encodeURIComponent(sessionID)}`;
     const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)]);
-    if (isGone(session)) throw new SessionGone(sessionID);
+    if (isGone(session, sessionID)) throw new SessionGone(sessionID);
     if (!session.ok || !inbox.ok) return void 0;
     const data = shape(session.json)?.data;
     if (shape(data)?.id !== sessionID) return void 0;

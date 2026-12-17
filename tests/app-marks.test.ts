@@ -67,6 +67,31 @@ test("gone drops the session's marks", async () => {
   expect(book(fake)!.sessions).toEqual({ [kept]: { [msgID(1)]: "purple" } })
 })
 
+test("a 404 on the message list alone keeps the marks", async () => {
+  // The details say the session is there: a missing or renamed list route is a failure.
+  const fake = marked(2)
+  const serve = fake.server.RequestAsync.getMockImplementation()!
+  fake.server.RequestAsync.mockImplementation(async (method, path, body, options) =>
+    path.includes("/message") ? { text: "", ok: false, status: 0, error: `GET ${path}: Session not found: ${SESSION}: http status: 404` } : serve(method, path, body, options),
+  )
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.advance(5)
+  expect(Object.keys(book(fake)!.sessions[HERE]!)).toHaveLength(3)
+})
+
+test("a 404 of the details that is not the server's not-found keeps the marks", async () => {
+  const fake = marked(2)
+  const serve = fake.server.RequestAsync.getMockImplementation()!
+  fake.server.RequestAsync.mockImplementation(async (method, path, body, options) =>
+    path === `/api/session/${SESSION}` ? { text: "", ok: false, status: 0, error: `GET ${path}: Not Found: http status: 404` } : serve(method, path, body, options),
+  )
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.advance(5)
+  expect(Object.keys(book(fake)!.sessions[HERE]!)).toHaveLength(3)
+})
+
 test("marks of another server's session with the same id are untouched", async () => {
   const fake = marked(2)
   const remote = markKey("plugin:two", SESSION)
