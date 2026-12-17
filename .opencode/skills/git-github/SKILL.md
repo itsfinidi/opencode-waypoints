@@ -5,12 +5,12 @@ description: Use when working on OpenCode Waypoints branches, commits, GitHub is
 
 # Git and GitHub · OpenCode Waypoints
 
-Users install through npm, a GitHub tag or the local installer (`node scripts/install.mjs` from the release source ZIP or a clone). The checkout stays private (`private: true`); npm receives a separately packed, allowlisted tarball. The reviewed source, the generated `dist/gui-experimental.cjs`, the ten guides, the tag and the npm tarball must describe the same build.
+Users install through npm, a GitHub tag or the local installer (`node scripts/install.mjs` from the release source ZIP or a clone). The checkout stays private (`private: true`); npm receives a separately packed, allowlisted tarball. The reviewed source, the generated `gui/init.js` and `gui/locales/*.json`, the ten guides, the tag and the npm tarball must describe the same build.
 
 | Work | Branch from `main` | Example commit |
 | --- | --- | --- |
-| Bug | `fix/jump-after-rewind` | `fix(host): keep the anchor when a jump is cancelled` |
-| Feature | `feat/quote-by-number` | `feat(ui): quote a message by its number` |
+| Bug | `fix/jump-after-rewind` | `fix(app): end a jump when the message is read` |
+| Feature | `feat/quote-by-number` | `feat(view): quote a message by its number` |
 | Documentation | `docs/install` | `docs(readme): clarify Windows paths` |
 | Automation | `ci/test-matrix` | `ci: check the generated bundle` |
 | Patch release | `release/0.1.1` | `chore(release): prepare 0.1.1` |
@@ -18,13 +18,13 @@ Users install through npm, a GitHub tag or the local installer (`node scripts/in
 ## From change to pull request
 
 1. Check `git status -sb`, `git remote -v`, `git diff` and `git diff --cached`. Confirm the intended remote (a fork may differ from `itsfinidi/opencode-waypoints`). Preserve unrelated edits and the contributor's identity.
-2. Use a short-lived branch. Edit `src/`, add a regression test for fixes and run `npm ci --ignore-scripts` then `npm test` on Node 24. Stage the rebuilt `dist/gui-experimental.cjs` with its source, not in a separate build commit. For a change to `src/host/` or `src/gui.tsx`, also run `node dev/check.mjs` and report its result separately.
-3. Check `git diff --cached --check` and read the staged patch. Exclude real project paths, session text, tokens, logs and unrelated files. Review screenshots too: sample sessions only. After committing, rebuild and require `git diff --exit-code -- dist/gui-experimental.cjs` to pass.
+2. Use a short-lived branch. Edit `src/`, add a regression test for fixes and run `npm ci --ignore-scripts` then `npm test` on Node 24. Stage the rebuilt `gui/init.js` and `gui/locales/*.json` with their source, not in a separate build commit. For a change to `src/app/`, `src/source/` or `gui/plugin.toml`, also run `node dev/check.mjs` (headless OpenCode Desktop 2.6 in a disposable profile; Linux with gnome-shell) and report its result separately.
+3. Check `git diff --cached --check` and read the staged patch. Exclude real project paths, session text, tokens, logs and unrelated files. Review screenshots too: sample sessions only. After committing, rebuild and require `git diff --exit-code -- gui/` and an empty `git status --porcelain -- gui/` to pass.
 4. With push authorization, open a PR against `main` using `.github/pull_request_template.md`. Link the issue if there is one. Report the OpenCode Desktop version, OS, language, checks and limitations. Use the scoped title for a squash merge. Wait for review and passing CI.
 
 ## Release example: 0.1.0 → 0.1.1
 
-- On the release branch update `package.json`, both root version fields in `package-lock.json` and `CHANGELOG.md` (a new `## [0.1.1](…/releases/tag/v0.1.1) — title` section on top). In all ten READMEs update every versioned item: the `Install · v0.1.1` heading, the `github:itsfinidi/opencode-waypoints#v0.1.1` pin, the source ZIP URL and the `git clone --branch v0.1.1` command. Decide whether a note about pinned entries to remove (`@<previous>`, `#v<previous>`) is needed. `tests/guides.test.mjs` requires every versioned item of the guides to name the package's version, so `npm test` fails until all ten are updated. Keep `private: true`. Prepare release notes from this version's changelog section.
+- On the release branch update `package.json`, both root version fields in `package-lock.json`, `version` in `gui/plugin.toml` (then rebuild `gui/`) and `CHANGELOG.md` (a new `## [0.1.1](…/releases/tag/v0.1.1) — title` section on top). In all ten READMEs update every versioned item: the `Install · v0.1.1` heading, the `github:itsfinidi/opencode-waypoints#v0.1.1` pin, the source ZIP URL and the `git clone --branch v0.1.1` command. Decide whether a note about pinned entries to remove (`@<previous>`, `#v<previous>`) is needed. `tests/guides.test.mjs` requires every versioned item of the guides to name the package's version, so `npm test` fails until all ten are updated. Keep `private: true`. Prepare release notes from this version's changelog section.
 - After merge, check out the exact `origin/main` commit that passed all three CI jobs. In a clean checkout run the install and test commands above, require a clean working tree and run `node dev/check.mjs`. Record what was actually tested and what was not.
 - Verify the target SHA, remote and version with the maintainer. Pending CI or missing authorization means **stop before tagging**. Check for an existing local or remote tag; investigate any collision without moving it.
 - From the verified checkout, with release authorization and reviewed notes saved outside the checkout:
@@ -35,9 +35,9 @@ git push origin refs/tags/v0.1.1
 git ls-remote origin 'refs/tags/v0.1.1^{}'
 ```
 
-Compare the returned commit with `git rev-parse HEAD`. Only if identical, build the archive from that checkout with `npm run pack:plugin`, inspect its file list and record its SHA-256. Then run `gh release create v0.1.1 --repo itsfinidi/opencode-waypoints --verify-tag --title "OpenCode Waypoints 0.1.1" --notes-file ../release-notes.md`. Check that the source ZIP includes `package.json`, `dist/gui-experimental.cjs` and `scripts/install.mjs`. In a disposable profile, run `node dev/check.mjs --via github:itsfinidi/opencode-waypoints#v0.1.1`. Verify badges and links; report the URL and SHA.
+Compare the returned commit with `git rev-parse HEAD`. Only if identical, build the archive from that checkout with `npm run pack:plugin`, inspect its file list and record its SHA-256. Then run `gh release create v0.1.1 --repo itsfinidi/opencode-waypoints --verify-tag --title "OpenCode Waypoints 0.1.1" --notes-file ../release-notes.md`. Check that the source ZIP includes `package.json`, `gui/` and `scripts/install.mjs`. In a disposable profile, install `github:itsfinidi/opencode-waypoints#v0.1.1` and check that the strip appears; `node dev/check.mjs` has no `--via github` yet, so say how it was checked. Verify badges and links; report the URL and SHA.
 
-With separate npm authorization, confirm the version is not yet on the registry and publish only the inspected archive, from a neutral folder such as `/tmp/opencode-waypoints-release/`, because npm records the path of the published file in the public metadata: `npm publish ./opencode-waypoints-0.1.1.tgz --access public --ignore-scripts`. npm shows a link that expires in five minutes; a new version may answer 404 for a few minutes after it is accepted, and the `0.0.0-stage` version in the list is npm's own placeholder from the first publication. The maintainer completes any login or 2FA themselves; never ask for codes in chat. Afterwards verify `latest`, compare the registry tarball byte for byte with the local one, and run `node dev/check.mjs --via opencode-waypoints` plus `opencode plugin remove opencode-waypoints` in a disposable profile.
+With separate npm authorization, confirm the version is not yet on the registry and publish only the inspected archive, from a neutral folder such as `/tmp/opencode-waypoints-release/`, because npm records the path of the published file in the public metadata: `npm publish ./opencode-waypoints-0.1.1.tgz --access public --ignore-scripts`. npm shows a link that expires in five minutes; a new version may answer 404 for a few minutes after it is accepted, and the `0.0.0-stage` version in the list is npm's own placeholder from the first publication. The maintainer completes any login or 2FA themselves; never ask for codes in chat. Afterwards verify `latest`, compare the registry tarball byte for byte with the local one, and in a disposable profile install `opencode-waypoints` from the registry, check the consent dialog and the strip (as `node dev/check.mjs --via npm` does with a local registry), then `opencode plugin remove opencode-waypoints`.
 
 The guides on `main` name the npm command and the tag as soon as the release branch merges, so tag, release and publish right after that merge: until then those commands fail.
 

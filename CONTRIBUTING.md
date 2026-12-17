@@ -11,9 +11,10 @@ Fork the repository and create a short branch from `main`, such as
 are numbered or to what is stored in an issue before implementation.
 
 Use Node.js 24 and run `npm ci --ignore-scripts`, then `npm test`.
-Edit `src/`. Commit the generated `dist/gui-experimental.cjs` alongside the
-source it was built from. The build bundles only local modules; `solid-js`,
-`effect` and `@opencode/*` come from the app.
+Edit `src/`. `npm test` rebuilds `gui/init.js` and `gui/locales/*.json` from it
+first: commit them alongside the source they were built from, never edit them
+by hand. `gui/plugin.toml` is written by hand. The build bundles only local
+modules; `@opencode/plugin`, `@opencode/ui` and `@rune/signal` come from the app.
 Use `npm run build:plugin` to rebuild without tests. A script named `build`
 would trigger npm's Git dependency preparation inside OpenCode.
 
@@ -21,26 +22,28 @@ would trigger npm's Git dependency preparation inside OpenCode.
 
 | Folder | What it holds | May depend on |
 | --- | --- | --- |
-| `src/model` | Numbering, marks and the stack of reading points. Pure functions | Nothing: no Solid, DOM or OpenCode packages |
-| `src/source` | The complete list of the user's messages of a session | The session's own client |
-| `src/host` | Everything that relies on OpenCode Desktop's internals | The app's DOM and router |
-| `src/ui` | The strip, squares, preview and mark menu | `model`, `host` types |
-| `src/gui.tsx` | Registration: slot, styles, commands, settings | Everything above |
+| `src/model` | Numbering, marks, days, the window of the strip and the stack of reading points. Pure functions | Nothing: no app, no `@opencode/*`, no `Date.now`, no `Intl` |
+| `src/source` | The complete list of a session's messages, kept current, with retries | A request function, not the app |
+| `src/view` | The strip and its hover texts as the app's `ui` nodes | `model`; tested with a fake `ui` |
+| `src/app` | Everything that uses OpenCode Desktop 2.6's plugin API: services, slots, menus, commands, settings, stores | Everything above |
+| `src/i18n.ts` | Every text the plugin shows, in nine languages | Nothing |
 
 Rules the code must keep:
 
 - The plugin never changes a session. It reads messages and stores its own marks
   and two settings.
-- Nothing may throw or reject into the app. If an internal hook is missing, that
-  part hides.
-- No number is shown before the complete list of the user's messages is known.
-- Every selector and command id of the app lives in `src/host/selectors.ts`.
-- Plugin elements never carry `data-message-id` or `data-timeline-row`, and
-  nothing changes the height of a timeline row.
-- `window.location` and `history` are never written. The anchor is never
-  cleared: the app answers that by going to the end of the session.
-- Message text is written as text only. Only ids that match the strict pattern
-  reach a stylesheet or a link.
+- Nothing may throw or reject into the app. Every callback the app calls goes
+  through `guard` (`src/app/guard.ts`): a part that fails hides itself and
+  **Waypoints: diagnostics** names it.
+- No number is shown before the complete list of the session's messages is
+  known, and never a doubtful one.
+- Marks are never lost silently: a mark goes only when the user removes it, when
+  a fresh complete list shows its message is gone, or when the server answers
+  that its session does not exist.
+- Only `src/app` talks to the app, and only the session's own server is
+  contacted.
+- Message text goes only into `ui.text` content and hover texts, never into
+  keys, ids or node names.
 
 ### Translations
 
@@ -49,52 +52,55 @@ language codes (`br` is Brazilian Portuguese, `zh` is Simplified Chinese). The
 ten guides (`README.md` and `README.<code>.md`) must stay aligned: same
 structure, same commands, same links, and the interface labels they quote must
 match the dictionary. OpenCode has no European Portuguese interface, so
-`README.pt.md` quotes the Brazilian labels. `npm test` checks all of this.
+`README.pt.md` quotes the Brazilian labels. The build writes one
+`gui/locales/<code>.json` per dictionary. The app's own words the guides quote,
+such as **Settings**, are listed in `tests/guides.test.mjs`, as
+`node dev/screenshots.mjs --labels` read them in the app. `npm test` checks all
+of this.
 
 ## Checks in the real app
 
-`node dev/check.mjs` opens OpenCode Desktop with a disposable profile and
-checks the plugin in it. Nothing touches your own profile: the profile has its
-own home, configuration, database and background service on a free port.
+`node dev/check.mjs` runs OpenCode Desktop 2.6 headless, with a disposable
+profile, and checks the plugin in it. Nothing touches your own profile: the
+profile has its own home, configuration, database and background service on a
+free port, and the check compares your own OpenCode folders before and after.
+It prints one line per step, `PASS`, `FAIL` or `SKIP`, then the totals.
 
-- `dev/profile.sh` creates and removes the profile.
+- `dev/real/` starts the app in the profile, on a private headless gnome-shell
+  that never shows on your screen. Its [README](dev/real/README.md) says what it
+  needs and how the profile is kept apart.
 - `dev/mock-provider.mjs` is a fake model provider on loopback, so sessions can
   be seeded without an account or network access.
-- `dev/seed.mjs` creates the sample sessions.
+- `dev/seed.mjs` creates sample sessions in a held profile.
+- `dev/check/` is a second, dev-only plugin. The check drives the app through
+  its own inspection socket and asks this plugin for what only a plugin can
+  read (the routed session, the message being read, slot props).
 - `dev/screenshots.mjs` takes the pictures of the guides from a made-up session
-  (`dev/demo.mjs`), once in English and once in Spanish.
-- `dev/check/` is a second, dev-only plugin. The packaged app refuses a remote
-  debugging port on purpose, so the checks run from inside the window: this
-  plugin acts on what Waypoints draws and writes the result to the profile.
+  (`dev/demo.mjs`), once in English and once in Spanish. With `--labels` it also
+  prints the app's own words the guides quote, in each of its nine languages.
 
-It needs Linux and OpenCode Desktop at `/opt/OpenCode/ai.opencode` (set
-`WAYPOINTS_DESKTOP` for another path). The test window must stay visible on an
-unlocked screen: a window the system is not drawing gets no animation frames
-and the app does not scroll in it, so the check stops with `NOT_DRAWN` instead
-of reporting failures. Gestures are simulated events.
+It needs Linux with GNOME Shell (`gnome-shell --headless`), D-Bus and Python 3
+with PyGObject, and OpenCode Desktop 2.6 at `/usr/bin/opencode`. On its first
+launch in a profile the app downloads its browser engine (about 600 MB) into the
+profile. A full run takes about 8 minutes; `--big` adds a session of 3000
+messages (about 4 more). Gestures are simulated events.
 
-`node dev/check.mjs --via installer`, `--via github:itsfinidi/opencode-waypoints#v<version>`
-and `--via opencode-waypoints --tarball <archive>` first put Waypoints into the
-profile the way a user would (the local installer, a Git specifier, or npm from
-a throwaway local registry that serves the packed archive) and then run the
-same checks on that copy. Report
-what was run in the real app separately from the simulated tests, and say what
-was not checked.
+`node dev/check.mjs --via npm` first packs this checkout, serves the archive
+from a throwaway local registry and installs it with `opencode plugin add`, as a
+user would; then it checks the consent dialog and that the installed copy draws
+the strip. Report what was run in the real app separately from the simulated
+tests, and say what was not checked.
 
-`node dev/check.mjs --days` checks the day lines instead, in one session seeded
-across a whole UTC hour: it waits for that hour (up to 60 minutes) and opens the
-app in the time zone where that hour is midnight, so the screen must stay
-unlocked from the hour on.
-
-Run `node dev/check.mjs` for any change to `src/host/` or `src/gui.tsx`, and
-again after upgrading OpenCode Desktop. Report its result in the pull request.
+Run `node dev/check.mjs` for any change to `src/app/`, `src/source/` or
+`gui/plugin.toml`, and again after upgrading OpenCode Desktop. Report its result
+in the pull request.
 
 ## Native packages
 
 After testing, run `npm run pack:plugin` with Node.js 24 and npm. This builds
 the plugin and packs a temporary directory, leaving the checkout private.
 Inspect `opencode-waypoints-<version>.tgz`: only `package.json`, `README.md`,
-`LICENSE` and `dist/gui-experimental.cjs` belong there. Creating the archive
+`LICENSE` and the files of `gui/` belong there. Creating the archive
 does not publish it. Only the reviewed archive from the tagged commit is
 eligible for a separately authorized npm release. Never publish the checkout.
 
@@ -111,13 +117,13 @@ default one, and stop the service afterwards.
 
 Use a separate profile with sample sessions:
 
-1. Open a long session. Check the numbers on the strip against the messages.
+1. Open a long session. Check the numbers on the strip and under the replies against the messages.
 2. Jump to an old message, then use **↩**. Jump twice to the same message.
-3. Mark two squares, filter with **★**, reload the window and check the marks.
+3. Mark two squares, one from its square and one from the message's menu, filter with **★**, restart the app and check the marks.
 4. Compact the session and check the line and the numbers.
 5. Rewind to an earlier message, redo, then rewind and send something else.
-6. Send a message while the agent is busy and watch the dashed square.
-7. Open the side panel, narrow the window below 768 px, widen it again.
-8. Turn both settings off and on. Turn the plugin off in **Settings → Extensions**.
-9. Repeat the jump with **New timeline** on in **Settings → Experimental**.
+6. Send a message while the agent is busy and watch the dimmed square.
+7. Open the side panel and Settings: the strip stays in its own column.
+8. Turn both switches off and on in **Settings › Waypoints**. Turn the plugin off in **Settings › Extensions**.
+9. Run **Waypoints: go to the strip** and move with the arrow keys.
 10. Run **Waypoints: diagnostics** and read its report.

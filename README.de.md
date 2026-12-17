@@ -11,7 +11,7 @@
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
-  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
+  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.6.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions"><img alt="CI platforms" src="https://img.shields.io/badge/CI-Linux_·_macOS_·_Windows-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/itsfinidi/opencode-waypoints?style=flat-square"></a>
@@ -24,15 +24,15 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.2.1 und ältere Versionen funktionieren nicht in OpenCode Desktop 2.6.** Diese Version der App lädt keine Plugins mehr, die wie Waypoints gebaut sind, deshalb erscheint die Leiste nicht. In OpenCode Desktop 2.5.1 funktionieren sie weiterhin. Eine Version für 2.6 ist in Arbeit.
+> **Waypoints 0.3 braucht OpenCode Desktop 2.6.1 oder neuer.** OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr. Wenn du bei OpenCode Desktop 2.5.1 bleibst, bleib bei Waypoints 0.2.1: Der letzte Teil der Installation weiter unten erklärt, wie.
 
-Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo weit oben? Dieses inoffizielle Plugin für OpenCode Desktop setzt eine Leiste mit nummerierten Quadraten neben die Unterhaltung, eines für jede Nachricht, die du gesendet hast. Klicke auf ein Quadrat, und die Unterhaltung springt zu dieser Nachricht. Dieselbe Nummer steht neben der Nachricht selbst, „die 7“ meint also an beiden Stellen dasselbe. Waypoints liest deine Sitzung nur: Es sendet nichts, macht nichts rückgängig und löscht nichts.
+Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo weit oben? Dieses inoffizielle Plugin für OpenCode Desktop fügt am rechten Rand des Fensters eine Spalte mit nummerierten Quadraten hinzu, eines für jede Nachricht, die du gesendet hast. Klicke auf ein Quadrat, und die Unterhaltung springt zu dieser Nachricht. Unter jeder Antwort nennt **↑ #7** die Nummer der Nachricht, auf die sie antwortet, „die 7“ meint also an beiden Stellen dasselbe. Waypoints liest deine Sitzung nur: Es sendet nichts, macht nichts rückgängig und löscht nichts.
 
-![Eine Sitzung mit der Leiste nummerierter Quadrate links, mit Auslassungspunkten gekürzt, zwei markierten Quadraten und der Vorschau einer Nachricht](docs/screenshots/en.png)
+![Eine Beispielsitzung im dunklen Design mit der Leiste nummerierter Quadrate am rechten Rand des Fensters: oben das Quadrat ↩, drei markierte Quadrate, Auslassungspunkte anstelle von zwei Nachrichten, das Quadrat ★ und ↑ #4 unter einer Antwort](docs/screenshots/en.png)
 
 *Beispielsitzung. Das hervorgehobene Quadrat ist die Nachricht, die gerade gelesen wird; die farbigen Quadrate sind Markierungen.*
 
-## Installation · v0.2.1
+## Installation · v0.3.0
 
 ### Desktop
 
@@ -45,8 +45,10 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (auf diese Version festgelegt)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
 ```
+
+OpenCode Desktop fragt, ob das Plugin aktiviert werden soll, wenn es das Plugin zum ersten Mal lädt, und nach jedem Update erneut. Waypoints fordert keine besonderen Berechtigungen an: Der Dialog nennt nur die Oberfläche und den reinen Lesezugriff, die jedes Plugin hat.
 
 Ersetze zum Deinstallieren `add` durch `remove` im verwendeten Befehl. Der npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst:
 
@@ -58,10 +60,10 @@ Um einen GitHub-Eintrag auf eine neuere Version umzustellen, entferne ihn und f�
 
 ### Lokale Alternative
 
-1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
+1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
 
    ```sh
-   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Führe in diesem Ordner das Installationsprogramm aus (Node.js 24 oder neuer). Prüfe die Vorschau und bestätige.
@@ -84,68 +86,78 @@ Um einen GitHub-Eintrag auf eine neuere Version umzustellen, entferne ihn und f�
    | --- | --- | --- |
    | `/home/alex/tools/opencode-waypoints` | `/Users/alex/tools/opencode-waypoints` | `C:/tools/opencode-waypoints` |
 
-3. Starte OpenCode Desktop neu, falls die Leiste nicht erscheint. Ersetze bei einem Update den alten Pfad, statt zwei Kopien zu laden. Die Plugin-ID lautet `opencode-waypoints`.
+3. Starte OpenCode Desktop neu, wenn die Leiste nicht erscheint, und aktiviere das Plugin, wenn du gefragt wirst. OpenCode Desktop fragt erneut, sobald sich die Dateien in diesem Ordner ändern. Ersetze beim Aktualisieren den alten Pfad, statt zwei Kopien zu laden. Die Plugin-ID ist `opencode-waypoints`.
+
+### OpenCode Desktop 2.5.1
+
+Waypoints 0.3 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
+
+```sh
+opencode plugin add opencode-waypoints@0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+```
 
 ## Verwendung
 
 ### Die Leiste
 
-Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste erscheint links neben der Unterhaltung, vertikal zentriert, die älteste Nachricht oben. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die, die du gerade liest, mit **…** anstelle der übrigen. Klicke auf ein **…** oder drehe das Mausrad über der Leiste, um die verborgenen Nachrichten zu sehen; die Leiste folgt wieder deinem Lesen, sobald du in der Unterhaltung scrollst. Ein **…** zeigt, was es verbirgt: Seine Punkte nehmen die Farben der Markierungen an, eine durchgezogene Linie steht für eine Komprimierung und eine gepunktete für einen neuen Tag. Halte den Zeiger darüber, um zu sehen, wie viele markierte Nachrichten und Komprimierungen darin liegen und, bei einer Sitzung über mehrere Tage, welche Tage es umfasst.
+Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste ist eine schmale Spalte am rechten Rand des Fensters, die älteste Nachricht oben. Sie hat eine eigene Spalte und verdeckt deshalb nie die Unterhaltung, das Seitenpanel oder die Einstellungen. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die, die du gerade liest, mit **…** anstelle der übrigen. Klicke auf ein **…**, um die verborgenen Nachrichten zu sehen; das Mausrad bewegt die Leiste nicht. Die Leiste folgt wieder deinem Lesen, sobald du in der Unterhaltung scrollst. Ein **…** zeigt, was es verbirgt: Seine Punkte nehmen die Farben der Markierungen an, eine durchgezogene Linie steht für eine Komprimierung und eine gepunktete für einen neuen Tag. Halte den Zeiger darüber, um zu sehen, wie viele markierte Nachrichten und Komprimierungen darin liegen und, bei einer Sitzung über mehrere Tage, welche Tage es umfasst.
 
-- **Springen:** Klicke auf ein Quadrat. Die Nachricht rückt an den oberen Rand der Unterhaltung, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Klicke erneut auf das Quadrat oder drücke **Esc**, um einen Sprung abzubrechen, der die Nachricht noch sucht. Auch das Drehen des Mausrads bricht ihn ab.
-- **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich an die Stelle zurück, an der du gelesen hast, auf derselben Höhe. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
-- **Vorschau:** Halte den Zeiger über ein Quadrat, um die Nummer der Nachricht, ihre Uhrzeit, deinen Text und, wenn dieser Teil der Sitzung geladen ist, den Anfang der Antwort zu sehen.
-- **Tastatur:** Die Leiste ist ein einzelner Halt in der Tab-Reihenfolge. Mit den Pfeiltasten, **Home** und **End** wechselst du zwischen den Quadraten, mit **Enter** springst du.
+- **Springen:** Klicke auf ein Quadrat. Die Unterhaltung geht zu dieser Nachricht, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Das Quadrat blinkt, während Waypoints die Nachricht sucht; ist sie nach ein paar Sekunden nicht erreicht, sagt das ein kurzer Hinweis.
+- **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich zum Anfang der Nachricht zurück, die du gelesen hast, nicht an die genaue Stelle auf dem Bildschirm. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
+- **Vorschau:** Halte den Zeiger über ein Quadrat, um als einfachen Text die Nummer der Nachricht, ihre Uhrzeit und den Anfang deiner Nachricht zu sehen, mit ihren Anhängen in einer zweiten Zeile.
+- **Tastatur:** Führe **Waypoints: zur Leiste gehen** in der Befehlspalette aus. Dann wechselst du mit den Pfeiltasten, **Pos1** und **Ende** zwischen den Quadraten und springst mit **Enter**. Waypoints zeichnet selbst einen Ring um das Quadrat, auf dem die Tastatur steht.
 
 ### Nummern
 
 Die Nummer ist die Position der Nachricht unter deinen Nachrichten in dieser Sitzung, beginnend bei 1. Sie ändert sich nicht, wenn älterer Verlauf nachgeladen oder der Kontext komprimiert wird. Wenn du Nachrichten rückgängig machst und etwas anderes sendest, werden die rückgängig gemachten Nachrichten gelöscht und ihre Nummern erneut verwendet.
 
-Nachrichten, die nur Anhänge enthalten, und Nachrichten aus einem `/`-Befehl zählen mit. Shell-Befehle (`!`), Nachrichten, die noch in der Warteschlange stehen, und alles, was die App selbst geschrieben hat, zählen nicht. Eine Nachricht in der Warteschlange erscheint als gestricheltes Quadrat ohne Nummer, bis sie zugestellt ist.
+Unter jeder Antwort sagt **↑ #7**, auf welche deiner Nachrichten sie antwortet. Klicke mit der rechten Maustaste auf eine deiner Nachrichten, und ihr Menü zeigt ihre Nummer, **Nachricht #7**. Eine Nachricht, die nur Anhänge enthält, zählt mit. Eine Nachricht, die noch in der Warteschlange steht, zählt nicht: Sie erscheint als abgeblendetes Quadrat ohne Nummer, bis sie zugestellt ist.
 
 ### Markierungen
 
-Klicke mit der rechten Maustaste auf ein Quadrat oder fokussiere es und drücke die Kontextmenütaste oder **Shift+F10**, und wähle eine von fünf Farben. Das Quadrat und die Nummer an der Nachricht nehmen diese Farbe an. Wähle im selben Menü **Markierung entfernen**, um sie zu löschen. Hat eine Sitzung Markierungen, zeigt ein Quadrat **★** unten in der Leiste nur die markierten Nachrichten; klicke erneut darauf, um alle zu sehen.
+Klicke mit der rechten Maustaste auf ein Quadrat und wähle unter **Markieren** eine von fünf Farben. Klicke in der Unterhaltung mit der rechten Maustaste auf eine deiner Nachrichten und wähle eine Zeile wie **Rot markieren**. Das Quadrat nimmt diese Farbe an. Wähle in einem der beiden Menüs **Markierung entfernen**, um sie zu löschen. Hat eine Sitzung Markierungen, zeigt ein Quadrat **★** unten in der Leiste nur die markierten Nachrichten; klicke erneut darauf, um alle zu sehen.
 
-Markierungen werden pro Sitzung gespeichert und folgen der Nachricht, nicht ihrer Nummer. Sie liegen bei den eigenen Einstellungen von OpenCode Desktop auf diesem Computer und werden nicht in eine abgezweigte Sitzung kopiert.
+Markierungen werden pro Sitzung gespeichert und folgen der Nachricht, nicht ihrer Nummer. OpenCode Desktop speichert sie auf diesem Computer für alle seine Fenster, und sie werden nicht in eine abgezweigte Sitzung kopiert. Markierungen aus Waypoints 0.2 werden nicht in 0.3 übernommen.
 
 ### Komprimierung
 
-Eine kurze Linie zwischen zwei Quadraten zeigt, wo der Kontext komprimiert wurde. Halte den Zeiger darüber, um zu sehen, ob das automatisch oder manuell geschah und wann. Die Komprimierung ändert nie eine Nummer.
+Eine kurze Linie zwischen zwei Quadraten zeigt, wo der Kontext komprimiert wurde. Halte den Zeiger darüber, um zu sehen, ob das automatisch oder manuell geschah und wann. Solange eine Komprimierung läuft, ist ihre Linie abgeblendet. Die Komprimierung ändert nie eine Nummer.
 
 ### Tage
 
-Eine gepunktete Linie zwischen zwei Quadraten zeigt, wo ein neuer Tag beginnt, nach der Uhr dieses Computers. Halte den Zeiger darüber, um das Datum zu sehen. Eine Sitzung, die in einen Tag passt, hat keine.
+Eine gepunktete Linie zwischen zwei Quadraten zeigt, wo ein neuer Tag beginnt, nach der Uhr dieses Computers. Halte den Zeiger darüber, um den Tag zu sehen. Eine Sitzung, die in einen Tag passt, hat keine.
 
 ## Einstellungen und Befehle
 
-In **Einstellungen → Präferenzen**, unter **Waypoints**:
+Öffne **Einstellungen › Waypoints**: Das Zahnrad in der oberen Leiste des Fensters öffnet die Einstellungen (**Strg+,** unter Linux), und **Waypoints** ist eine Seite in ihrer linken Spalte. Sie hat zwei Schalter:
 
 - **Nachrichtenleiste anzeigen**
-- **Nummer an jeder Nachricht anzeigen**
+- **Nummer an jeder Nachricht anzeigen** schaltet **↑ #7** unter den Antworten ein und aus.
 
 In der Befehlspalette:
 
 - **Waypoints: Leiste ein- oder ausblenden**
 - **Waypoints: Zurückgehen**
+- **Waypoints: zur Leiste gehen** setzt die Tastatur auf die Leiste.
 - **Waypoints: Diagnose** zeigt, welche Teile der App das Plugin gefunden hat. Füge den Text einem Fehlerbericht bei.
 
-Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen → Tastenkombinationen** zu.
+Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tastenkombinationen** zu.
 
 ## Was Waypoints nicht tut
 
 - Es ändert nie eine Sitzung. Es sendet nichts, macht nichts rückgängig, zweigt nichts ab und löscht nichts.
 - Es stellt keine eigenen Netzwerkanfragen. Es liest Nachrichten vom OpenCode-Server, zu dem die Sitzung gehört, und sonst nichts.
-- Es zeigt keine Leiste in Sitzungen von Unteragenten, in Fenstern, die schmaler als 768 px sind, und in Sitzungen mit weniger als zwei Nachrichten von dir.
+- Es zeigt in Sitzungen von Unteragenten weder Leiste noch Nummern und in Sitzungen mit weniger als zwei Nachrichten von dir keine Leiste.
 - Es funktioniert nicht im Terminal.
 
 ## Kompatibilität und Grenzen
 
-Geprüft unter Linux mit OpenCode Desktop 2.5.1 und einem Wegwerfprofil: Ein Hilfs-Plugin hat eine Reihe von Prüfungen in der echten App ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat. Sie decken ab: Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, Markierungen, die ein Neuladen überstehen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, Sitzungen von Unteragenten, das Seitenpanel, ein schmales Fenster, beide Einstellungen, das Experiment **Neue Timeline** und das Ausschalten des Plugins. Die Gesten waren simulierte Ereignisse, nicht die Hand eines Menschen. Für alles andere simulieren automatisierte Tests die App.
+Geprüft unter Linux mit OpenCode Desktop 2.6.1 und einem Wegwerfprofil, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastatur, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die Befehle, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten und die Installation des Pakets aus npm mit seinem Zustimmungsdialog. Die Gesten waren simuliert, nicht die Hand eines Menschen. Für alles andere simulieren automatisierte Tests die App.
 
-Nicht geprüft: die Tageslinien und was ein **…** zeigt (beides nur von den automatisierten Tests abgedeckt), der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, helle Themes, Sprachen mit Schreibrichtung von rechts nach links, Remote-Server, abgezweigte Sitzungen und jede andere OpenCode-Version als 2.5.1. Unter Windows und macOS laufen nur die automatisierten Tests.
+Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die Installation aus GitHub und mit dem lokalen Installer sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
 
-OpenCode bietet keinen öffentlichen Weg, zu einer Nachricht zu scrollen oder neben der Unterhaltung zu zeichnen. Für die Leiste, die Nummern und den Sprung verlässt sich Waypoints auf die interne Struktur der App. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App.
+Die Plugin-Schnittstelle von OpenCode Desktop ist noch experimentell, und Waypoints liest die Nachrichten über die eigene API des Servers, die nicht dazugehört. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
 

@@ -11,7 +11,7 @@
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
-  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
+  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.6.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions"><img alt="CI platforms" src="https://img.shields.io/badge/CI-Linux_·_macOS_·_Windows-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/itsfinidi/opencode-waypoints?style=flat-square"></a>
@@ -24,15 +24,15 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.2.1 y las versiones anteriores no funcionan en OpenCode Desktop 2.6.** Esa versión de la app ya no carga plugins hechos como Waypoints, así que la tira no aparece. Siguen funcionando en OpenCode Desktop 2.5.1. Se está preparando una versión para la 2.6.
+> **Waypoints 0.3 necesita OpenCode Desktop 2.6.1 o posterior.** OpenCode Desktop 2.6 ya no carga Waypoints 0.2.1 ni las versiones anteriores. Si sigues en OpenCode Desktop 2.5.1, quédate en Waypoints 0.2.1: la última parte de la instalación, más abajo, explica cómo.
 
-¿Una sesión larga y lo que pediste hace una hora queda muy arriba? Este plugin no oficial para OpenCode Desktop pone junto a la conversación una tira de cuadrados numerados, uno por cada mensaje que enviaste. Pulsa un cuadrado y la conversación salta a ese mensaje. El mismo número aparece junto al propio mensaje, así «el 7» significa lo mismo en los dos sitios. Waypoints solo lee tu sesión: nunca envía, rebobina ni borra nada.
+¿Una sesión larga y lo que pediste hace una hora queda muy arriba? Este plugin no oficial para OpenCode Desktop añade una columna de cuadrados numerados en el borde derecho de la ventana, uno por cada mensaje que enviaste. Pulsa un cuadrado y la conversación salta a ese mensaje. Bajo cada respuesta, **↑ #7** da el número del mensaje al que contesta, así «el 7» significa lo mismo en los dos sitios. Waypoints solo lee tu sesión: nunca envía, rebobina ni borra nada.
 
-![Una sesión con la tira de cuadrados numerados a la izquierda, cortada con puntos suspensivos, dos cuadrados marcados y la vista previa de un mensaje](docs/screenshots/es.png)
+![Una sesión de ejemplo con el tema oscuro y la tira de cuadrados numerados en el borde derecho de la ventana: el cuadrado ↩ arriba, tres cuadrados marcados, unos puntos suspensivos en lugar de dos mensajes, el cuadrado ★ y ↑ #4 bajo una respuesta](docs/screenshots/es.png)
 
 *Sesión de ejemplo. El cuadrado resaltado es el mensaje que se está leyendo; los cuadrados de color son marcas.*
 
-## Instalación · v0.2.1
+## Instalación · v0.3.0
 
 ### Desktop
 
@@ -45,8 +45,10 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (fijado a esta versión)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
 ```
+
+OpenCode Desktop pregunta si quieres activar el plugin la primera vez que lo carga, y otra vez después de cada actualización. Waypoints no pide ningún permiso especial: el diálogo solo enumera la interfaz y el acceso de solo lectura que tiene cualquier plugin.
 
 Para desinstalar, cambia `add` por `remove` en el comando que usaste. La entrada de npm se queda en la versión que instaló hasta que la actualices:
 
@@ -58,10 +60,10 @@ Para pasar una entrada de GitHub a una versión más reciente, quítala y añade
 
 ### Alternativa local
 
-1. Descomprime el [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip) en una carpeta permanente o clona el repositorio. El plugin compilado ya viene incluido. No hace falta instalar nada con npm.
+1. Descomprime el [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip) en una carpeta permanente o clona el repositorio. El plugin compilado ya viene incluido. No hace falta instalar nada con npm.
 
    ```sh
-   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. En esa carpeta, ejecuta el instalador (Node.js 24 o posterior). Revisa la vista previa y confirma.
@@ -84,68 +86,78 @@ Para pasar una entrada de GitHub a una versión más reciente, quítala y añade
    | --- | --- | --- |
    | `/home/alex/tools/opencode-waypoints` | `/Users/alex/tools/opencode-waypoints` | `C:/tools/opencode-waypoints` |
 
-3. Reinicia OpenCode Desktop si la tira no aparece. Para actualizar, sustituye la ruta antigua en vez de cargar dos copias. El ID del plugin es `opencode-waypoints`.
+3. Reinicia OpenCode Desktop si la tira no aparece y activa el plugin cuando te lo pregunte. OpenCode Desktop vuelve a preguntar cada vez que cambian los archivos de esa carpeta. Para actualizar, sustituye la ruta antigua en vez de cargar dos copias. El ID del plugin es `opencode-waypoints`.
+
+### OpenCode Desktop 2.5.1
+
+Waypoints 0.3 no se carga en OpenCode Desktop 2.5.1. Allí, quita cualquier otra entrada de Waypoints, fija la versión 0.2.1 con **uno** de estos comandos y no actualices esa entrada:
+
+```sh
+opencode plugin add opencode-waypoints@0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+```
 
 ## Uso
 
 ### La tira
 
-Abre una sesión en la que hayas enviado al menos dos mensajes. La tira aparece a la izquierda de la conversación, centrada, con el mensaje más antiguo arriba. El cuadrado del mensaje que estás leyendo va resaltado. Una sesión larga se corta como los números de página de una tabla: la tira muestra el primer mensaje, el último y los que rodean al que estás leyendo, con **…** en lugar del resto. Pulsa un **…**, o mueve la rueda sobre la tira, para ver los mensajes que oculta; la tira vuelve a seguir tu lectura cuando desplazas la conversación. Un **…** enseña lo que oculta: sus puntos toman el color de las marcas, una línea maciza indica una compactación y una punteada un cambio de día. Deja el puntero encima para ver cuántos mensajes marcados y compactaciones hay dentro y, en una sesión de varios días, las fechas que abarca.
+Abre una sesión en la que hayas enviado al menos dos mensajes. La tira es una columna estrecha en el borde derecho de la ventana, con el mensaje más antiguo arriba. Tiene su propia columna, así que nunca tapa la conversación, el panel lateral ni los ajustes. El cuadrado del mensaje que estás leyendo va resaltado. Una sesión larga se corta como los números de página de una tabla: la tira muestra el primer mensaje, el último y los que rodean al que estás leyendo, con **…** en lugar del resto. Pulsa un **…** para ver los mensajes que oculta; la rueda del ratón no mueve la tira. La tira vuelve a seguir tu lectura cuando desplazas la conversación. Un **…** enseña lo que oculta: sus puntos toman el color de las marcas, una línea maciza indica una compactación y una punteada un cambio de día. Deja el puntero encima para ver cuántos mensajes marcados y compactaciones hay dentro y, en una sesión de varios días, las fechas que abarca.
 
-- **Saltar:** Pulsa un cuadrado. El mensaje sube al principio de la conversación, aunque esté muy atrás en un historial que aún no se había cargado. Pulsa otra vez el cuadrado, o **Esc**, para cancelar un salto que sigue buscando el mensaje. Mover la rueda también lo cancela.
-- **Volver:** Tras un salto aparece un cuadrado **↩** al principio de la tira. Te devuelve al punto donde estabas leyendo, a la misma altura. Recuerda los últimos 20 saltos de cada sesión hasta que cierras la ventana.
-- **Vista previa:** Deja el puntero sobre un cuadrado para ver el número del mensaje, su hora, tu texto y, cuando esa parte de la sesión está cargada, el inicio de la respuesta.
-- **Teclado:** La tira es una sola parada en el orden de tabulación. Usa las flechas, **Home** y **End** para moverte entre cuadrados y **Enter** para saltar.
+- **Saltar:** Pulsa un cuadrado. La conversación va a ese mensaje, aunque esté muy atrás en un historial que aún no se había cargado. El cuadrado parpadea mientras Waypoints busca el mensaje; si no lo alcanza en unos segundos, un aviso breve lo dice.
+- **Volver:** Tras un salto aparece un cuadrado **↩** al principio de la tira. Te devuelve al inicio del mensaje que estabas leyendo, no al punto exacto de la pantalla. Recuerda los últimos 20 saltos de cada sesión hasta que cierras la ventana.
+- **Vista previa:** Deja el puntero sobre un cuadrado para ver, en texto simple, el número del mensaje, su hora y el principio de tu mensaje, con sus adjuntos en una segunda línea.
+- **Teclado:** Ejecuta **Waypoints: ir a la tira** desde la paleta de comandos. Después usa las flechas, **Inicio** y **Fin** para moverte entre cuadrados y **Enter** para saltar. Waypoints dibuja su propio aro alrededor del cuadrado en el que está el teclado.
 
 ### Números
 
 El número es la posición del mensaje entre los tuyos en esa sesión, empezando en 1. No cambia cuando se carga historial más antiguo ni cuando se compacta el contexto. Si rebobinas y envías otra cosa, los mensajes rebobinados se borran y sus números se vuelven a usar.
 
-Cuentan los mensajes que solo llevan adjuntos y los que vienen de un comando `/`. No cuentan las órdenes de consola (`!`), los mensajes que siguen esperando en la cola ni lo que la app escribe por su cuenta. Un mensaje en cola se muestra como un cuadrado punteado sin número hasta que se entrega.
+Bajo cada respuesta, **↑ #7** dice a cuál de tus mensajes contesta. Haz clic derecho en uno de tus mensajes y su menú muestra su número, **Mensaje #7**. Un mensaje que solo lleva adjuntos cuenta. Uno que sigue esperando en la cola no: se muestra como un cuadrado atenuado sin número hasta que se entrega.
 
 ### Marcas
 
-Haz clic derecho en un cuadrado, o ponle el foco y pulsa la tecla de menú contextual o **Shift+F10**, y elige uno de los cinco colores. El cuadrado y el número del mensaje toman ese color. Elige **Quitar marca** en el mismo menú para borrarla. Cuando una sesión tiene marcas, un cuadrado **★** al final de la tira muestra solo los mensajes marcados; púlsalo otra vez para verlos todos.
+Haz clic derecho en un cuadrado y elige uno de los cinco colores en **Marcar**. En la conversación, haz clic derecho en uno de tus mensajes y elige una fila como **Marcar en rojo**. El cuadrado toma ese color. Elige **Quitar marca** en cualquiera de los dos menús para borrarla. Cuando una sesión tiene marcas, un cuadrado **★** al final de la tira muestra solo los mensajes marcados; púlsalo otra vez para verlos todos.
 
-Las marcas se guardan por sesión y siguen al mensaje, no a su número. Se almacenan con los ajustes propios de OpenCode Desktop en este equipo y no se copian a una sesión bifurcada.
+Las marcas se guardan por sesión y siguen al mensaje, no a su número. OpenCode Desktop las almacena en este equipo para todas sus ventanas, y no se copian a una sesión bifurcada. Las marcas hechas con Waypoints 0.2 no pasan a la 0.3.
 
 ### Compactación
 
-Una línea corta entre dos cuadrados muestra dónde se compactó el contexto. Deja el puntero sobre ella para ver si fue automática o manual, y cuándo. La compactación nunca cambia un número.
+Una línea corta entre dos cuadrados muestra dónde se compactó el contexto. Deja el puntero sobre ella para ver si fue automática o manual, y cuándo. Mientras una compactación está en marcha, su línea se ve atenuada. La compactación nunca cambia un número.
 
 ### Días
 
-Una línea punteada entre dos cuadrados indica dónde empieza un día nuevo, según el reloj de este ordenador. Deja el puntero encima para ver la fecha. Una sesión que cabe en un día no tiene ninguna.
+Una línea punteada entre dos cuadrados indica dónde empieza un día nuevo, según el reloj de este ordenador. Deja el puntero encima para ver el día. Una sesión que cabe en un día no tiene ninguna.
 
 ## Ajustes y comandos
 
-En **Ajustes → Preferencias**, dentro de **Waypoints**:
+Abre **Ajustes › Waypoints**: el engranaje de la barra superior de la ventana abre los ajustes (**Ctrl+,** en Linux), y **Waypoints** es una página de su columna izquierda. Tiene dos interruptores:
 
 - **Mostrar la tira de mensajes**
-- **Mostrar el número en cada mensaje**
+- **Mostrar el número en cada mensaje** enciende y apaga **↑ #7** bajo las respuestas.
 
 En la paleta de comandos:
 
 - **Waypoints: mostrar u ocultar la tira**
 - **Waypoints: volver**
+- **Waypoints: ir a la tira** lleva el teclado a la tira.
 - **Waypoints: diagnóstico** muestra qué partes de la app ha encontrado el plugin. Incluye su texto al informar de un error.
 
-Ningún comando tiene atajo. Asígnale uno en **Ajustes → Atajos**.
+Ningún comando tiene atajo. Asígnale uno en **Ajustes › Atajos**.
 
 ## Lo que Waypoints no hace
 
 - Nunca cambia una sesión. No envía, rebobina, bifurca ni borra nada.
 - No hace peticiones de red propias. Lee los mensajes del servidor de OpenCode al que pertenece la sesión y nada más.
-- No muestra la tira en sesiones de subagente, en ventanas de menos de 768 px de ancho ni en sesiones con menos de dos mensajes tuyos.
+- No muestra ni la tira ni números en sesiones de subagente, ni la tira en sesiones con menos de dos mensajes tuyos.
 - No funciona en la terminal.
 
 ## Compatibilidad y límites
 
-Comprobado en Linux con OpenCode Desktop 2.5.1 y un perfil desechable: un plugin auxiliar ejecutó una serie de comprobaciones dentro de la app real, con sesiones de ejemplo respondidas por un modelo falso. Cubren saltar a mensajes cargados y sin cargar, saltar dos veces al mismo mensaje, volver, marcas que sobreviven a una recarga, compactación, rebobinar y enviar de nuevo, mensajes en cola, sesiones de subagente, el panel lateral, una ventana estrecha, los dos ajustes, el experimento **Nueva cronología** y desactivar el plugin. Los gestos fueron eventos simulados, no la mano de una persona. Para todo lo demás, las pruebas automáticas simulan la app.
+Comprobado en Linux con OpenCode Desktop 2.6.1 y un perfil desechable, con sesiones de ejemplo respondidas por un modelo falso: un plugin auxiliar y la interfaz de inspección de la propia app ejecutaron una serie de comprobaciones dentro de la app real. Cubren la tira junto al panel lateral y los ajustes, saltar a mensajes cargados y sin cargar, saltar dos veces al mismo mensaje, volver, el teclado, marcas desde los dos menús y tras un reinicio, el filtro **★**, **↑ #7** bajo las respuestas, compactación, rebobinar y enviar de nuevo, mensajes en cola, un mensaje con solo un adjunto, sesiones de subagente, dos días en una sesión, cambiar de sesión deprisa, los dos interruptores, los comandos, los temas claro y oscuro, el desplazamiento fluido en sesiones de 230 y 3000 mensajes, e instalar el paquete desde npm con su diálogo de permiso. Los gestos fueron simulados, no la mano de una persona. Para todo lo demás, las pruebas automáticas simulan la app.
 
-Sin comprobar: las líneas de día y lo que enseña un **…** (que solo cubren las pruebas automáticas), el uso diario en un perfil real, sesiones respondidas por un modelo real, Windows, macOS, temas claros, idiomas de derecha a izquierda, servidores remotos, sesiones bifurcadas y cualquier versión de OpenCode distinta de la 2.5.1. En Windows y macOS solo se ejecutan las pruebas automáticas.
+Sin comprobar: el uso diario en un perfil real, sesiones respondidas por un modelo real, Windows, macOS, varios servidores, idiomas de derecha a izquierda, sesiones bifurcadas, las instalaciones desde GitHub y con el instalador local, y temas distintos del claro y el oscuro propios de la app. En Windows y macOS solo se ejecutan las pruebas automáticas.
 
-OpenCode no ofrece una forma pública de desplazarse a un mensaje ni de dibujar junto a la conversación. Waypoints depende de la estructura interna de la app para la tira, los números y el salto. Tras una actualización de OpenCode puede dejar de funcionar alguna parte: esa parte se oculta, el resto sigue funcionando y **Waypoints: diagnóstico** dice cuál es. La interfaz del plugin está en inglés, español, francés, alemán, italiano, portugués (Brasil), chino simplificado, japonés y coreano, y sigue el idioma de la app.
+La interfaz de plugins de OpenCode Desktop sigue siendo experimental, y Waypoints lee los mensajes con la API del propio servidor, que no forma parte de ella. Tras una actualización de OpenCode puede dejar de funcionar alguna parte: esa parte se oculta, el resto sigue funcionando y **Waypoints: diagnóstico** dice cuál es. La interfaz del plugin está en inglés, español, francés, alemán, italiano, portugués (Brasil), chino simplificado, japonés y coreano, y sigue el idioma de la app.
 
 [API de Desktop](https://opencode.ai/docs/build/plugins/gui/)
 
