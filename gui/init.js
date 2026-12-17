@@ -1186,6 +1186,7 @@ function dotted(ui2, width) {
 var CHECK_SECONDS = 0.25;
 var RETRY_SECONDS = 1.5;
 var MAX_SCROLLS = 3;
+var SETTLE_SECONDS = 0.5;
 var GIVE_UP_SECONDS = 6;
 var EPSILON = 1e-9;
 function createJumper(deps) {
@@ -1217,7 +1218,14 @@ function createJumper(deps) {
     try {
       current.elapsed += CHECK_SECONDS;
       current.sinceScroll += CHECK_SECONDS;
-      if (deps.loaded(current.sessionID, current.messageID) || deps.active() === current.messageID) return end(false);
+      if (deps.active() === current.messageID) return end(false);
+      if (deps.loaded(current.sessionID, current.messageID)) {
+        if (current.sinceScroll < SETTLE_SECONDS - EPSILON) return wait(current);
+        if (current.corrected || current.scrolls >= MAX_SCROLLS) return end(false);
+        current.corrected = true;
+        scroll(current);
+        return wait(current);
+      }
       if (current.elapsed >= GIVE_UP_SECONDS - EPSILON) return end(true);
       if (current.sinceScroll >= RETRY_SECONDS - EPSILON && current.scrolls < MAX_SCROLLS) scroll(current);
       wait(current);
@@ -1228,7 +1236,7 @@ function createJumper(deps) {
   return {
     jump(sessionID, messageID, number) {
       end(false);
-      const current = { sessionID, messageID, number, scrolls: 0, elapsed: 0, sinceScroll: 0 };
+      const current = { sessionID, messageID, number, scrolls: 0, elapsed: 0, sinceScroll: 0, corrected: false };
       run = current;
       try {
         scroll(current);
@@ -1265,7 +1273,7 @@ function addRail(ctx, deps) {
   const jumper = createJumper({
     scroll: (sessionID, messageID) => guard("rail.scroll", () => timeline.ScrollToMessage(sessionID, messageID, { highlight: true }) === true, false),
     loaded: (sessionID, messageID) => guard("rail.turns", () => (timeline.Turns(sessionID) ?? []).some((turn) => turn?.messageId === messageID), false),
-    active: () => guard("rail.active", () => timeline.ActiveMessage() ?? void 0, void 0),
+    active: () => userOf(guard("rail.active", () => timeline.ActiveMessage() ?? void 0, void 0)),
     delay: deps.delay,
     toast,
     texts,

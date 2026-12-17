@@ -9,14 +9,19 @@ import { byKey, fakeTexts, node } from "./fixtures/ui"
 const SESSION = "ses_sampleA000000000000000"
 const OTHER = "ses_sampleB000000000000000"
 
-/** A jumper over a timeline that loads the message after `landsOn` calls to `scroll` (never for 0). */
-function jumper(landsOn: number) {
+/**
+ * A jumper over a timeline that loads the message after `landsOn` calls to `scroll` (never for
+ * 0), and reads it from the call `readsOn` on (by default when it lands; never for 0). Before
+ * that, the app reads the message just above it.
+ */
+function jumper(landsOn: number, readsOn = landsOn) {
   const clock = fakeClock()
   let calls = 0
+  let target: string | undefined
   const deps = {
-    scroll: vi.fn(() => (calls++, true)),
+    scroll: vi.fn((_session: string, message: string) => (calls++, (target = message), true)),
     loaded: vi.fn(() => landsOn > 0 && calls >= landsOn),
-    active: () => undefined,
+    active: () => (readsOn > 0 && calls >= readsOn ? target : calls > 0 ? msgID(6) : undefined),
     delay: (seconds: number, fn: () => void) => clock.task.delay(seconds, fn),
     toast: vi.fn(),
     texts: fakeTexts(),
@@ -48,6 +53,37 @@ test("a far jump calls scroll twice and succeeds", async () => {
   await clock.advance(10)
   expect(deps.scroll).toHaveBeenCalledTimes(2)
   expect(jumps.seeking()).toBeUndefined()
+  expect(deps.toast).not.toHaveBeenCalled()
+  expect(clock.pending()).toBe(0)
+})
+
+test("a loaded message the app stops one short of gets one more scroll", async () => {
+  // OpenCode Desktop 2.6.1: the first ScrollToMessage leaves the message 64 pt down and the app
+  // reads the reply above it; a second call puts it on top.
+  const { clock, deps, jumps } = jumper(1, 2)
+  jumps.jump(SESSION, msgID(7), 7)
+  await clock.advance(0.25)
+  expect(deps.scroll).toHaveBeenCalledTimes(1)
+  expect(jumps.seeking()).toBe(7)
+  await clock.advance(0.25)
+  expect(deps.scroll).toHaveBeenCalledTimes(2)
+  expect(deps.scroll).toHaveBeenLastCalledWith(SESSION, msgID(7))
+  await clock.advance(0.25)
+  expect(jumps.seeking()).toBeUndefined()
+  await clock.advance(10)
+  expect(deps.scroll).toHaveBeenCalledTimes(2)
+  expect(deps.toast).not.toHaveBeenCalled()
+  expect(clock.pending()).toBe(0)
+})
+
+test("a loaded message the app never puts on top (the last screenful) ends quietly after one more scroll", async () => {
+  const { clock, deps, jumps } = jumper(1, 0)
+  jumps.jump(SESSION, msgID(7), 7)
+  await clock.advance(1)
+  expect(deps.scroll).toHaveBeenCalledTimes(2)
+  expect(jumps.seeking()).toBeUndefined()
+  await clock.advance(30)
+  expect(deps.scroll).toHaveBeenCalledTimes(2)
   expect(deps.toast).not.toHaveBeenCalled()
   expect(clock.pending()).toBe(0)
 })

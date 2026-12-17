@@ -70,7 +70,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const jumper = createJumper({
     scroll: (sessionID, messageID) => guard("rail.scroll", () => timeline.ScrollToMessage(sessionID, messageID, { highlight: true }) === true, false),
     loaded: (sessionID, messageID) => guard("rail.turns", () => (timeline.Turns(sessionID) ?? []).some((turn) => turn?.messageId === messageID), false),
-    active: () => guard("rail.active", () => timeline.ActiveMessage() ?? undefined, undefined),
+    active: () => userOf(guard("rail.active", () => timeline.ActiveMessage() ?? undefined, undefined)),
     delay: deps.delay,
     toast,
     texts,

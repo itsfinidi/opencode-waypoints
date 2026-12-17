@@ -117,6 +117,31 @@ test("back returns to the message being read", async () => {
   expect(byKey(draw(fake)!, "back:off")).toBeDefined()
 })
 
+test("a loaded square the app stops one short of: one more scroll, that square selected, and pressing it again adds no way back", async () => {
+  // OpenCode Desktop 2.6.1: the first ScrollToMessage on a loaded message reads the reply above it.
+  const fake = await shown(30)
+  fake.loadTurns(SESSION, Array.from({ length: 30 }, (_, i) => msgID(i + 1)))
+  fake.read(msgID(25, "a"))
+  let calls = 0
+  fake.services.Timeline.ScrollToMessage.mockImplementation((_session: string, message: string) => {
+    const number = Number(/msg_0*(\d+)u/.exec(message)![1])
+    const reads = ++calls === 1 ? msgID(number - 1, "a") : message
+    fake.clock.task.delay(0.1, () => fake.read(reads))
+    return true
+  })
+  byKey(draw(fake)!, square(23))!.props.onPress({ kind: "press" })
+  await fake.clock.advance(2)
+  expect(fake.services.Timeline.ScrollToMessage).toHaveBeenCalledTimes(2)
+  expect(fake.services.Timeline.ScrollToMessage).toHaveBeenLastCalledWith(SESSION, msgID(23), { highlight: true })
+  expect(byKey(draw(fake)!, square(23))!.props.selected).toBe(true)
+  // The same square again: already there, nothing to remember.
+  byKey(draw(fake)!, square(23))!.props.onPress({ kind: "press" })
+  await fake.clock.advance(2)
+  byKey(draw(fake)!, "back:on")!.props.onPress({ kind: "press" })
+  expect(fake.services.Timeline.ScrollToMessage).toHaveBeenLastCalledWith(SESSION, msgID(25), { highlight: true })
+  expect(byKey(draw(fake)!, "back:off")).toBeDefined()
+})
+
 test("back goes to the end when nothing was being read", async () => {
   const fake = await shown(30)
   byKey(draw(fake)!, square(1))!.props.onPress({ kind: "press" })
