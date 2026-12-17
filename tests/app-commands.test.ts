@@ -117,3 +117,15 @@ test("diagnose names a part that failed, without its text", async () => {
   expect(body).toContain("command.focus: Error: failed")
   expect(body).not.toContain("SECRET")
 })
+
+test("diagnose names why the list failed, as a fixed word", async () => {
+  const fake = await shown()
+  fake.server.RequestAsync.mockImplementation(async (_method, path) => ({ text: "", ok: false, status: 0, error: `GET ${path}: SECRET: http status: 500` }))
+  fake.services.Server.Connected.emit(true)
+  await fake.clock.flush()
+  command(fake, "diagnose").run()
+  await fake.clock.flush()
+  const body = (fake.services.Dialog.AlertAsync.mock.calls[0]![0] as { body: string }).body
+  expect(body.split("\n")[2]).toBe(`Message list: failed · ${SESSION} · list`)
+  expect(body).not.toContain("SECRET")
+})

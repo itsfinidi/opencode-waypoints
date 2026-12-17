@@ -14,6 +14,13 @@ var SessionGone = class extends Error {
     this.name = "SessionGone";
   }
 };
+var SourceFailure = class extends Error {
+  constructor(kind, message) {
+    super(message);
+    __publicField(this, "kind", kind);
+    this.name = "SourceFailure";
+  }
+};
 var Cancelled = class extends Error {
   constructor() {
     super("Cancelled");
@@ -41,20 +48,20 @@ async function fetchAll(request, sessionID, cancelled) {
     const path = cursor === void 0 ? base : `${base}&cursor=${encodeURIComponent(cursor)}`;
     const response = await request(path);
     if (cancelled()) throw new Cancelled();
-    if (!response.ok) throw new Error(`The message list failed: ${response.error ?? `status ${response.status}`}`);
+    if (!response.ok) throw new SourceFailure("list", `The message list failed: ${response.error ?? `status ${response.status}`}`);
     const body = shape(response.json);
     const data = body?.data;
-    if (!Array.isArray(data)) throw new Error("The message list answered without a list");
+    if (!Array.isArray(data)) throw new SourceFailure("shape", "The message list answered without a list");
     const next = shape(body?.cursor)?.next;
     if (next === void 0 || next === null) return oldestFirst([...newestFirst, ...data]);
-    if (typeof next !== "string") throw new Error("The server sent a message cursor that is not text");
-    if (data.length === 0) throw new Error("The server sent an empty page of messages with a cursor to more");
+    if (typeof next !== "string") throw new SourceFailure("pages", "The server sent a message cursor that is not text");
+    if (data.length === 0) throw new SourceFailure("pages", "The server sent an empty page of messages with a cursor to more");
     newestFirst.push(...data);
-    if (cursors.has(next)) throw new Error("The server repeated a message cursor; the list would be incomplete");
+    if (cursors.has(next)) throw new SourceFailure("pages", "The server repeated a message cursor; the list would be incomplete");
     cursors.add(next);
     cursor = next;
   }
-  throw new Error(`The session has more than ${MAX_PAGES} pages of messages`);
+  throw new SourceFailure("too-many", `The session has more than ${MAX_PAGES} pages of messages`);
 }
 function oldestFirst(newestFirst) {
   const seen = /* @__PURE__ */ new Set();
@@ -303,6 +310,7 @@ function modelInput(messages, facts) {
 var COALESCE_SECONDS = 0.3;
 var BACKOFF_SECONDS = [1, 2, 4, 8, 16, 30];
 var IDLE = { status: "idle" };
+var causeOf = (error, fallback) => error instanceof SourceFailure ? error.kind : fallback;
 function createFeed(deps) {
   let state = IDLE;
   let generation = 0;
@@ -341,7 +349,7 @@ function createFeed(deps) {
     stop(retry);
     coalesce = retry = void 0;
   };
-  const fetching = () => state.status === "loading" || state.status === "ready" ? state.sessionID : void 0;
+  const fetching = () => state.status === "loading" || state.status === "ready" || state.status === "failed" && state.retryIn === void 0 ? state.sessionID : void 0;
   function reset() {
     generation++;
     stopTimers();
@@ -368,7 +376,8 @@ function createFeed(deps) {
         again = false;
         return set({ status: "gone", sessionID });
       }
-      if (list.status !== "fulfilled" || read.status !== "fulfilled" || read.value === void 0) return fail(sessionID, gen);
+      if (list.status === "rejected") return fail(sessionID, gen, causeOf(list.reason, "list"));
+      if (read.status === "rejected" || read.value === void 0) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts");
       const model = buildModel(modelInput(list.value, read.value));
       const answers = answerNumbers(list.value, model.numbers);
       const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
@@ -376,14 +385,15 @@ function createFeed(deps) {
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
     } catch {
-      if (live()) fail(sessionID, gen);
+      if (live()) fail(sessionID, gen, "other");
     }
   }
-  function fail(sessionID, gen) {
+  function fail(sessionID, gen, cause) {
     running = again = false;
+    if (cause === "too-many") return set({ status: "failed", sessionID, cause });
     const retryIn = BACKOFF_SECONDS[Math.min(failures, BACKOFF_SECONDS.length - 1)];
     failures++;
-    set({ status: "failed", sessionID, retryIn });
+    set({ status: "failed", sessionID, cause, retryIn });
     if (closed || gen !== generation) return;
     retry = later(retryIn, () => {
       if (closed || gen !== generation) return;
@@ -550,7 +560,12 @@ function diagnoseLines(ctx, deps, t) {
   };
   const none = t("diagnose.none");
   const state = deps.feed.state();
-  const feed = [state.status, ...state.status === "idle" ? [] : [state.sessionID], ...state.status === "ready" ? [String(state.model.count)] : []];
+  const feed = [
+    state.status,
+    ...state.status === "idle" ? [] : [state.sessionID],
+    ...state.status === "ready" ? [String(state.model.count)] : [],
+    ...state.status === "failed" ? [state.cause] : []
+  ];
   const found = [...problems()].map(([part, error]) => `${part}: ${error}`);
   const parts = deps.parts.names();
   return [
@@ -682,10 +697,11 @@ function sessionFacts(request) {
     const path = `/api/session/${encodeURIComponent(sessionID)}`;
     const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)]);
     if (isGone(session, sessionID)) throw new SessionGone(sessionID);
-    if (!session.ok || !inbox.ok) return void 0;
+    if (!session.ok || !inbox.ok) throw new SourceFailure("facts", "The session's details or its inbox failed");
     const data = shape(session.json)?.data;
-    if (shape(data)?.id !== sessionID) return void 0;
-    return readFacts(data, shape(inbox.json)?.data);
+    const facts = shape(data)?.id === sessionID ? readFacts(data, shape(inbox.json)?.data) : void 0;
+    if (facts === void 0) throw new SourceFailure("shape", "The session's details or its inbox are not what the server sends");
+    return facts;
   };
 }
 

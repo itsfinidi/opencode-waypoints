@@ -26,7 +26,13 @@ export function diagnoseLines(ctx: WindowContext, deps: DiagnoseDeps, t: (key: s
   }
   const none = t("diagnose.none")
   const state = deps.feed.state()
-  const feed = [state.status, ...(state.status === "idle" ? [] : [state.sessionID]), ...(state.status === "ready" ? [String(state.model.count)] : [])]
+  // A failure shows its fixed cause word (list, pages, shape, facts, too-many, other), never a server's text.
+  const feed = [
+    state.status,
+    ...(state.status === "idle" ? [] : [state.sessionID]),
+    ...(state.status === "ready" ? [String(state.model.count)] : []),
+    ...(state.status === "failed" ? [state.cause] : []),
+  ]
   const found = [...problems()].map(([part, error]) => `${part}: ${error}`)
   const parts = deps.parts.names()
   return [

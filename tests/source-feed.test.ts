@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { createFeed, type FeedState } from "../src/source/feed"
 import type { SessionFacts } from "../src/source/facts"
-import { SessionGone, type Request } from "../src/source/messages"
+import { MAX_PAGES, SessionGone, SourceFailure, type Request } from "../src/source/messages"
 import { assistant, gone, messageServer, msgID, transcript, unreachable, user } from "./fixtures/api"
 
 const A = "ses_sampleA000000000000000"
@@ -212,7 +212,7 @@ test("failed refresh keeps marks and hides numbers", async () => {
   feed.refresh()
   time.fire()
   await settle()
-  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "list", retryIn: 1 })
   expect("existing" in feed.state()).toBe(false)
 })
 
@@ -221,7 +221,7 @@ test("a list that fails half-way is a failure, never a partial ready", async () 
   const { feed } = setup({ request: (path) => (path.includes("cursor=") ? Promise.resolve(unreachable(path)) : server.request(path)) })
   feed.open(A)
   await settle()
-  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "list", retryIn: 1 })
 })
 
 test("retries back off 1 2 4 8 16 30 30", async () => {
@@ -234,7 +234,7 @@ test("retries back off 1 2 4 8 16 30 30", async () => {
     const state = feed.state()
     if (state.status !== "failed") throw new Error(`Expected a failed state, got ${state.status}`)
     expect(time.pending().map((timer) => timer.seconds)).toEqual([state.retryIn])
-    waits.push(state.retryIn)
+    waits.push(state.retryIn!)
     time.fire()
     await settle()
   }
@@ -259,7 +259,7 @@ test("backoff starts over after a success", async () => {
   feed.refresh()
   time.fire()
   await settle()
-  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "list", retryIn: 1 })
 })
 
 test("a refresh while failed waits for the retry", async () => {
@@ -295,7 +295,7 @@ test("facts undefined is a failure", async () => {
   const { feed, time } = setup({ facts: async () => undefined })
   feed.open(A)
   await settle()
-  expect(feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "facts", retryIn: 1 })
   expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
 })
 
@@ -309,8 +309,8 @@ test("facts that reject or throw are a failure", async () => {
   })
   throwing.feed.open(A)
   await settle()
-  expect(rejecting.feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
-  expect(throwing.feed.state()).toEqual({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(rejecting.feed.state()).toEqual({ status: "failed", sessionID: A, cause: "facts", retryIn: 1 })
+  expect(throwing.feed.state()).toEqual({ status: "failed", sessionID: A, cause: "facts", retryIn: 1 })
 })
 
 test("open cancels the timers of the session before", async () => {
@@ -403,6 +403,45 @@ test("every request of a generation goes to the server it was opened with", asyn
   await settle()
   expect(ready(feed.state()).sessionID).toBe(A)
   expect(new Set([...routes, ...factRoutes])).toEqual(new Set(["plugin:two"]))
+})
+
+test("each failure names its cause, a fixed word and never the server's text", async () => {
+  const page = (data: unknown[], next?: unknown) => ({ ok: true, status: 200, json: { data, cursor: next === undefined ? {} : { next } } })
+  const cases: [string, Parameters<typeof setup>[0]][] = [
+    ["list", { request: async (path) => unreachable(path) }],
+    ["shape", { request: async () => ({ ok: true, status: 200, json: { data: "Sample" } }) }],
+    ["pages", { request: async () => page([user(msgID(1), 1)], "same") }],
+    ["pages", { request: async (path) => (path.includes("cursor=") ? page([], "more") : page([user(msgID(1), 1)], "more")) }],
+    ["facts", { facts: async () => Promise.reject(new SourceFailure("facts", "GET /api/session: Sample error")) }],
+    ["shape", { facts: async () => Promise.reject(new SourceFailure("shape", "Sample")) }],
+    ["facts", { facts: async () => undefined }],
+  ]
+  for (const [cause, options] of cases) {
+    const { feed } = setup(options)
+    feed.open(A)
+    await settle()
+    await settle()
+    expect(feed.state(), cause).toMatchObject({ status: "failed", sessionID: A, cause })
+  }
+})
+
+test("too many pages is a failure that waits for the next refresh instead of retrying", async () => {
+  let calls = 0
+  const request: Request = async () => (calls++, { ok: true, status: 200, json: { data: [user(msgID(calls), calls)], cursor: { next: `c${calls}` } } })
+  const { feed, time } = setup({ request })
+  feed.open(A)
+  for (let round = 0; round < 5; round++) await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "too-many" })
+  expect(calls).toBe(MAX_PAGES)
+  expect(time.pending()).toEqual([])
+  // An event-driven refresh still runs, once.
+  feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
+  time.fire()
+  for (let round = 0; round < 5; round++) await settle()
+  expect(calls).toBe(2 * MAX_PAGES)
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "too-many" })
+  expect(time.pending()).toEqual([])
 })
 
 test("ready lets marks on the inbox's prompts stay", async () => {

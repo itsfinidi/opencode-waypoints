@@ -3,7 +3,7 @@ import { markKey } from "../model/marks"
 import type { MessageID, Model } from "../model/types"
 import type { Feed } from "../source/feed"
 import { readFacts, type SessionFacts } from "../source/facts"
-import { isGone, safeID, SessionGone, shape, type Request } from "../source/messages"
+import { isGone, safeID, SessionGone, shape, SourceFailure, type Request } from "../source/messages"
 import { guard } from "./guard"
 
 /** A session the window routes: its id and the key of its own server (`local` for the app's). */
@@ -151,8 +151,9 @@ export function serverRequest(server: ServerService, key: string | undefined): R
 }
 
 /**
- * The facts of exactly `sessionID`: its session and its inbox. Undefined when either cannot be
- * read or the session answered is another one; `SessionGone` when the server says it is gone.
+ * The facts of exactly `sessionID`: its session and its inbox. Rejects with `SourceFailure` when
+ * either cannot be read (`facts`) or is not what the server sends, another session included
+ * (`shape`); with `SessionGone` when the server says the session is gone.
  */
 export function sessionFacts(request: Request): (sessionID: string) => Promise<SessionFacts | undefined> {
   return async (sessionID) => {
@@ -160,9 +161,10 @@ export function sessionFacts(request: Request): (sessionID: string) => Promise<S
     const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)])
     // Only this answer may say the session is gone; the inbox's 404 is a failure.
     if (isGone(session, sessionID)) throw new SessionGone(sessionID)
-    if (!session.ok || !inbox.ok) return undefined
+    if (!session.ok || !inbox.ok) throw new SourceFailure("facts", "The session's details or its inbox failed")
     const data = shape(session.json)?.data
-    if (shape(data)?.id !== sessionID) return undefined
-    return readFacts(data, shape(inbox.json)?.data)
+    const facts = shape(data)?.id === sessionID ? readFacts(data, shape(inbox.json)?.data) : undefined
+    if (facts === undefined) throw new SourceFailure("shape", "The session's details or its inbox are not what the server sends")
+    return facts
   }
 }

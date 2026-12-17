@@ -17,6 +17,26 @@ export class SessionGone extends Error {
   }
 }
 
+/**
+ * Why a session could not be read, as `diagnose` shows it: a fixed word, never a server's text.
+ * `list`: a page of the message list failed. `pages`: the pages did not fit together (a repeated
+ * cursor, a cursor that is not text, an empty page with a cursor). `shape`: an answer was not
+ * what the server sends. `facts`: the session's details or its inbox failed. `too-many`: more
+ * than `MAX_PAGES` pages. `other`: anything else.
+ */
+export type FailureCause = "list" | "pages" | "shape" | "facts" | "too-many" | "other"
+
+/** Reading a session failed for `kind`. */
+export class SourceFailure extends Error {
+  constructor(
+    readonly kind: FailureCause,
+    message: string,
+  ) {
+    super(message)
+    this.name = "SourceFailure"
+  }
+}
+
 /** The caller stopped wanting the list before it was complete. */
 export class Cancelled extends Error {
   constructor() {
@@ -66,21 +86,21 @@ export async function fetchAll(request: Request, sessionID: string, cancelled: (
     const path = cursor === undefined ? base : `${base}&cursor=${encodeURIComponent(cursor)}`
     const response = await request(path)
     if (cancelled()) throw new Cancelled()
-    if (!response.ok) throw new Error(`The message list failed: ${response.error ?? `status ${response.status}`}`)
+    if (!response.ok) throw new SourceFailure("list", `The message list failed: ${response.error ?? `status ${response.status}`}`)
     const body = shape(response.json)
     const data = body?.data
-    if (!Array.isArray(data)) throw new Error("The message list answered without a list")
+    if (!Array.isArray(data)) throw new SourceFailure("shape", "The message list answered without a list")
     const next = shape(body?.cursor)?.next
     if (next === undefined || next === null) return oldestFirst([...newestFirst, ...data])
-    if (typeof next !== "string") throw new Error("The server sent a message cursor that is not text")
+    if (typeof next !== "string") throw new SourceFailure("pages", "The server sent a message cursor that is not text")
     // More pages follow an empty one, or none do while the cursor says so: either way not the whole list.
-    if (data.length === 0) throw new Error("The server sent an empty page of messages with a cursor to more")
+    if (data.length === 0) throw new SourceFailure("pages", "The server sent an empty page of messages with a cursor to more")
     newestFirst.push(...data)
-    if (cursors.has(next)) throw new Error("The server repeated a message cursor; the list would be incomplete")
+    if (cursors.has(next)) throw new SourceFailure("pages", "The server repeated a message cursor; the list would be incomplete")
     cursors.add(next)
     cursor = next
   }
-  throw new Error(`The session has more than ${MAX_PAGES} pages of messages`)
+  throw new SourceFailure("too-many", `The session has more than ${MAX_PAGES} pages of messages`)
 }
 
 function oldestFirst(newestFirst: readonly unknown[]): readonly unknown[] {

@@ -1,7 +1,7 @@
 import { buildModel } from "../model/build"
 import type { MessageID, Model } from "../model/types"
 import { modelInput, type SessionFacts } from "./facts"
-import { answerNumbers, fetchAll, safeID, SessionGone, shape, type Request } from "./messages"
+import { answerNumbers, fetchAll, safeID, SessionGone, shape, SourceFailure, type FailureCause, type Request } from "./messages"
 
 /** Refresh calls closer together than this give one fetch. */
 export const COALESCE_SECONDS = 0.3
@@ -21,7 +21,11 @@ export type FeedState =
       existing: ReadonlySet<MessageID>
       loadedAt: number
     }
-  | { status: "failed"; sessionID: string; retryIn: number }
+  /**
+   * Retried after `retryIn` seconds; without it (too many pages) only the next `open` or
+   * `refresh` tries again.
+   */
+  | { status: "failed"; sessionID: string; cause: FailureCause; retryIn?: number }
   | { status: "gone"; sessionID: string }
 
 export interface FeedDeps {
@@ -52,13 +56,17 @@ export interface Feed {
 
 const IDLE: FeedState = { status: "idle" }
 
+/** The fixed word for a failure: its own when it has one, else `fallback`. */
+const causeOf = (error: unknown, fallback: FailureCause): FailureCause => (error instanceof SourceFailure ? error.kind : fallback)
+
 /**
  * Keeps the complete list of one session current, without any framework.
  *
  * Every `open` starts a generation; an answer of an older generation never changes the state.
  * Only one fetch runs at a time: a refresh asked for while one runs fetches once more after it.
  * While a refresh runs a ready state stays shown; a failure hides it and retries with backoff
- * (a refresh while failed waits for that retry); a session that is gone is not asked again.
+ * (a refresh while failed waits for that retry), except a session of too many pages, which only
+ * a refresh or another `open` reads again; a session that is gone is not asked again.
  */
 export function createFeed(deps: FeedDeps): Feed {
   let state: FeedState = IDLE
@@ -102,7 +110,9 @@ export function createFeed(deps: FeedDeps): Feed {
     stop(retry)
     coalesce = retry = undefined
   }
-  const fetching = (): string | undefined => (state.status === "loading" || state.status === "ready" ? state.sessionID : undefined)
+  /** The session a refresh fetches again: not one that waits for its retry, nor one that is gone. */
+  const fetching = (): string | undefined =>
+    state.status === "loading" || state.status === "ready" || (state.status === "failed" && state.retryIn === undefined) ? state.sessionID : undefined
 
   function reset() {
     generation++
@@ -134,7 +144,8 @@ export function createFeed(deps: FeedDeps): Feed {
         again = false
         return set({ status: "gone", sessionID })
       }
-      if (list.status !== "fulfilled" || read.status !== "fulfilled" || read.value === undefined) return fail(sessionID, gen)
+      if (list.status === "rejected") return fail(sessionID, gen, causeOf(list.reason, "list"))
+      if (read.status === "rejected" || read.value === undefined) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts")
       const model = buildModel(modelInput(list.value, read.value))
       const answers = answerNumbers(list.value, model.numbers)
       // The inbox's prompts are not in the list yet; a mark on one must not be pruned.
@@ -143,15 +154,17 @@ export function createFeed(deps: FeedDeps): Feed {
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() })
       if (again && live()) load(sessionID)
     } catch {
-      if (live()) fail(sessionID, gen)
+      if (live()) fail(sessionID, gen, "other")
     }
   }
 
-  function fail(sessionID: string, gen: number) {
+  function fail(sessionID: string, gen: number, cause: FailureCause) {
     running = again = false
+    // Walking every page again every 30 s would not make the session any shorter.
+    if (cause === "too-many") return set({ status: "failed", sessionID, cause })
     const retryIn = BACKOFF_SECONDS[Math.min(failures, BACKOFF_SECONDS.length - 1)]!
     failures++
-    set({ status: "failed", sessionID, retryIn })
+    set({ status: "failed", sessionID, cause, retryIn })
     if (closed || gen !== generation) return
     retry = later(retryIn, () => {
       if (closed || gen !== generation) return
