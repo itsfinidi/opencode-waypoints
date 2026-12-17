@@ -1225,6 +1225,10 @@ function createJumper(deps) {
     current.sinceScroll = 0;
     deps.scroll(current.sessionID, current.messageID);
   }
+  function stayed(current) {
+    const now = deps.active();
+    return now === current.from || current.above !== void 0 && now === current.above;
+  }
   function wait(current) {
     current.timer = deps.delay(CHECK_SECONDS, () => tick(current));
   }
@@ -1237,6 +1241,7 @@ function createJumper(deps) {
       if (deps.loaded(current.sessionID, current.messageID)) {
         if (current.sinceScroll < SETTLE_SECONDS - EPSILON) return wait(current);
         if (current.corrected || current.scrolls >= MAX_SCROLLS) return end(false);
+        if (!stayed(current)) return end(false);
         current.corrected = true;
         scroll(current);
         return wait(current);
@@ -1249,11 +1254,12 @@ function createJumper(deps) {
     }
   }
   return {
-    jump(sessionID, messageID, number) {
+    jump(sessionID, messageID, number, above) {
       end(false);
-      const current = { sessionID, messageID, number, scrolls: 0, elapsed: 0, sinceScroll: 0, corrected: false };
+      const current = { sessionID, messageID, number, above, from: void 0, scrolls: 0, elapsed: 0, sinceScroll: 0, corrected: false };
       run = current;
       try {
+        current.from = deps.active();
         scroll(current);
         wait(current);
         quietly(() => deps.changed?.());
@@ -1361,7 +1367,7 @@ function addRail(ctx, deps) {
     const number = lookup?.model.numbers.get(id);
     if (!shown || number === void 0) return;
     if (id !== activeUser) stacks.set(shown.key, pushBack(stacks.get(shown.key) ?? [], activeUser ? { kind: "message", messageID: activeUser } : { kind: "end" }));
-    jumper.jump(shown.id, id, number);
+    jumper.jump(shown.id, id, number, lookup?.ids[number - 2]);
     fire();
   }
   function back() {
@@ -1374,7 +1380,7 @@ function addRail(ctx, deps) {
     const id = point.kind === "end" ? lookup.ids[lookup.ids.length - 1] : point.messageID;
     const number = id === void 0 ? void 0 : lookup.model.numbers.get(id);
     if (id === void 0 || number === void 0) toast(texts.t("back.failed"));
-    else jumper.jump(shown.id, id, number);
+    else jumper.jump(shown.id, id, number, lookup.ids[number - 2]);
     fire();
   }
   function key(name) {

@@ -61,7 +61,7 @@ test("a loaded message the app stops one short of gets one more scroll", async (
   // OpenCode Desktop 2.6.1: the first ScrollToMessage leaves the message 64 pt down and the app
   // reads the reply above it; a second call puts it on top.
   const { clock, deps, jumps } = jumper(1, 2)
-  jumps.jump(SESSION, msgID(7), 7)
+  jumps.jump(SESSION, msgID(7), 7, msgID(6))
   await clock.advance(0.25)
   expect(deps.scroll).toHaveBeenCalledTimes(1)
   expect(jumps.seeking()).toBe(7)
@@ -78,7 +78,7 @@ test("a loaded message the app stops one short of gets one more scroll", async (
 
 test("a loaded message the app never puts on top (the last screenful) ends quietly after one more scroll", async () => {
   const { clock, deps, jumps } = jumper(1, 0)
-  jumps.jump(SESSION, msgID(7), 7)
+  jumps.jump(SESSION, msgID(7), 7, msgID(6))
   await clock.advance(1)
   expect(deps.scroll).toHaveBeenCalledTimes(2)
   expect(jumps.seeking()).toBeUndefined()
@@ -86,6 +86,30 @@ test("a loaded message the app never puts on top (the last screenful) ends quiet
   expect(deps.scroll).toHaveBeenCalledTimes(2)
   expect(deps.toast).not.toHaveBeenCalled()
   expect(clock.pending()).toBe(0)
+})
+
+test("a user who scrolls away before the one more scroll is not pulled back", async () => {
+  const { clock, deps, jumps } = jumper(1, 0)
+  jumps.jump(SESSION, msgID(7), 7, msgID(6))
+  await clock.advance(0.25)
+  // The app read the message above the target; then the user scrolled somewhere else.
+  deps.active = () => msgID(20)
+  await clock.advance(1)
+  expect(deps.scroll).toHaveBeenCalledTimes(1)
+  expect(jumps.seeking()).toBeUndefined()
+  await clock.advance(30)
+  expect(deps.scroll).toHaveBeenCalledTimes(1)
+  expect(deps.toast).not.toHaveBeenCalled()
+  expect(clock.pending()).toBe(0)
+})
+
+test("the one more scroll still runs while the app reads where the jump started", async () => {
+  const { clock, deps, jumps } = jumper(1, 0)
+  deps.active = () => msgID(30)
+  jumps.jump(SESSION, msgID(7), 7, msgID(6))
+  await clock.advance(1)
+  expect(deps.scroll).toHaveBeenCalledTimes(2)
+  expect(jumps.seeking()).toBeUndefined()
 })
 
 test("a jump that never lands toasts once and stops after 3 calls", async () => {

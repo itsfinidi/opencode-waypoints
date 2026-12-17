@@ -153,7 +153,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const number = lookup?.model.numbers.get(id)
     if (!shown || number === undefined) return
     if (id !== activeUser) stacks.set(shown.key, pushBack(stacks.get(shown.key) ?? [], activeUser ? { kind: "message", messageID: activeUser } : { kind: "end" }))
-    jumper.jump(shown.id, id, number)
+    jumper.jump(shown.id, id, number, lookup?.ids[number - 2])
     fire()
   }
 
@@ -167,7 +167,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const id = point.kind === "end" ? lookup.ids[lookup.ids.length - 1] : point.messageID
     const number = id === undefined ? undefined : lookup.model.numbers.get(id)
     if (id === undefined || number === undefined) toast(texts.t("back.failed"))
-    else jumper.jump(shown.id, id, number)
+    else jumper.jump(shown.id, id, number, lookup.ids[number - 2])
     fire()
   }
 

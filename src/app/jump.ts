@@ -33,8 +33,11 @@ export interface JumperDeps {
 }
 
 export interface Jumper {
-  /** Goes to `messageID`, the message numbered `number`. Stops any jump under way. */
-  jump(sessionID: string, messageID: MessageID, number: number): void
+  /**
+   * Goes to `messageID`, the message numbered `number`. Stops any jump under way. `above` is the
+   * user message just before it, where OpenCode Desktop 2.6.1's first scroll leaves the app reading.
+   */
+  jump(sessionID: string, messageID: MessageID, number: number, above?: MessageID): void
   /** Stops the jump under way, without a toast. */
   cancel(): void
   /** The number of the message a jump is looking for. */
@@ -45,6 +48,9 @@ interface Run {
   sessionID: string
   messageID: MessageID
   number: number
+  above: MessageID | undefined
+  /** The message being read when the first scroll was issued. */
+  from: MessageID | undefined
   scrolls: number
   elapsed: number
   sinceScroll: number
@@ -57,7 +63,9 @@ interface Run {
  * Scrolls, checks every 0.25 s, scrolls again when the message is still not loaded after 1.5 s:
  * three scrolls and six seconds at most, then one toast. Once the message is loaded the jump ends
  * when the app reads it; if it does not 0.5 s after a scroll, one more scroll, and then it ends
- * anyway (the last screenful can never be on top). A dependency that throws ends the jump.
+ * anyway (the last screenful can never be on top). The one more scroll runs only while the app
+ * still reads where the jump started or just above the target: a user who has scrolled elsewhere
+ * is not pulled back. A dependency that throws ends the jump.
  */
 export function createJumper(deps: JumperDeps): Jumper {
   let run: Run | undefined
@@ -82,6 +90,11 @@ export function createJumper(deps: JumperDeps): Jumper {
     current.sinceScroll = 0
     deps.scroll(current.sessionID, current.messageID)
   }
+  /** The app reads where the jump started, or just above the target where the first scroll stops. */
+  function stayed(current: Run) {
+    const now = deps.active()
+    return now === current.from || (current.above !== undefined && now === current.above)
+  }
   function wait(current: Run) {
     current.timer = deps.delay(CHECK_SECONDS, () => tick(current))
   }
@@ -94,6 +107,8 @@ export function createJumper(deps: JumperDeps): Jumper {
       if (deps.loaded(current.sessionID, current.messageID)) {
         if (current.sinceScroll < SETTLE_SECONDS - EPSILON) return wait(current)
         if (current.corrected || current.scrolls >= MAX_SCROLLS) return end(false)
+        // The user has scrolled elsewhere meanwhile: leave them there.
+        if (!stayed(current)) return end(false)
         current.corrected = true
         scroll(current)
         return wait(current)
@@ -107,11 +122,12 @@ export function createJumper(deps: JumperDeps): Jumper {
   }
 
   return {
-    jump(sessionID, messageID, number) {
+    jump(sessionID, messageID, number, above) {
       end(false)
-      const current: Run = { sessionID, messageID, number, scrolls: 0, elapsed: 0, sinceScroll: 0, corrected: false }
+      const current: Run = { sessionID, messageID, number, above, from: undefined, scrolls: 0, elapsed: 0, sinceScroll: 0, corrected: false }
       run = current
       try {
+        current.from = deps.active()
         scroll(current)
         wait(current)
         quietly(() => deps.changed?.())
