@@ -24,8 +24,8 @@ It does not load in OpenCode Desktop 2.5.1, which stays on 0.2.1.
   after the new command "Waypoints: go to the strip".
 - The two switches are on their own page, Settings › Waypoints.
 - Marks have no limit of sessions. Marks made with 0.2 do not carry over.
-- OpenCode Desktop asks for consent when the plugin is installed and again after
-  each update. Waypoints requests no capability.
+- OpenCode Desktop asks for consent when the plugin is installed, and may ask
+  again after an update. Waypoints requests no capability.
 
 To update an npm entry:
 
@@ -46,12 +46,12 @@ Linux, OpenCode Desktop 2.6.1, disposable profile and sample sessions answered
 by a fake model: `node dev/check.mjs` ran its checks inside the real app, with
 simulated gestures, found the four commands in the command palette, and
 installed the packed archive from a throwaway local registry. In the same kind
-of profile, `opencode plugin update` and `remove` worked against that registry,
-and a local folder in `opencode.json` loaded, added by hand and with
-`scripts/install.mjs`. Not checked: everyday use in a real profile, sessions
-answered by a real model, Windows, macOS, several servers, right-to-left
-languages, forked sessions, and the install from GitHub. Windows and macOS run
-the automated tests only.
+of profile, `opencode plugin update` and `remove` worked against that registry
+from the command line, and a local folder in `opencode.json` loaded, added by
+hand and with `scripts/install.mjs`. Not checked: everyday use in a real
+profile, sessions answered by a real model, Windows, macOS, several servers,
+right-to-left languages, forked sessions, the install from GitHub, and the app
+running an updated copy. Windows and macOS run the automated tests only.
 
 ## [0.2.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.2.1) — Readable marks and steady keyboard focus
 

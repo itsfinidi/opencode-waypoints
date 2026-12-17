@@ -24,8 +24,8 @@ opencode plugin add ${name}
 A strip of numbered squares appears at the right edge of the window, one for
 each message you sent. Click a square to jump to its message. Right-click one to
 mark it. Under each reply, "↑ #7" gives the number of the message it answers.
-OpenCode Desktop asks you to enable the plugin when it is installed and after
-each update; Waypoints requests no capability. Waypoints only reads your
+OpenCode Desktop asks you to enable the plugin when it is installed, and may ask
+again after an update; Waypoints requests no capability. Waypoints only reads your
 session: it never sends, rewinds or deletes anything, and makes no network
 requests of its own. It does not work in the terminal.
 

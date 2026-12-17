@@ -48,7 +48,7 @@ opencode plugin add opencode-waypoints
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
 ```
 
-OpenCode Desktop chiede se attivare il plugin la prima volta che lo carica, e di nuovo dopo ogni aggiornamento. Waypoints non richiede permessi particolari: la finestra elenca solo l’interfaccia e l’accesso in sola lettura che ha qualsiasi plugin.
+OpenCode Desktop chiede se attivare il plugin la prima volta che lo carica, e può chiederlo di nuovo dopo un aggiornamento. Waypoints non richiede permessi particolari: la finestra elenca solo l’interfaccia e l’accesso in sola lettura che ha qualsiasi plugin.
 
 Per disinstallare, sostituisci `add` con `remove` nel comando usato. La voce npm resta sulla versione installata finché non la aggiorni:
 
@@ -86,7 +86,7 @@ Per passare una voce GitHub a una versione più recente, rimuovila e aggiungi il
    | --- | --- | --- |
    | `/home/alex/tools/opencode-waypoints` | `/Users/alex/tools/opencode-waypoints` | `C:/tools/opencode-waypoints` |
 
-3. Riavvia OpenCode Desktop se la striscia non compare e attiva il plugin quando te lo chiede. OpenCode Desktop lo chiede di nuovo ogni volta che i file di quella cartella cambiano. Per aggiornare, sostituisci il vecchio percorso invece di caricare due copie. L’ID del plugin è `opencode-waypoints`.
+3. Riavvia OpenCode Desktop se la striscia non compare e attiva il plugin quando te lo chiede. Una seconda cartella con gli stessi file è stata caricata senza chiederlo di nuovo; se i file cambiano, OpenCode Desktop può chiederlo di nuovo. Per aggiornare, sostituisci il vecchio percorso invece di caricare due copie. L’ID del plugin è `opencode-waypoints`.
 
 ### OpenCode Desktop 2.5.1
 
@@ -153,9 +153,9 @@ Nessun comando ha una scorciatoia. Assegnane una in **Impostazioni › Scorciato
 
 ## Compatibilità e limiti
 
-Verificato su Linux con OpenCode Desktop 2.6.1 e un profilo usa e getta, con sessioni di esempio a cui rispondeva un modello finto: un plugin di supporto e l’interfaccia di ispezione dell’app stessa hanno eseguito una serie di controlli dentro l’app reale. Coprono la striscia accanto al pannello laterale e alle impostazioni, il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, la tastiera, i contrassegni da entrambi i menu e dopo un riavvio, il filtro **★**, **↑ #7** sotto le risposte, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, un messaggio con un solo allegato, le sessioni dei subagenti, due giorni in una sessione, il cambio rapido di sessione, entrambi gli interruttori, i quattro comandi, tutti presenti nella palette dei comandi e uno scelto da lì, i temi chiaro e scuro, lo scorrimento fluido in sessioni di 230 e 3000 messaggi l’installazione del pacchetto da un registro npm locale usa e getta con la sua finestra di consenso, il suo aggiornamento e la sua rimozione, e il caricamento di una cartella locale indicata in `opencode.json`, aggiunta a mano e con l’installatore. I gesti erano simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
+Verificato su Linux con OpenCode Desktop 2.6.1 e un profilo usa e getta, con sessioni di esempio a cui rispondeva un modello finto: un plugin di supporto e l’interfaccia di ispezione dell’app stessa hanno eseguito una serie di controlli dentro l’app reale. Coprono la striscia accanto al pannello laterale e alle impostazioni, il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, la tastiera, i contrassegni da entrambi i menu e dopo un riavvio, il filtro **★**, **↑ #7** sotto le risposte, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, un messaggio con un solo allegato, le sessioni dei subagenti, due giorni in una sessione, il cambio rapido di sessione, entrambi gli interruttori, i quattro comandi, tutti presenti nella palette dei comandi e uno scelto da lì, i temi chiaro e scuro, lo scorrimento fluido in sessioni di 230 e 3000 messaggi, l’installazione del pacchetto da un registro npm locale usa e getta con la sua finestra di consenso e il caricamento di una cartella locale indicata in `opencode.json`, aggiunta a mano e con l’installatore. Dalla riga di comando sono stati provati anche `opencode plugin update` e `opencode plugin remove` con quel registro. I gesti erano simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
 
-Non verificato: l’uso quotidiano in un profilo reale, le sessioni a cui risponde un modello reale, Windows, macOS, più server, le lingue scritte da destra a sinistra, le sessioni create con un fork, l’installazione da GitHub, e temi diversi dal chiaro e dallo scuro dell’app. Su Windows e macOS vengono eseguiti solo i test automatici.
+Non verificato: l’uso quotidiano in un profilo reale, le sessioni a cui risponde un modello reale, Windows, macOS, più server, le lingue scritte da destra a sinistra, le sessioni create con un fork, l’installazione da GitHub, l’app che esegue una copia aggiornata, e temi diversi dal chiaro e dallo scuro dell’app. Su Windows e macOS vengono eseguiti solo i test automatici.
 
 L’interfaccia dei plugin di OpenCode Desktop è ancora sperimentale, e Waypoints legge i messaggi tramite l’API del server stesso, che non ne fa parte. Dopo un aggiornamento di OpenCode una parte può smettere di funzionare: quella parte si nasconde, il resto continua a funzionare e **Waypoints: diagnostica** dice quale. L’interfaccia del plugin è in inglese, spagnolo, francese, tedesco, italiano, portoghese (Brasile), cinese semplificato, giapponese e coreano, e segue la lingua dell’app.
 

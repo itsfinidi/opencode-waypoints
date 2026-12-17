@@ -48,7 +48,7 @@ opencode plugin add opencode-waypoints
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
 ```
 
-OpenCode Desktop fragt, ob das Plugin aktiviert werden soll, wenn es das Plugin zum ersten Mal lädt, und nach jedem Update erneut. Waypoints fordert keine besonderen Berechtigungen an: Der Dialog nennt nur die Oberfläche und den reinen Lesezugriff, die jedes Plugin hat.
+OpenCode Desktop fragt, ob das Plugin aktiviert werden soll, wenn es das Plugin zum ersten Mal lädt, und kann nach einem Update erneut fragen. Waypoints fordert keine besonderen Berechtigungen an: Der Dialog nennt nur die Oberfläche und den reinen Lesezugriff, die jedes Plugin hat.
 
 Ersetze zum Deinstallieren `add` durch `remove` im verwendeten Befehl. Der npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst:
 
@@ -86,7 +86,7 @@ Um einen GitHub-Eintrag auf eine neuere Version umzustellen, entferne ihn und f�
    | --- | --- | --- |
    | `/home/alex/tools/opencode-waypoints` | `/Users/alex/tools/opencode-waypoints` | `C:/tools/opencode-waypoints` |
 
-3. Starte OpenCode Desktop neu, wenn die Leiste nicht erscheint, und aktiviere das Plugin, wenn du gefragt wirst. OpenCode Desktop fragt erneut, sobald sich die Dateien in diesem Ordner ändern. Ersetze beim Aktualisieren den alten Pfad, statt zwei Kopien zu laden. Die Plugin-ID ist `opencode-waypoints`.
+3. Starte OpenCode Desktop neu, wenn die Leiste nicht erscheint, und aktiviere das Plugin, wenn du gefragt wirst. Ein zweiter Ordner mit denselben Dateien wurde ohne erneute Frage geladen; ändern sich die Dateien, kann OpenCode Desktop erneut fragen. Ersetze beim Aktualisieren den alten Pfad, statt zwei Kopien zu laden. Die Plugin-ID ist `opencode-waypoints`.
 
 ### OpenCode Desktop 2.5.1
 
@@ -153,9 +153,9 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tas
 
 ## Kompatibilität und Grenzen
 
-Geprüft unter Linux mit OpenCode Desktop 2.6.1 und einem Wegwerfprofil, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastatur, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog, sein Aktualisieren und Entfernen sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installer eingetragen. Die Gesten waren simuliert, nicht die Hand eines Menschen. Für alles andere simulieren automatisierte Tests die App.
+Geprüft unter Linux mit OpenCode Desktop 2.6.1 und einem Wegwerfprofil, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastatur, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installer eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Die Gesten waren simuliert, nicht die Hand eines Menschen. Für alles andere simulieren automatisierte Tests die App.
 
-Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die Installation aus GitHub sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
+Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die Installation aus GitHub, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
 
 Die Plugin-Schnittstelle von OpenCode Desktop ist noch experimentell, und Waypoints liest die Nachrichten über die eigene API des Servers, die nicht dazugehört. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App.
 
