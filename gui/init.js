@@ -1098,7 +1098,7 @@ function strip(ui2, x, m, a) {
       focusGroup: true,
       keys: LIST_KEYS,
       onKey: (event) => {
-        if (typeof event.keyName === "string") a.key(event.keyName);
+        if (typeof event?.keyName === "string") a.key(event.keyName);
       }
     },
     rows
@@ -1106,7 +1106,7 @@ function strip(ui2, x, m, a) {
   const back = m.canGoBack ? button(ui2, "back:on", "\u21A9", x.t("back"), false, () => a.back()) : ui2.box({ key: "back:off", w: SQUARE, h: SQUARE });
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on");
   const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter()) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE });
-  return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event.entered === true) }, [back, list, star]);
+  return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
 function square(ui2, x, m, a, item, mark, key, space) {
   const active = m.activeID === item.id;
@@ -1131,7 +1131,7 @@ function square(ui2, x, m, a, item, mark, key, space) {
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
       ...seeking ? { loop: "blink:0.9:0.4" } : {},
       onPress: () => a.jump(item.id),
-      onContextMenu: (event) => a.menu(item.id, event.x ?? 0, event.y ?? 0)
+      onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
     [ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })]
   );

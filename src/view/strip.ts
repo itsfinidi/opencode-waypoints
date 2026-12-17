@@ -99,7 +99,7 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
       focusGroup: true,
       keys: LIST_KEYS,
       onKey: (event) => {
-        if (typeof event.keyName === "string") a.key(event.keyName)
+        if (typeof event?.keyName === "string") a.key(event.keyName)
       },
     },
     rows,
@@ -107,7 +107,7 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
   const back = m.canGoBack ? button(ui, "back:on", "↩", x.t("back"), false, () => a.back()) : ui.box({ key: "back:off", w: SQUARE, h: SQUARE })
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on")
   const star = m.hasMarks ? button(ui, "star:on", "★", filter, m.onlyMarked, () => a.filter()) : ui.box({ key: "star:off", w: SQUARE, h: SQUARE })
-  return ui.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event.entered === true) }, [back, list, star])
+  return ui.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star])
 }
 
 /** A message the user sent: its number, filled with its mark's colour if it has one. */
@@ -139,7 +139,7 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       ...(m.cursorID === item.id ? { outline: "border-focus" as const, outlineWidth: 2 } : {}),
       ...(seeking ? { loop: "blink:0.9:0.4" } : {}),
       onPress: () => a.jump(item.id),
-      onContextMenu: (event) => a.menu(item.id, event.x ?? 0, event.y ?? 0),
+      onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0),
     },
     [ui.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })],
   )

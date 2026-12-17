@@ -260,3 +260,15 @@ test("strip never throws, with nothing to draw or with odd input", () => {
   const odd = [waypoint(1, undefined as unknown as string), { ...waypoint(2), created: Number.NaN }, { ...gap(), hides: { ...gap().hides, colors: undefined as unknown as MarkColor[] } }]
   expect(() => draw(model(odd, { marks: { version: 1, marks: null as unknown as Marks["marks"] } }))).not.toThrow()
 })
+
+test("handlers given no event at all never throw", () => {
+  // The app calls them; an undefined event must not reach it as an exception.
+  const a = actions()
+  const root = draw(model(waypoints(3)), a)
+  expect(() => byKey(root, "list")!.props.onKey(undefined)).not.toThrow()
+  expect(() => root.props.onHover(undefined)).not.toThrow()
+  expect(() => byKey(root, "sq:msg_2")!.props.onContextMenu(undefined)).not.toThrow()
+  expect(a.key).not.toHaveBeenCalled()
+  expect(a.hover).toHaveBeenCalledWith(false)
+  expect(a.menu).toHaveBeenCalledWith("msg_2", 0, 0)
+})
