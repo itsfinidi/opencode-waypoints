@@ -279,6 +279,36 @@ export const STEPS = [
     },
   },
   {
+    id: "R3c",
+    title: "the go-back command goes back to where the user was",
+    run: async (c) => {
+      const sid = c.sessions.long
+      await open(c, sid)
+      const before = await settled(c, sid)
+      expect(before !== undefined, "the app reads no message before the jump")
+      // Far enough from the end for the conversation to put it on top (the last screenful cannot be).
+      const s = await bring(c, 200)
+      await c.app.ins.action(square(s, 200).key, "click")
+      const jumped = await noteJump(c, "R3c click", 200, sid)
+      expect(jumped === 200, `the jump to 200: the app reads ${jumped}`)
+      expect((await strip(c)).back.on, "no ↩ after the jump")
+      // As the other command steps: the helper runs the command through the app's Commands service.
+      const ran = await c.helper.order("command", { id: "opencode-waypoints.back" })
+      expect(ran === true, "the go-back command did not run")
+      // The last screenful can never be on top: from there, any message of it counts as back.
+      const home = (read) => read !== undefined && (before >= 225 ? read >= 225 : read === before)
+      const back = await until(async () => {
+        const read = await reading(c, sid)
+        return home(read) ? read : null
+      }, 10_000)
+      expect(back, `after the go-back command the app reads ${await reading(c, sid)}, not ${before}`)
+      await sleep(800)
+      const after = await strip(c)
+      expect(!after.back.on, "↩ still shown after going back")
+      return pass(`was reading ${before}; jumped to 200; the go-back command (Commands.Run) brought it back to ${back}; ↩ gone · ${describeStrip(after)}`)
+    },
+  },
+  {
     id: "R4",
     title: "the same square twice leaves one way back",
     run: async (c) => {
