@@ -18,7 +18,7 @@
 // profile changed. The summary lists every step that did not pass.
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { serve as serveRegistry } from "./local-registry.mjs"
 import { start as startMock } from "./mock-provider.mjs"
 import { connectInspector, helperChannel } from "./check/drive.mjs"
@@ -47,7 +47,7 @@ function parse(argv) {
 
 // ---- The profile's own server, over HTTP (basic auth with the service password the profile wrote).
 
-function apiClient(profile) {
+export function apiClient(profile) {
   const { password } = JSON.parse(readFileSync(join(profile.env.XDG_CONFIG_HOME, "opencode/service.json"), "utf8"))
   const auth = `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`
   const base = `http://127.0.0.1:${profile.ports.server}`
@@ -182,7 +182,7 @@ export function midnightAt(ms) {
 // ---- The app.
 
 /** The plugins folder the app gets with --plugin-dir: the app honours one, and loads every plugin folder in it. */
-function pluginsFolder(profile, helper, withWaypoints) {
+export function pluginsFolder(profile, helper, withWaypoints) {
   const dir = join(profile.root, "plugins")
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
@@ -192,7 +192,7 @@ function pluginsFolder(profile, helper, withWaypoints) {
   return dir
 }
 
-function createApp(profile, compositor, helper, { plugins, tz }) {
+export function createApp(profile, compositor, helper, { plugins, tz }) {
   let launched = 0
   const app = {
     process: null,
@@ -319,4 +319,5 @@ async function runSteps(steps, context, opts, results) {
   }
 }
 
-await main()
+// dev/screenshots.mjs imports the profile, app and server helpers above without running the check.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main()

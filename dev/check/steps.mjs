@@ -35,7 +35,7 @@ const colorOf = (fill) => Object.keys(MARK).find((name) => MARK[name] === fill)
 const elements = (c) => c.app.ins.elements()
 const overlapping = (s) => s.entries.some((e, i) => i > 0 && e.rect[1] < s.entries[i - 1].rect[1] + s.entries[i - 1].rect[3] - 1)
 /** The strip once it is still: while the window pages, the old and new entries are both in the tree. */
-const strip = async (c) => {
+export const strip = async (c) => {
   let s
   for (let i = 0; i < 20; i++) {
     s = readStrip(await elements(c))
@@ -50,7 +50,7 @@ const describeStrip = (s) =>
   s.entries.map((e) => (e.kind === "square" ? `${e.number}${e.selected ? "*" : ""}${colorOf(e.fill) ? `(${colorOf(e.fill)})` : ""}` : e.kind === "gap" ? `[${e.from}–${e.to}]` : e.kind === "day" ? "~day~" : e.kind === "compaction" ? "=cmp=" : e.kind)).join(" ")
 const square = (s, number) => s.squares.find((entry) => entry.number === number)
 /** The app writes a snapshot only inside its own folder or the temp folder: it goes to the profile, then to the shots folder. */
-const shot = async (c, name) => {
+export const shot = async (c, name) => {
   const inside = join(c.profile.root, "snaps")
   mkdirSync(inside, { recursive: true })
   await c.app.ins.snap(join(inside, `${name}.png`))
@@ -66,7 +66,7 @@ const escape = (c) => c.app.ins.key("Escape")
  * Settings › Appearance › Color scheme, as a user picks it ("Light", "Dark" or "System"). The
  * inspector's window.appearance does not do it: the app keeps its own setting (System).
  */
-async function colorScheme(c, name) {
+export async function colorScheme(c, name) {
   await c.app.ins.action("nav-settings", "click")
   await until(async () => (await elements(c)).find((each) => each.key === "settings-nav-appearance"), 5000)
   await c.app.ins.action("settings-nav-appearance", "click")
@@ -84,7 +84,7 @@ async function colorScheme(c, name) {
 }
 
 /** Routes the session and waits until its strip is drawn (or `drawn: false` is expected). */
-async function open(c, sessionId, { drawn = true, timeout = 15_000 } = {}) {
+export async function open(c, sessionId, { drawn = true, timeout = 15_000 } = {}) {
   await c.helper.order("open", { sessionId })
   await until(async () => (await state(c)).routed === sessionId, timeout)
   if (!drawn) {
@@ -106,7 +106,7 @@ async function reading(c, sessionId) {
 }
 
 /** The message being read once it stops changing for a second (a jump that scrolls has landed). */
-async function settled(c, sessionId, timeout = 8000) {
+export async function settled(c, sessionId, timeout = 8000) {
   const end = Date.now() + timeout
   let last = await reading(c, sessionId)
   let since = Date.now()
@@ -132,7 +132,7 @@ async function noteJump(c, how, asked, sessionId) {
 }
 
 /** Presses gaps until the square `number` is in the window. A press moves the window by about a page. */
-async function bring(c, number) {
+export async function bring(c, number) {
   for (let i = 0; i < 80; i++) {
     const s = await strip(c)
     if (square(s, number)) return s
@@ -146,7 +146,7 @@ async function bring(c, number) {
 }
 
 /** Marks a square through its own right-click menu (Menu.OpenAsync, "Mark ▸ colour"). */
-async function markSquare(c, number, color) {
+export async function markSquare(c, number, color) {
   const s = await strip(c)
   const target = square(s, number)
   expect(target, `square ${number} not shown: ${describeStrip(s)}`)
