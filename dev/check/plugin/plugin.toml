@@ -1,0 +1,6 @@
+id = "waypoints-check"
+name = "Waypoints check helper"
+version = "0.0.0"
+contract = "1.21"
+description = "Loaded only by dev/check.mjs, in a disposable profile: reports what the app tells plugins, and runs the check's orders. Not part of Waypoints."
+capabilities = ["process"]

@@ -85,6 +85,13 @@ node dev/real/app.mjs exec <profile> -- opencode api get /api/session
 `launch` runs the app until it gets SIGINT or SIGTERM. `exec` runs any command with the
 profile's environment and display.
 
+```sh
+node dev/check.mjs [--via npm] [--keep] [--big] [--only R1,R2]
+```
+
+The whole check of Waypoints in the app (see the top of `dev/check.mjs`): one line per step,
+`PASS`, `FAIL` or `SKIP`, then the totals.
+
 ## Input and screenshots
 
 - `shot.py OUT.png` saves the whole virtual monitor (1400×900, scale 1).
@@ -102,6 +109,19 @@ Things that trip it up:
   `input.py key` waits and spends it on Shift.
 - A plugin from a package asks for consent the first time ("Enable plugin …?"). One click
   on Enable did not always register; check that the plugin really started.
+
+## Plugins and the inspect socket
+
+- OpenCode Desktop 2.6.1 honours only the first `--plugin-dir`. A folder whose subfolders
+  are plugins loads them all: `dev/check.mjs` builds `<profile>/plugins/{waypoints,check}`.
+- `--inspect-socket PATH` works in the released app: a JSON-RPC 2.0 socket (one JSON line
+  each way, protocol `rune-inspect`) with `tree` (every element: `key`, `role`, `rect`,
+  `text`, `help`, `label`, `fill`, `borderColor`, `itemSelected`, `focused`, `disabled`,
+  `opacity`, `loopPhase`), `find`, `action` (`click`, `focus`, `contextMenu`… on an element
+  `key`; needs the current `revision`), `input` (`{type:"key", name:"ArrowDown"}`,
+  `{type:"tap", key}`…), `window.appearance` (`{scheme:"dark"}`) and `snap` (`{path}`, a PNG
+  of the window). A plugin's slot nodes are keyed `js:<plugin>:slot:<slot>:<id>`.
+  `dev/check/drive.mjs` is a client.
 
 ## Plugin output
 

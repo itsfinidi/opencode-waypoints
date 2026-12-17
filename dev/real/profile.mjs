@@ -150,14 +150,17 @@ export async function createProfile() {
       child.once("exit", () => children.delete(child))
       return { child, log, stop: () => stopGroup(child) }
     },
-    /** Every caller gets the same promise, so a second close waits for the first. */
-    close() {
-      closing ??= closeProfile()
+    /**
+     * Every caller gets the same promise, so a second close waits for the first. With `keep`,
+     * everything the profile started is stopped but its folder stays, for inspection.
+     */
+    close({ keep = false } = {}) {
+      closing ??= closeProfile(keep)
       return closing
     },
   }
 
-  async function closeProfile() {
+  async function closeProfile(keep) {
     for (const child of [...children]) await stopGroup(child)
     try {
       await run(CLI, ["service", "stop"], { env, cwd: root, timeout: 15_000 })
@@ -170,6 +173,10 @@ export async function createProfile() {
       for (let i = 0; i < 20 && pids.some(alive); i++) await sleep(100)
     }
     const left = profilePids(root)
+    if (keep) {
+      if (left.length) throw new Error(`Processes of the profile still running: ${left.join(", ")}`)
+      return
+    }
     if (!root.startsWith(`${BASE}/${PREFIX}`) || !existsSync(join(root, MARKER))) throw new Error(`Refusing to delete ${root}: not a harness profile`)
     await rm(root, { recursive: true, force: true, maxRetries: 3 })
     if (left.length) throw new Error(`Processes of the profile still running: ${left.join(", ")}`)

@@ -23,10 +23,14 @@ const here = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(here, "../..")
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
-/** Starts the profile's background service, then the app with one --plugin-dir per folder. */
-export async function launchApp(profile, compositor, { pluginDirs = [], env = {}, name = "app" } = {}) {
-  await profile.exec(CLI, ["service", "start"], { timeout: 60_000 })
-  const args = pluginDirs.flatMap((dir) => ["--plugin-dir", resolve(dir)])
+/**
+ * Starts the profile's background service (unless `service: false`), then the app with one
+ * --plugin-dir per folder and any other `args`. OpenCode Desktop 2.6.1 honours only the first
+ * --plugin-dir; a folder whose subfolders are plugins loads them all.
+ */
+export async function launchApp(profile, compositor, { pluginDirs = [], args: extra = [], env = {}, name = "app", service = true } = {}) {
+  if (service) await profile.exec(CLI, ["service", "start"], { timeout: 60_000 })
+  const args = [...pluginDirs.flatMap((dir) => ["--plugin-dir", resolve(dir)]), ...extra]
   const app = profile.spawn(name, APP, args, { env: { ...compositor.env, ...env } })
   await sleep(500)
   if (app.child.exitCode !== null) throw new Error(`The app exited at once (${app.child.exitCode}); see ${app.log}`)
@@ -83,7 +87,7 @@ const SIGNALS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 }
  * deleted and the real profile is compared with a snapshot taken before the profile existed.
  * `untilStopped(file)` waits for a signal or for `file` to appear; a signal while waiting is a normal stop.
  */
-async function inProfile(body) {
+export async function inProfile(body, { keep = false } = {}) {
   const before = await snapshotRealHome()
   const creating = createProfile()
   let profile = null
@@ -98,11 +102,12 @@ async function inProfile(body) {
     const problems = error ? [error] : []
     profile ??= await creating.catch(() => null) // a profile that failed to build has removed itself
     try {
-      await profile?.close()
+      await profile?.close({ keep })
     } catch (caught) {
       problems.push(caught)
     }
-    if (profile && existsSync(profile.root)) problems.push(new Error(`Profile still there: ${profile.root}`))
+    if (profile && keep) console.log(`profile stopped and kept for inspection: ${profile.root} (delete it with rm -rf when done)`)
+    else if (profile && existsSync(profile.root)) problems.push(new Error(`Profile still there: ${profile.root}`))
     else if (profile) console.log(`profile closed and removed: ${profile.root}`)
     try {
       await assertRealHomeUnchanged(before)

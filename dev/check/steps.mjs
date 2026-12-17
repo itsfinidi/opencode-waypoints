@@ -1,0 +1,1055 @@
+// The steps of dev/check.mjs, in order. Each one drives the real app and returns
+// { status: "PASS" | "FAIL" | "SKIP", detail }. A step that throws is a FAIL with its message.
+// What a step asserts comes from the element tree (keys, rects, text, help, fill, selection,
+// focus), from the helper plugin (the routed session, the message being read, slot props,
+// console lines) or from the session's own server; shots are saved for what only eyes can judge.
+import { copyFileSync, mkdirSync } from "node:fs"
+import { join } from "node:path"
+import { overlap, readFooters, readMenu, readStrip } from "./drive.mjs"
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const pass = (detail = "") => ({ status: "PASS", detail })
+const fail = (detail) => ({ status: "FAIL", detail })
+const skip = (detail) => ({ status: "SKIP", detail })
+function expect(condition, message) {
+  if (!condition) throw new Error(message)
+}
+/** Polls `probe` until it gives something truthy; resolves with its last value. */
+async function until(probe, timeout = 10_000, every = 200) {
+  const end = Date.now() + timeout
+  let last
+  while (Date.now() < end) {
+    last = await probe()
+    if (last) return last
+    await sleep(every)
+  }
+  return last
+}
+
+const MARK = { red: "#e5484dff", orange: "#f76b15ff", green: "#30a46cff", blue: "#3e63ddff", purple: "#8e4ec6ff" }
+const INK = { red: "#141414ff", orange: "#141414ff", green: "#141414ff", blue: "#ffffffff", purple: "#ffffffff" }
+const colorOf = (fill) => Object.keys(MARK).find((name) => MARK[name] === fill)
+
+// ---- Small tools over the context.
+
+const elements = (c) => c.app.ins.elements()
+const overlapping = (s) => s.entries.some((e, i) => i > 0 && e.rect[1] < s.entries[i - 1].rect[1] + s.entries[i - 1].rect[3] - 1)
+/** The strip once it is still: while the window pages, the old and new entries are both in the tree. */
+const strip = async (c) => {
+  let s
+  for (let i = 0; i < 20; i++) {
+    s = readStrip(await elements(c))
+    if (!overlapping(s)) return s
+    await sleep(100)
+  }
+  return s
+}
+const state = (c) => c.helper.order("state")
+const list = async (c, sessionId) => c.numbering(await c.api.messages(sessionId))
+const describeStrip = (s) =>
+  s.entries.map((e) => (e.kind === "square" ? `${e.number}${e.selected ? "*" : ""}${colorOf(e.fill) ? `(${colorOf(e.fill)})` : ""}` : e.kind === "gap" ? `[${e.from}–${e.to}]` : e.kind === "day" ? "~day~" : e.kind === "compaction" ? "=cmp=" : e.kind)).join(" ")
+const square = (s, number) => s.squares.find((entry) => entry.number === number)
+/** The app writes a snapshot only inside its own folder or the temp folder: it goes to the profile, then to the shots folder. */
+const shot = async (c, name) => {
+  const inside = join(c.profile.root, "snaps")
+  mkdirSync(inside, { recursive: true })
+  await c.app.ins.snap(join(inside, `${name}.png`))
+  const path = join(c.shots, `${name}.png`)
+  if (path !== join(inside, `${name}.png`)) copyFileSync(join(inside, `${name}.png`), path)
+  return path
+}
+/** A real pointer click at the centre of a rect of the window (the screen is 32 points lower: gnome-shell's top bar). */
+const pointer = (c, verb, rect) => c.tool("input.py", verb, Math.round(rect[0] + rect[2] / 2), Math.round(rect[1] + rect[3] / 2 + 32))
+const escape = (c) => c.app.ins.key("Escape")
+
+/**
+ * Settings › Appearance › Color scheme, as a user picks it ("Light", "Dark" or "System"). The
+ * inspector's window.appearance does not do it: the app keeps its own setting (System).
+ */
+async function colorScheme(c, name) {
+  await c.app.ins.action("nav-settings", "click")
+  await until(async () => (await elements(c)).find((each) => each.key === "settings-nav-appearance"), 5000)
+  await c.app.ins.action("settings-nav-appearance", "click")
+  await until(async () => (await elements(c)).find((each) => each.key === "settings-color-scheme-select-trigger"), 5000)
+  await c.app.ins.action("settings-color-scheme-select-trigger", "click")
+  const option = await until(async () => (await elements(c)).find((each) => ["menuitem", "option", "menuitemradio"].includes(each.role) && (each.label === name || each.text === name)), 5000)
+  if (!option) {
+    const seen = (await elements(c)).filter((each) => ["menuitem", "option", "menuitemradio"].includes(each.role)).map((each) => `${each.role} ${each.key} ${each.label ?? each.text}`)
+    throw new Error(`no "${name}" in the colour scheme list (${seen.join("; ") || "no options"})`)
+  }
+  await c.app.ins.action(option.key, "click")
+  await sleep(800)
+  await escape(c)
+  await sleep(1200)
+}
+
+/** Routes the session and waits until its strip is drawn (or `drawn: false` is expected). */
+async function open(c, sessionId, { drawn = true, timeout = 15_000 } = {}) {
+  await c.helper.order("open", { sessionId })
+  await until(async () => (await state(c)).routed === sessionId, timeout)
+  if (!drawn) {
+    await sleep(2500)
+    return strip(c)
+  }
+  const s = await until(async () => {
+    const now = await strip(c)
+    return now.drawn && now.squares.length > 0 ? now : null
+  }, timeout)
+  expect(s?.drawn, `the strip of ${sessionId} was not drawn within ${timeout / 1000} s`)
+  return s
+}
+
+/** The number of the user message the app is reading (the active message, or the question its reply answers). */
+async function reading(c, sessionId) {
+  const [now, numbers] = await Promise.all([state(c), list(c, sessionId)])
+  return now.active ? (numbers.numberOf.get(now.active) ?? numbers.answerOf.get(now.active)) : undefined
+}
+
+/** The message being read once it stops changing for a second (a jump that scrolls has landed). */
+async function settled(c, sessionId, timeout = 8000) {
+  const end = Date.now() + timeout
+  let last = await reading(c, sessionId)
+  let since = Date.now()
+  while (Date.now() < end) {
+    await sleep(200)
+    const now = await reading(c, sessionId)
+    if (now !== last) {
+      last = now
+      since = Date.now()
+    } else if (Date.now() - since >= 1000) break
+  }
+  return last
+}
+
+/** Every jump the steps made from the strip: the square asked for, and the one selected once it landed. */
+async function noteJump(c, how, asked, sessionId) {
+  const read = await settled(c, sessionId)
+  const s = await strip(c)
+  const selected = s.squares.find((entry) => entry.selected)?.number
+  const marked = Boolean(colorOf(square(s, asked)?.fill))
+  ;(c.jumps ??= []).push({ how, asked, read, selected, marked })
+  return read
+}
+
+/** Presses gaps until the square `number` is in the window. A press moves the window by about a page. */
+async function bring(c, number) {
+  for (let i = 0; i < 80; i++) {
+    const s = await strip(c)
+    if (square(s, number)) return s
+    const gaps = s.entries.filter((entry) => entry.kind === "gap")
+    const gap = gaps.find((entry) => entry.from <= number && number <= entry.to)
+    expect(gap, `no square or gap holds ${number}: ${describeStrip(s)}`)
+    await c.app.ins.action(gap.key, "click")
+    await sleep(200)
+  }
+  throw new Error(`square ${number} never came into the window`)
+}
+
+/** Marks a square through its own right-click menu (Menu.OpenAsync, "Mark ▸ colour"). */
+async function markSquare(c, number, color) {
+  const s = await strip(c)
+  const target = square(s, number)
+  expect(target, `square ${number} not shown: ${describeStrip(s)}`)
+  await c.app.ins.action(target.key, "contextMenu")
+  const menu = await until(async () => readMenu(await elements(c)), 5000)
+  expect(menu, "the square's menu did not open")
+  await c.app.ins.action("popup-item-mark", "click")
+  const child = await until(async () => (await elements(c)).find((each) => each.key === `popup-item-mark:${color}`), 5000)
+  expect(child, `the "Mark" submenu has no ${color}`)
+  await c.app.ins.action(child.key, "click")
+  const marked = await until(async () => square(await strip(c), number)?.fill === MARK[color], 5000)
+  expect(marked, `square ${number} did not turn ${color}`)
+  return menu
+}
+
+/** Opens the app's own menu of a message with a real right click on it. */
+async function messageMenu(c, messageKey) {
+  const all = await elements(c)
+  const message = all.find((each) => each.key === messageKey)
+  expect(message, `${messageKey} is not in the window`)
+  const bubble = all.find((each) => each.path.startsWith(`${message.path}/`) && each.key === "bubble") ?? message
+  expect(bubble.rect[1] > 50 && bubble.rect[1] + bubble.rect[3] < 840, `${messageKey} is not on screen (${bubble.rect})`)
+  await pointer(c, "rclick", bubble.rect)
+  const menu = await until(async () => readMenu(await elements(c)), 5000)
+  expect(menu, `no menu opened on ${messageKey} (right click at ${bubble.key ?? "message"} ${bubble.rect.map(Math.round)})`)
+  return menu
+}
+
+const markRows = (menu) => menu.rows.filter((row) => /^popup-item-plugin-msg:opencode-waypoints\./.test(row.key ?? ""))
+
+// ---- The steps.
+
+export const STEPS = [
+  {
+    id: "E0",
+    title: "the app's engine has the builtins the source uses past ES2020",
+    run: (c) => {
+      const engine = c.setup?.engine ?? {}
+      const missing = ["toReversed", "toSorted", "at", "fromEntries"].filter((name) => engine[name] !== "function")
+      return missing.length ? fail(`missing: ${missing.join(", ")}`) : pass(`Array toReversed/toSorted/at and Object.fromEntries are functions; Intl is ${engine.intl}`)
+    },
+  },
+  {
+    id: "P0",
+    title: "both plugins run in the window",
+    run: async (c) => {
+      const ping = await c.helper.order("ping")
+      expect(ping.plugins?.includes("opencode-waypoints"), `plugins running: ${ping.plugins}`)
+      return pass(`plugins: ${ping.plugins.join(", ")}; contract ${ping.contract}`)
+    },
+  },
+  {
+    id: "R1",
+    title: "230 messages: the window, the column and the message being read",
+    run: async (c) => {
+      const sid = c.sessions.long
+      const s = await open(c, sid)
+      const settled = await until(async () => {
+        const now = await strip(c)
+        return square(now, 230) && now.squares.some((entry) => entry.selected) ? now : null
+      })
+      expect(settled, `no square 230 or none selected: ${describeStrip(s)}`)
+      const covered = []
+      for (const entry of settled.entries) {
+        if (entry.kind === "square") covered.push(entry.number)
+        if (entry.kind === "gap") for (let n = entry.from; n <= entry.to; n++) covered.push(n)
+      }
+      const sorted = [...covered].sort((a, b) => a - b)
+      expect(sorted.length === 230 && sorted.every((n, i) => n === i + 1), `squares and gaps do not cover 1–230 once each: ${describeStrip(settled)}`)
+      const slots = settled.entries.filter((entry) => ["square", "gap", "pending"].includes(entry.kind)).length
+      expect(slots >= 5 && slots <= 9, `${slots} slots`)
+      expect(settled.column[2] === 34, `column ${settled.column[2]} pt wide`)
+      const selected = settled.squares.find((entry) => entry.selected)
+      const read = await reading(c, sid)
+      expect(selected.number === read, `selected square ${selected.number}, the app reads ${read}`)
+      expect(square(settled, 1), "square 1 is not shown")
+      await shot(c, "r1-long-light")
+      c.r1 = { selected: selected.number }
+      return pass(`${describeStrip(settled)} · ${slots} slots · column ${settled.column[2]} pt · selected ${selected.number} = message the app reads`)
+    },
+  },
+  {
+    id: "R2",
+    title: "jump to message 3, not loaded yet",
+    run: async (c) => {
+      const sid = c.sessions.long
+      const numbers = await list(c, sid)
+      const target = numbers.users[2]
+      const loadedBefore = await c.helper.order("loaded", { sessionId: sid, messageId: target })
+      const s = await bring(c, 3)
+      const before = await reading(c, sid)
+      const started = Date.now()
+      await c.app.ins.action(square(s, 3).key, "click")
+      // While it looks, the square blinks (loop) and its help says so.
+      let blinking = null
+      const landed = await until(
+        async () => {
+          const now = await strip(c)
+          const three = square(now, 3)
+          if (three?.loopPhase !== null && three?.loopPhase !== undefined) blinking ??= { phase: three.loopPhase, help: three.help }
+          return (await reading(c, sid)) === 3 && three?.selected ? now : null
+        },
+        10_000,
+        100,
+      )
+      const ms = Date.now() - started
+      const toast = (await elements(c)).find((each) => /Couldn't go to message/.test(each.text ?? ""))
+      expect(landed, `the app reads ${await reading(c, sid)} after 10 s (toast: ${toast?.text ?? "none"})`)
+      expect(!toast, `toast: ${toast?.text}`)
+      c.r2 = { blinking }
+      ;(c.jumps ??= []).push({ how: "R2 click, not loaded", asked: 3, read: 3, selected: 3 })
+      return pass(`was reading ${before}; message 3 ${loadedBefore ? "was" : "was not"} loaded; landed in ${ms} ms; blink seen: ${blinking ? `loopPhase ${blinking.phase}, help "${blinking.help}"` : "no"}`)
+    },
+  },
+  {
+    id: "R3",
+    title: "↩ goes back to where the user was",
+    run: async (c) => {
+      const sid = c.sessions.long
+      const s = await strip(c)
+      expect(s.back.on, "no ↩ after the jump")
+      await c.app.ins.action("back:on", "click")
+      const back = await until(async () => {
+        const read = await reading(c, sid)
+        return read !== undefined && read >= 225 ? read : null
+      }, 10_000)
+      expect(back, `after ↩ the app reads ${await reading(c, sid)}`)
+      const after = await strip(c)
+      return pass(`back at ${back}; ↩ ${after.back.on ? "still shown" : "gone"} · ${describeStrip(after)}`)
+    },
+  },
+  {
+    id: "R4",
+    title: "the same square twice leaves one way back",
+    run: async (c) => {
+      const sid = c.sessions.long
+      await open(c, sid)
+      // Far enough from the end for the conversation to put it on top (the last screenful cannot be).
+      let s = await bring(c, 210)
+      const target = square(s, 210)
+      await c.app.ins.action(target.key, "click")
+      const first = await noteJump(c, "R4 click", 210, sid)
+      expect(first !== undefined && Math.abs(first - 210) <= 1, `first click on 210: the app reads ${first}`)
+      s = await strip(c)
+      expect(s.back.on, "no ↩ after the first click")
+      const again = square(s, 210)
+      expect(again, `square 210 not shown after the first click: ${describeStrip(s)}`)
+      await c.app.ins.action(again.key, "click")
+      const second = await noteJump(c, "R4 second click", 210, sid)
+      expect(Math.abs(second - 210) <= 1, `second click on 210: the app reads ${second}`)
+      await c.app.ins.action("back:on", "click")
+      const back = await until(async () => {
+        const read = await reading(c, sid)
+        return read >= 225 ? read : null
+      })
+      expect(back, `↩ after two clicks: reads ${await reading(c, sid)}`)
+      await sleep(800)
+      s = await strip(c)
+      expect(!s.back.on, "↩ still shown: the second click pushed a second way back")
+      return pass(`clicked 210 twice (the app read ${first}, then ${second}); one ↩ went back to ${back} and ↩ is gone`)
+    },
+  },
+  {
+    id: "R17",
+    title: "keyboard: go to the strip, ArrowUp/ArrowDown move, Enter jumps",
+    run: async (c) => {
+      const sid = c.sessions.long
+      await open(c, sid)
+      // Away from the last screenful, which can never be on top: to 120 first.
+      const away = await bring(c, 120)
+      await c.app.ins.action(square(away, 120).key, "click")
+      await noteJump(c, "R17 click", 120, sid)
+      const start = await reading(c, sid)
+      const ran = await c.helper.order("command", { id: "opencode-waypoints.focus" })
+      expect(ran === true, "the focus command did not run")
+      await sleep(600)
+      let s = await strip(c)
+      const focused = (await elements(c)).find((each) => each.focused && (each.key ?? "").startsWith("sq:"))
+      await shot(c, "r17-focus")
+      await c.app.ins.key("ArrowUp")
+      await sleep(250)
+      await c.app.ins.key("ArrowUp")
+      await sleep(250)
+      await c.app.ins.key("ArrowDown")
+      await sleep(400)
+      await shot(c, "r17-cursor")
+      // The cursor is an outline, which the tree does not give: Enter shows where it is.
+      s = await strip(c)
+      const startSquare = focused && s.squares.find((entry) => entry.key === focused.key)?.number
+      expect(focused, "the focus command put the keyboard focus on no square")
+      expect(startSquare === start, `focus on square ${startSquare}, the app reads ${start}`)
+      const cursor = start - 1
+      await c.app.ins.key("Enter")
+      const read = await noteJump(c, "R17 Enter", cursor, sid)
+      expect(read === cursor, `Enter after Up, Up, Down from ${start}: the app reads ${read}, not ${cursor}`)
+      return pass(`focus on square ${startSquare} (the one being read); Up, Up, Down, Enter jumped to ${read}; cursor ring: see r17-cursor.png`)
+    },
+  },
+  {
+    id: "R5",
+    title: "mark red from a square's menu, and the ★ filter",
+    run: async (c) => {
+      const sid = c.sessions.long
+      await c.app.ins.action("back:on", "click").catch(() => {})
+      await sleep(1500)
+      let s = await strip(c)
+      const target = s.squares.find((entry) => !entry.selected && entry.number > 220)
+      expect(target, `no square to mark: ${describeStrip(s)}`)
+      const menu = await markSquare(c, target.number, "red")
+      const numberRow = menu.rows.find((row) => row.key === "popup-item-number")
+      const unmark = menu.rows.find((row) => row.key === "popup-item-unmark")
+      expect(numberRow?.disabled && /#\d+/.test(numberRow.label), `number row: ${JSON.stringify(numberRow)}`)
+      s = await strip(c)
+      const red = square(s, target.number)
+      expect(red.ink === INK.red, `number on red is ${red.ink}`)
+      expect(s.star.on, "no ★ with a mark")
+      await c.app.ins.action("star:on", "click")
+      const filtered = await until(async () => {
+        const now = await strip(c)
+        return now.squares.length === 1 && now.squares[0].number === target.number ? now : null
+      }, 5000)
+      expect(filtered, `★ did not leave only the marked square: ${describeStrip(await strip(c))}`)
+      await c.app.ins.action("star:on", "click")
+      const all = await until(async () => ((await strip(c)).squares.length > 1 ? true : null), 5000)
+      expect(all, "★ again did not show every square")
+      c.r5 = { id: target.id, number: target.number }
+      return pass(`square ${target.number} red (ink ${red.ink}); menu: "${numberRow.label}" disabled, "Mark ▸", "Remove mark" ${unmark?.disabled ? "disabled" : "enabled"}; ★ showed only ${target.number}, again showed all`)
+    },
+  },
+  {
+    id: "R12",
+    title: "side panel open: the strip overlaps nothing; Settings: nothing of the plugin over it",
+    run: async (c) => {
+      const sid = c.sessions.long
+      await c.app.ins.action("side-toggle", "click")
+      await sleep(1500)
+      let all = await elements(c)
+      const panel = all.find((each) => each.key === "side-panel")
+      const s = readStrip(all)
+      const conversation = all.find((each) => each.key === `scroll-${sid}`) ?? all.find((each) => (each.key ?? "").startsWith(`timeline-stage-${sid}`))
+      expect(s.drawn, "the strip is gone with the side panel open")
+      expect(panel && panel.opacity > 0.5, `side panel not open (${panel?.rect}, opacity ${panel?.opacity})`)
+      const hits = [panel, conversation].filter((each) => each && overlap(s.column, each.rect)).map((each) => `${each.key} ${each.rect.map(Math.round)}`)
+      await shot(c, "r12-side-panel")
+      await c.app.ins.action("side-toggle", "click")
+      await sleep(1000)
+      expect(!hits.length, `strip ${s.column} overlaps ${hits.join("; ")}`)
+      await c.app.ins.action("nav-settings", "click")
+      const settings = await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+      expect(settings, "Settings did not open")
+      all = await elements(c)
+      const mine = all.filter((each) => each.path.includes("js:opencode-waypoints:") && each.rect[2] > 0 && each.rect[3] > 0 && each.opacity > 0)
+      const over = mine.filter((each) => overlap(each.rect, settings.rect))
+      await shot(c, "r12-settings")
+      await escape(c)
+      await sleep(800)
+      return over.length
+        ? fail(`${over.length} plugin elements over Settings (${over.slice(0, 3).map((each) => `${each.key} ${each.rect.map(Math.round)}`).join("; ")})`)
+        : pass(`side panel ${panel.rect.map(Math.round)}, conversation ${conversation?.rect.map(Math.round)}, strip ${s.column.map(Math.round)}: no overlap; with Settings open the plugin draws ${mine.length ? `${mine.length} elements, none over it` : "nothing"}`)
+    },
+  },
+  {
+    id: "R13",
+    title: "the toggle command and both switches",
+    run: async (c) => {
+      const sid = c.sessions.long
+      await open(c, sid)
+      const notes = []
+      expect((await c.helper.order("command", { id: "opencode-waypoints.toggle" })) === true, "toggle did not run")
+      expect(await until(async () => !(await strip(c)).drawn, 4000), "the strip stayed after toggle")
+      await c.helper.order("command", { id: "opencode-waypoints.toggle" })
+      expect(await until(async () => (await strip(c)).drawn, 4000), "the strip did not come back after toggle")
+      notes.push("toggle hid and showed the strip")
+      // Settings › Waypoints, as a user gets there.
+      await c.app.ins.action("nav-settings", "click")
+      await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+      let all = await elements(c)
+      const navs = all.filter((each) => (each.key ?? "").startsWith("settings-nav-") && each.role === "tab").sort((a, b) => a.rect[1] - b.rect[1])
+      const tab = navs.find((each) => each.key === "settings-nav-opencode-waypoints.waypoints")
+      expect(tab, "no Waypoints page in Settings")
+      await c.app.ins.action(tab.key, "click")
+      await sleep(1000)
+      all = await elements(c)
+      const switches = all.filter((each) => each.role === "switch" && each.path.includes("settings"))
+      const titles = all.filter((each) => each.key === "title" && each.rect[0] > 470).map((each) => each.text)
+      const heading = all.filter((each) => typeof each.text === "string" && each.text.trim() && each.rect[0] > 470 && each.rect[1] < 200 && each.rect[1] > 50).sort((x, y) => x.rect[1] - y.rect[1]).map((each) => each.text)
+      const at = navs.indexOf(tab)
+      c.r18en = { nav: navs.map((each) => each.label), before: navs[at - 1]?.label, after: navs[at + 1]?.label, heading, titles, switches: switches.map((each) => each.label) }
+      await shot(c, "r13-settings-page")
+      expect(switches.length === 2, `${switches.length} switches on the page: ${JSON.stringify(c.r18en)}`)
+      // The strip switch off: no strip once Settings closes; on again. Each click reads the switch
+      // again: the page moves sideways (17 pt) after the first change.
+      const [stripSwitch, numbersSwitch] = switches.sort((a, b) => a.rect[1] - b.rect[1])
+      const flip = async (name) => {
+        const now = (await elements(c)).find((each) => each.role === "switch" && each.path.endsWith(`/control/${name}`))
+        expect(now, `no "${name}" switch on the page`)
+        await pointer(c, "click", now.rect)
+        await sleep(500)
+      }
+      const page = async () => {
+        await c.app.ins.action("nav-settings", "click")
+        await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+        await c.app.ins.action("settings-nav-opencode-waypoints.waypoints", "click")
+        await until(async () => (await elements(c)).find((each) => each.role === "switch" && each.path.endsWith("/control/strip")), 5000)
+        await sleep(300)
+      }
+      await flip("strip")
+      await escape(c)
+      const hidden = await until(async () => !(await strip(c)).drawn, 4000)
+      await page()
+      await flip("strip")
+      await flip("numbers")
+      await escape(c)
+      const back = await until(async () => (await strip(c)).drawn, 4000)
+      const noFooters = await until(async () => readFooters(await elements(c)).length === 0, 4000)
+      await page()
+      await flip("numbers")
+      await escape(c)
+      const footers = await until(async () => readFooters(await elements(c)).length > 0, 4000)
+      expect(hidden, "the strip switch did not hide the strip")
+      expect(back, "the strip switch did not bring the strip back")
+      expect(noFooters, "the numbers switch did not hide the footers")
+      expect(footers, "the numbers switch did not bring the footers back")
+      notes.push(`"${stripSwitch.label}" hid and showed the strip; "${numbersSwitch.label}" hid and showed "↑ #n"`)
+      void sid
+      return pass(notes.join("; "))
+    },
+  },
+  {
+    id: "R18",
+    title: "where Settings shows Waypoints (English)",
+    run: (c) => {
+      if (!c.r18en) return skip("R13 did not reach the page")
+      const r = c.r18en
+      return pass(`Settings (gear, Ctrl+,) › left column "${r.before}" / [Waypoints] / "${r.after}"; first line of the page: ${r.heading.join(" | ")}; rows: ${r.titles.join(" | ")}; switches: ${r.switches.join(" | ")}`)
+    },
+  },
+  {
+    id: "R20",
+    title: "scrolling 230 messages for 5 s stays smooth (and 3000 with --big)",
+    run: async (c) => {
+      // A warm-up pass (up, then down) loads the history first: each measured pass then does the
+      // same work, strip on or off. Each mode: 5 s up, 5 s down, from the end.
+      const measure = async (sid, label) => {
+        await open(c, sid)
+        const all = await elements(c)
+        const area = all.find((each) => each.key === `scroll-${sid}`)
+        expect(area, "no conversation scroll area")
+        const at = [Math.round(area.rect[0] + area.rect[2] / 2), Math.round(area.rect[1] + area.rect[3] / 2 + 32)]
+        const pass5 = async (steps) => {
+          await c.helper.order("activeRate")
+          const frames = c.helper.order("frames", { seconds: 5 }, { timeout: 20_000 })
+          const [result] = await Promise.all([frames, c.tool("input.py", "scroll", ...at, steps)])
+          return { ...result, activeChanges: (await c.helper.order("activeRate")).changes }
+        }
+        await pass5(-150)
+        await pass5(150)
+        const perfBefore = await c.helper.order("perf").catch(() => null)
+        const runs = {}
+        for (const mode of ["on", "off"]) {
+          if (mode === "off") {
+            await c.helper.order("command", { id: "opencode-waypoints.toggle" })
+            await until(async () => !(await strip(c)).drawn, 3000)
+          }
+          const up = await pass5(-150)
+          const down = await pass5(150)
+          const metrics = await c.helper.order("metrics").catch(() => null)
+          runs[mode] = { up, down, renderUs: metrics?.renderUs ?? null }
+          if (mode === "off") await c.helper.order("command", { id: "opencode-waypoints.toggle" })
+        }
+        const perf = await c.helper.order("perf").catch(() => null)
+        const fmt1 = (r) => `${r.frames} fr, p50 ${r.p50}, p95 ${r.p95}, p99 ${r.p99}, max ${r.max} ms, >33 ms ${r.over33}, >50 ms ${r.over50}, active changes ${r.activeChanges}`
+        const fmt = (r) => `up ${fmt1(r.up)}; down ${fmt1(r.down)}${r.renderUs !== null ? `; last render ${r.renderUs} µs` : ""}`
+        return { label, runs, perf: { before: perfBefore, after: perf }, text: `${label}: strip on [${fmt(runs.on)}] | strip off [${fmt(runs.off)}]` }
+      }
+      const results = [await measure(c.sessions.long, "230")]
+      if (c.sessions.big) results.push(await measure(c.sessions.big, "3000"))
+      c.r20 = results
+      // Clearly slower: a p95 8 ms above, or more than 5 more frames over 33 ms, in either direction.
+      const worse = results.filter((r) => ["up", "down"].some((d) => r.runs.on[d].p95 > r.runs.off[d].p95 + 8 || r.runs.on[d].over33 > r.runs.off[d].over33 + 5))
+      const observed = results.some((r) => r.perf.after?.window?.observed || r.runs.on.renderUs !== null)
+      const text =
+        results.map((r) => r.text).join(" ‖ ") +
+        (c.sessions.big ? "" : " ‖ 3000: not seeded (run with --big)") +
+        (observed ? "" : " ‖ time per render: not given by the app (Diagnostics.Metrics renderUs null, PerfSummary not observing)")
+      return worse.length ? fail(`strip on is clearly slower: ${text}`) : pass(text)
+    },
+  },
+  {
+    id: "R6",
+    title: "the compaction line between 6 and 7",
+    run: async (c) => {
+      const s = await open(c, c.sessions.compacted)
+      const settled = (await until(async () => {
+        const now = await strip(c)
+        return square(now, 6) && square(now, 7) ? now : null
+      }, 5000)) ?? (await bring(c, 6))
+      const six = square(settled, 6)
+      const seven = square(settled, 7)
+      expect(six && seven, `6 and 7 not both shown: ${describeStrip(settled)}`)
+      const line = settled.entries.find((entry) => entry.kind === "compaction" && entry.rect[1] > six.rect[1] && entry.rect[1] < seven.rect[1])
+      expect(line, `no compaction line between 6 and 7: ${describeStrip(settled)}`)
+      expect(/compacted/i.test(line.help ?? ""), `its help: ${line.help}`)
+      void s
+      return pass(`${describeStrip(settled)} · line ${line.rect.map(Math.round)} (bar ${line.bars}), help "${line.help}"`)
+    },
+  },
+  {
+    id: "R15",
+    title: "the message menu: number and colour rows on a question, none on a reply; picking a colour marks",
+    run: async (c) => {
+      const sid = c.sessions.compacted
+      const numbers = await list(c, sid)
+      const eleven = numbers.users[10]
+      const reply = [...numbers.answerOf.entries()].find(([, n]) => n === 11)?.[0]
+      let menu = await messageMenu(c, `u-${eleven}`)
+      const rows = markRows(menu)
+      expect(menu.number?.text === "Message #11", `number row: ${menu.number?.text}`)
+      expect(rows.length === 5 && rows.every((row) => !row.disabled), `colour rows: ${JSON.stringify(rows)}`)
+      await shot(c, "r15-message-menu")
+      await escape(c)
+      await sleep(400)
+      // A reply: neither the number nor the colours.
+      const all = await elements(c)
+      const replyEl = all.find((each) => (each.key ?? "").startsWith(`t-${reply}`))
+      let replyNote = "reply not on screen"
+      if (replyEl) {
+        await pointer(c, "rclick", replyEl.rect)
+        const replyMenu = await until(async () => readMenu(await elements(c)), 3000)
+        replyNote = replyMenu ? `reply menu: ${replyMenu.number ? `number "${replyMenu.number.text}"` : "no number"}, ${markRows(replyMenu).length} colour rows` : "no menu on a reply"
+        expect(!replyMenu || (!replyMenu.number && markRows(replyMenu).length === 0), replyNote)
+        if (replyMenu) await escape(c)
+        await sleep(400)
+      }
+      // Pick green; the menu then shows green disabled and "Remove mark".
+      menu = await messageMenu(c, `u-${eleven}`)
+      await c.app.ins.action("popup-item-plugin-msg:opencode-waypoints.mark.green", "click")
+      const green = await until(async () => {
+        const now = await strip(c)
+        return square(now, 11)?.fill === MARK.green ? square(now, 11) : null
+      }, 5000)
+      expect(green, "picking Mark green did not turn square 11 green")
+      menu = await messageMenu(c, `u-${eleven}`)
+      const after = markRows(menu)
+      const greenRow = after.find((row) => /mark\.green$/.test(row.key))
+      const unmark = after.find((row) => /unmark$/.test(row.key))
+      await shot(c, "r15-message-menu-marked")
+      await escape(c)
+      expect(greenRow?.disabled && greenRow.opacity < 1, `green row: ${JSON.stringify(greenRow)}`)
+      expect(unmark && !unmark.disabled, "no Remove mark row")
+      return pass(`question: "${menu.number?.text}" + Mark red/orange/green/blue/purple; ${replyNote}; Mark green turned 11 green (ink ${green.ink}); then "Mark green" disabled (opacity ${greenRow.opacity}) and "Remove mark" shown`)
+    },
+  },
+  {
+    id: "R14",
+    title: "\"↑ #n\" under replies, with the number of the question they answer",
+    run: async (c) => {
+      const sid = c.sessions.compacted
+      await open(c, sid)
+      await sleep(1000)
+      const numbers = await list(c, sid)
+      const footers = readFooters(await elements(c)).filter((f) => f.sessionId === sid)
+      expect(footers.length > 0, "no footer drawn")
+      const wrong = footers.filter((f) => numbers.answerOf.get(f.messageId) !== f.number)
+      const slotIds = c.helper.events("slot").filter((line) => line.slot === "footer" && line.sessionId === sid).map((line) => line.messageId)
+      const types = [...new Set(slotIds.map((id) => numbers.all.find((m) => m.id === id)?.type ?? "unknown"))]
+      expect(!wrong.length, `wrong footers: ${wrong.map((f) => `${f.messageId} shows ${f.number}, answers ${numbers.answerOf.get(f.messageId)}`).join("; ")}`)
+      expect(types.length === 1 && types[0] === "assistant", `footer props.messageId types: ${types}`)
+      return pass(`${footers.length} footers (${footers.map((f) => f.text).join(", ")}) match the question each reply answers; footer props.messageId is the reply's own id (type ${types})`)
+    },
+  },
+  {
+    id: "R7",
+    title: "revert to 10 shows 9 squares; redo shows 12",
+    run: async (c) => {
+      const sid = c.sessions.compacted
+      const numbers = await list(c, sid)
+      const max = (s) => Math.max(0, ...s.squares.map((e) => e.number), ...s.entries.filter((e) => e.kind === "gap").map((e) => e.to))
+      await c.api.post(`/api/session/${sid}/revert/stage`, { messageID: numbers.users[9] })
+      const reverted = await until(async () => {
+        const s = await strip(c)
+        return s.drawn && max(s) === 9 ? s : null
+      }, 8000)
+      expect(reverted, `after revert: ${describeStrip(await strip(c))}`)
+      await c.api.del(`/api/session/${sid}/revert`)
+      const redone = await until(async () => {
+        const s = await strip(c)
+        return s.drawn && max(s) === 12 ? s : null
+      }, 8000)
+      expect(redone, `after redo: ${describeStrip(await strip(c))}`)
+      return pass(`revert: ${describeStrip(reverted)} · redo: ${describeStrip(redone)}`)
+    },
+  },
+  {
+    id: "R8",
+    title: "revert to 10 and send: the new message is 10 and 11's mark is gone",
+    run: async (c) => {
+      const sid = c.sessions.compacted
+      let numbers = await list(c, sid)
+      let s = await strip(c)
+      expect(square(s, 11)?.fill === MARK.green, `11 is not marked green before (R15): ${describeStrip(s)}`)
+      await c.api.post(`/api/session/${sid}/revert/stage`, { messageID: numbers.users[9] })
+      await until(async () => !square(await strip(c), 11), 8000)
+      await c.api.post(`/api/session/${sid}/prompt`, { text: "after the revert" })
+      await c.api.post(`/api/experimental/session/${sid}/wait`)
+      numbers = await list(c, sid)
+      expect(numbers.users.length === 10, `${numbers.users.length} user messages after the send`)
+      const done = await until(async () => {
+        const now = await strip(c)
+        return square(now, 10)?.id === numbers.users[9] && !square(now, 11) ? now : null
+      }, 8000)
+      expect(done, `strip: ${describeStrip(await strip(c))}`)
+      const marked = done.squares.filter((e) => colorOf(e.fill))
+      expect(!marked.length && !done.star.on, `marks left: ${describeStrip(done)}; ★ ${done.star.on}`)
+      return pass(`${describeStrip(done)}; no mark and no ★ left`)
+    },
+  },
+  {
+    id: "R9",
+    title: "a queued prompt shows as a quiet square, then gets its number",
+    run: async (c) => {
+      const sid = c.sessions.short
+      await open(c, sid)
+      const mock = `http://127.0.0.1:${c.profile.ports.mock}/delay`
+      await fetch(mock, { method: "POST", body: "6000" })
+      try {
+        await c.api.post(`/api/session/${sid}/prompt`, { text: "slow one" })
+        await sleep(800)
+        await c.api.post(`/api/session/${sid}/prompt`, { text: "queued one", delivery: "queue" })
+        const pending = await until(async () => {
+          const s = await strip(c)
+          return s.entries.find((e) => e.kind === "pending") ? s : null
+        }, 6000)
+        if (pending) await shot(c, "r9-queued")
+        await c.api.post(`/api/experimental/session/${sid}/wait`)
+        const done = await until(async () => {
+          const s = await strip(c)
+          return square(s, 5) && !s.entries.some((e) => e.kind === "pending") ? s : null
+        }, 15_000)
+        expect(pending, `no pending square while queued: ${describeStrip(await strip(c))}`)
+        expect(done, `after delivery: ${describeStrip(await strip(c))}`)
+        const p = pending.entries.find((e) => e.kind === "pending")
+        return pass(`while queued: ${describeStrip(pending)} (help "${p.help}", opacity ${p.opacity}); delivered: ${describeStrip(done)}`)
+      } finally {
+        await fetch(mock, { method: "POST", body: "0" })
+      }
+    },
+  },
+  {
+    id: "R19c",
+    title: "a running compaction is drawn dimmed",
+    run: async (c) => {
+      const sid = c.sessions.short
+      const mock = `http://127.0.0.1:${c.profile.ports.mock}/delay`
+      await fetch(mock, { method: "POST", body: "8000" })
+      try {
+        await c.api.post(`/api/session/${sid}/compact`, {})
+        const running = await until(async () => {
+          const s = await strip(c)
+          return s.entries.find((e) => e.kind === "compaction" && e.opacity < 1) ? s : null
+        }, 7000)
+        if (running) await shot(c, "r19-running-compaction")
+        await c.api.post(`/api/experimental/session/${sid}/wait`)
+        const done = await until(async () => {
+          const s = await strip(c)
+          return s.entries.find((e) => e.kind === "compaction" && e.opacity === 1) ? s : null
+        }, 15_000)
+        expect(running, `no dimmed compaction line while it ran: ${describeStrip(await strip(c))}`)
+        const line = running.entries.find((e) => e.kind === "compaction")
+        return pass(`running: opacity ${line.opacity}, help "${line.help}"; finished: ${done ? `opacity 1, help "${done.entries.find((e) => e.kind === "compaction").help}"` : "not seen"}`)
+      } finally {
+        await fetch(mock, { method: "POST", body: "0" })
+      }
+    },
+  },
+  {
+    id: "R10",
+    title: "switching sessions fast never shows the other session's squares",
+    run: async (c) => {
+      const a = c.sessions.long
+      const b = c.sessions.compacted
+      const ids = { [a]: new Set((await list(c, a)).all.map((m) => m.id)), [b]: new Set((await list(c, b)).all.map((m) => m.id)) }
+      let samples = 0
+      let drawnSamples = 0
+      const bad = []
+      let switching = true
+      const sampler = (async () => {
+        while (switching) {
+          const all = await elements(c)
+          // The conversation on screen: the stage of a, or of b, that has a size and is not faded out.
+          const stages = all.filter((each) => (each.key ?? "").startsWith("timeline-stage-") && each.rect[2] > 0 && each.rect[3] > 0 && each.layerOpacity > 0.5)
+          const shown = stages.map((each) => each.key.slice("timeline-stage-".length)).find((id) => id === a || id === b)
+          const s = readStrip(all)
+          samples++
+          if (s.drawn && shown) {
+            drawnSamples++
+            const own = ids[shown]
+            const strangers = s.squares.filter((e) => !own || !own.has(e.id))
+            if (strangers.length) bad.push(`shown ${shown}: squares ${strangers.map((e) => e.number).join(",")}`)
+          }
+          const footers = shown ? readFooters(all).filter((f) => (f.sessionId === a || f.sessionId === b) && (f.sessionId !== shown || !ids[shown]?.has(f.messageId))) : []
+          if (footers.length) bad.push(`shown ${shown}: footers ${footers.map((f) => f.text).join(",")}`)
+        }
+      })()
+      for (let i = 0; i < 10; i++) {
+        await c.helper.order("open", { sessionId: i % 2 ? a : b })
+        await sleep(120 + (i % 3) * 80)
+      }
+      await c.helper.order("open", { sessionId: a })
+      await sleep(2500)
+      switching = false
+      await sampler
+      const last = await strip(c)
+      expect(!bad.length, bad.slice(0, 3).join("; "))
+      expect(last.drawn && last.squares.every((e) => ids[a].has(e.id)), `after settling: ${describeStrip(last)}`)
+      return pass(`11 switches; ${samples} tree samples, ${drawnSamples} with a strip: none showed the other session's squares or footers; settled on the right session`)
+    },
+  },
+  {
+    id: "R10b",
+    title: "an attachment-only message: \"1 attachment\" in its help (and its 2.6 shape)",
+    run: async (c) => {
+      const sid = c.sessions.attachments
+      const s = await open(c, sid)
+      const first = square(s, 1)
+      const numbers = await list(c, sid)
+      const message = numbers.all.find((m) => m.id === numbers.users[0])
+      const shape = { keys: Object.keys(message).sort(), files: Array.isArray(message.files) ? `${message.files.length} × {${Object.keys(message.files[0] ?? {}).sort()}}` : typeof message.files, metadata: message.metadata ? Object.keys(message.metadata).sort() : null, textLength: typeof message.text === "string" ? message.text.length : null }
+      c.r21 = shape
+      expect(first && /\n1 attachment$/.test(first.help ?? ""), `square 1 help: ${JSON.stringify(first?.help)}; message shape ${JSON.stringify(shape)}`)
+      return pass(`help ${JSON.stringify(first.help)}; message keys [${shape.keys}], files ${shape.files}, metadata ${JSON.stringify(shape.metadata)}, text length ${shape.textLength}`)
+    },
+  },
+  {
+    id: "R11",
+    title: "a subagent's session: no strip, no footer, no number in the menu",
+    run: async (c) => {
+      const sid = c.sessions.child
+      const s = await open(c, sid, { drawn: false })
+      const all = await elements(c)
+      const footers = readFooters(all)
+      const numbers = await list(c, sid)
+      const user = numbers.users.find((id) => all.some((each) => each.key === `u-${id}`))
+      let menuNote = "no user message of the child on screen"
+      if (user) {
+        const menu = await messageMenu(c, `u-${user}`).catch((error) => error)
+        if (menu instanceof Error) {
+          // The same right click on the parent's message, to tell "no menu here" from a click that missed.
+          await open(c, c.sessions.parent, { drawn: false })
+          const parent = await list(c, c.sessions.parent)
+          const visible = parent.users.findLast((id) => true)
+          const control = await messageMenu(c, `u-${visible}`).catch((error) => error)
+          if (!(control instanceof Error)) await escape(c)
+          expect(!(control instanceof Error), `no menu on the child's message, and none on the parent's either: ${control.message}`)
+          menuNote = `the app opens no message menu in a subagent's session (${menu.message}); the same right click on the parent's message opens one${control.number ? ` with "${control.number.text}"` : ""}`
+        } else {
+          menuNote = `menu: ${menu.number ? `number "${menu.number.text}"` : "no number"}, ${markRows(menu).length} colour rows`
+          await escape(c)
+          expect(!menu.number, menuNote)
+        }
+      }
+      expect(!s.drawn, `strip drawn: ${describeStrip(s)}`)
+      expect(!footers.length, `footers: ${footers.map((f) => f.text)}`)
+      return pass(`no strip, no footer; ${menuNote}`)
+    },
+  },
+  {
+    id: "D1",
+    title: "two days: a day line between 15 and 16",
+    run: async (c) => {
+      const sid = c.sessions.days
+      await open(c, sid)
+      const first = await strip(c)
+      c.d2 = first
+      await bring(c, 15)
+      let s = await strip(c)
+      if (!square(s, 16)) s = await bring(c, 16)
+      const a = square(s, 15)
+      const b = square(s, 16)
+      expect(a && b, `15 and 16 not both shown: ${describeStrip(s)}`)
+      const day = s.entries.find((e) => e.kind === "day" && e.rect[1] > a.rect[1] && e.rect[1] < b.rect[1])
+      expect(day, `no day line between 15 and 16: ${describeStrip(s)}`)
+      const others = s.entries.filter((e) => e.kind === "day" && e !== day)
+      await shot(c, "d1-day-line-light")
+      return pass(`${describeStrip(s)} · day line help "${day.help}", ${day.dotted} dots of 1 pt; other day lines: ${others.length} (TZ ${c.tz})`)
+    },
+  },
+  {
+    id: "D2",
+    title: "two days: a gap's help gives its dates",
+    run: async (c) => {
+      const s = c.d2
+      expect(s?.drawn, "D1 did not draw the strip")
+      const gaps = s.entries.filter((e) => e.kind === "gap")
+      const dated = gaps.filter((e) => / · /.test(e.help ?? "") && /(today|yesterday|[A-Z][a-z]{2} \d+)/.test(e.help))
+      expect(dated.length, `gaps: ${gaps.map((e) => JSON.stringify(e.help)).join("; ")}`)
+      const g = dated[0]
+      return pass(`gap ${g.from}–${g.to}: "${g.help}"; draws ${g.dotted} dotted-line dots and ${g.bars} compaction bar(s)`)
+    },
+  },
+  {
+    id: "R19",
+    title: "the look, light and dark: active, marked, marked+active, gap dots and lines, day line, ↩, ★",
+    run: async (c) => {
+      const sid = c.sessions.days
+      const seen = {}
+      const note = (name, value) => {
+        if (value && !seen[name]) seen[name] = value
+      }
+      const look = (s, read) => {
+        const spacing = s.entries.findIndex((e, i) => i > 0 && e.kind === "square" && s.entries[i - 1].kind === "square")
+        note("active square (selected + border)", s.squares.some((e) => e.selected && !colorOf(e.fill) && e.border) && `fill ${s.squares.find((e) => e.selected).fill}, border ${s.squares.find((e) => e.selected).border}`)
+        note("marked square", s.squares.some((e) => colorOf(e.fill) && !e.selected) && s.squares.filter((e) => colorOf(e.fill) && !e.selected).map((e) => `${e.number} ${colorOf(e.fill)}`).join(", "))
+        // A marked square being read keeps its colour and gets an outline, which the tree does not give.
+        const readSquare = read !== undefined && square(s, read)
+        note("marked + active", readSquare && colorOf(readSquare.fill) && !s.squares.some((e) => e.selected) && `${read} ${colorOf(readSquare.fill)} while the app reads it, no square selected: the outline is in the shots`)
+        for (const gap of s.entries.filter((e) => e.kind === "gap")) {
+          note("gap with dots", gap.dots.length && `[${gap.from}–${gap.to}] dots ${gap.dots.map(colorOf).join(",")}`)
+          note("gap compaction line", gap.bars && `[${gap.from}–${gap.to}] ${gap.bars} bar`)
+          note("gap day line (1 pt dots)", gap.dotted && `[${gap.from}–${gap.to}] ${gap.dotted} dots`)
+        }
+        note("day line", s.entries.some((e) => e.kind === "day") && `help "${s.entries.find((e) => e.kind === "day").help}"`)
+        note("compaction line", s.entries.some((e) => e.kind === "compaction") && "seen")
+        note("↩", s.back.on && "seen")
+        note("★", s.star.on && "seen")
+        note("mt (space between squares)", spacing > 0 && `${Math.round(s.entries[spacing].rect[1] - s.entries[spacing - 1].rect[1] - s.entries[spacing - 1].rect[3])} pt`)
+      }
+      await open(c, c.sessions.short)
+      let s = await open(c, sid)
+      s = await until(async () => {
+        const now = await strip(c)
+        return now.squares.some((e) => e.selected) ? now : null
+      }, 5000)
+      look(s)
+      const shots = [await shot(c, "r19-active-light")]
+      await bring(c, 5)
+      await markSquare(c, 5, "purple")
+      await bring(c, 15)
+      await markSquare(c, 15, "green")
+      // Opening again puts the window back at the end: 5 and 15 are in a gap.
+      await open(c, c.sessions.short)
+      s = await open(c, sid)
+      s = await until(async () => {
+        const now = await strip(c)
+        return now.squares.some((e) => e.selected) ? now : null
+      }, 5000)
+      const active = s.squares.find((e) => e.selected)
+      const other = s.squares.find((e) => !e.selected && e.number > 20)
+      await markSquare(c, other.number, "orange")
+      await markSquare(c, active.number, "blue")
+      // The square being read may have moved while the menus were open: mark the one selected now.
+      for (let i = 0; i < 3; i++) {
+        const now = await strip(c)
+        const selected = now.squares.find((e) => e.selected)
+        if (!selected || colorOf(selected.fill)) break
+        await markSquare(c, selected.number, "blue")
+      }
+      look(await strip(c))
+      shots.push(await shot(c, "r19-look-light"))
+      const background = async () => (await elements(c)).find((each) => each.key === "zoom")?.fill
+      const lightBackground = await background()
+      await colorScheme(c, "Dark")
+      const darkBackground = await background()
+      expect(darkBackground && darkBackground !== lightBackground, `the window did not turn dark (background ${lightBackground} → ${darkBackground})`)
+      const darkStrip = await strip(c)
+      shots.push(await shot(c, "r19-look-dark"))
+      // Jump to 15 (green): marked + active, ↩, and the day line under it.
+      s = await bring(c, 15)
+      await c.app.ins.action(square(s, 15).key, "click")
+      const read15 = await noteJump(c, "R19 click", 15, sid)
+      look(await strip(c), read15)
+      shots.push(await shot(c, "r19-day-line-dark"))
+      await colorScheme(c, "Light")
+      // Closing Settings puts the conversation back at the end: to 15 again.
+      s = await bring(c, 15)
+      await c.app.ins.action(square(s, 15).key, "click")
+      await settled(c, sid)
+      look(await strip(c), read15)
+      shots.push(await shot(c, "r19-day-line-light"))
+      note("blink while seeking (loopPhase)", c.r2?.blinking && `R2: phase ${c.r2.blinking.phase}, help "${c.r2.blinking.help}"`)
+      const inks = darkStrip.squares.filter((e) => colorOf(e.fill)).map((e) => `${colorOf(e.fill)} ink ${e.ink === INK[colorOf(e.fill)] ? "ok" : e.ink}`)
+      for (const name of ["active square (selected + border)", "marked square", "marked + active", "gap with dots", "gap compaction line", "gap day line (1 pt dots)", "day line", "↩", "★", "mt (space between squares)", "blink while seeking (loopPhase)"]) seen[name] ??= false
+      const missing = Object.entries(seen).filter(([, v]) => !v).map(([k]) => k)
+      const detail = `background light ${lightBackground}, dark ${darkBackground}; ${Object.entries(seen).map(([k, v]) => `${k}: ${v || "NOT seen"}`).join("; ")}; dark: ${inks.join(", ")}; shots: ${shots.map((path) => path.split("/").at(-1)).join(", ")}`
+      return missing.length ? fail(detail) : pass(detail)
+    },
+  },
+  {
+    id: "J1",
+    title: "after a jump, the square selected is the one asked for",
+    run: (c) => {
+      const jumps = c.jumps ?? []
+      if (!jumps.length) return skip("no jump was made")
+      const text = jumps.map((j) => `${j.how}: asked ${j.asked}, the app reads ${j.read}, ${j.selected !== undefined ? `selected ${j.selected}` : j.marked ? "marked (outline)" : "none selected"}`).join("; ")
+      // A marked square being read has an outline instead of the selected fill: none is selected then.
+      const off = jumps.filter((j) => j.read !== j.asked || (j.selected !== j.asked && !(j.selected === undefined && j.marked)))
+      // OpenCode Desktop 2.6.1 leaves a loaded message 64 pt down after the first ScrollToMessage
+      // and reads the reply above it; the jump scrolls once more (src/app/jump.ts). This step
+      // catches the strip selecting the message before the one asked for.
+      return off.length ? fail(`${off.length} of ${jumps.length} jumps select another square: ${text}`) : pass(text)
+    },
+  },
+  {
+    id: "R16",
+    title: "no problems recorded and no plugin warning during the run",
+    run: async (c) => {
+      const lines = await c.helper.order("console", { plugin: "opencode-waypoints" })
+      await c.helper.order("command", { id: "opencode-waypoints.diagnose" })
+      const text = await until(async () => (await elements(c)).find((each) => /Problems:/.test(each.text ?? ""))?.text, 5000)
+      await shot(c, "r16-diagnose")
+      const ok = (await elements(c)).find((each) => each.role === "button" && each.label === "OK")
+      if (ok) await c.app.ins.action(ok.key ?? "", "click").catch(() => escape(c))
+      else await escape(c)
+      const problems = /Problems: (.*)/.exec(text ?? "")?.[1]
+      const noisy = lines.filter((line) => line.level !== "log" && line.level !== "info" && line.level !== "debug")
+      expect(text, "the diagnose dialog did not show")
+      expect(problems === "None", `Problems: ${problems}`)
+      expect(!noisy.length, `console: ${noisy.map((line) => `${line.level}: ${line.message}`).join(" | ")}`)
+      return pass(`diagnose: ${text.split("\n").join(" / ")}; console lines of Waypoints: ${lines.length}`)
+    },
+  },
+  {
+    id: "R5b",
+    title: "the red mark is still there after the app restarts",
+    run: async (c) => {
+      if (!c.r5) return skip("R5 did not mark")
+      await c.app.launch()
+      const s = await open(c, c.sessions.long)
+      await bring(c, c.r5.number)
+      const kept = await until(async () => (await strip(c)).squares.find((e) => e.id === c.r5.id), 5000)
+      expect(kept, `square ${c.r5.number} not shown after restart: ${describeStrip(s)}`)
+      expect(kept.fill === MARK.red, `square ${c.r5.number} is ${kept.fill} after restart`)
+      return pass(`square ${c.r5.number} red after a restart`)
+    },
+  },
+  {
+    id: "R18es",
+    title: "where Settings shows Waypoints (Spanish)",
+    run: async (c) => {
+      await c.app.launch({ LANG: "es_ES.UTF-8" })
+      await c.app.ins.action("nav-settings", "click")
+      await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+      let all = await elements(c)
+      const navs = all.filter((each) => (each.key ?? "").startsWith("settings-nav-") && each.role === "tab").sort((a, b) => a.rect[1] - b.rect[1])
+      const tab = navs.find((each) => each.key === "settings-nav-opencode-waypoints.waypoints")
+      expect(tab, "no Waypoints page")
+      await c.app.ins.action(tab.key, "click")
+      await sleep(1000)
+      all = await elements(c)
+      const at = navs.indexOf(tab)
+      const switches = all.filter((each) => each.role === "switch" && each.path.includes("settings")).map((each) => each.label)
+      const heading = all.filter((each) => typeof each.text === "string" && each.text.trim() && each.rect[0] > 470 && each.rect[1] < 200 && each.rect[1] > 50).sort((x, y) => x.rect[1] - y.rect[1]).map((each) => each.text)
+      const settingsLabel = all.find((each) => each.key === "nav-settings")?.label
+      c.r18es = { settingsLabel, before: navs[at - 1]?.label, label: tab.label, after: navs[at + 1]?.label, heading, switches }
+      await shot(c, "r18-settings-es")
+      await escape(c)
+      return pass(`"${settingsLabel}" › left column "${c.r18es.before}" / [${tab.label}] / "${c.r18es.after}"; first line of the page: ${heading.join(" | ")}; switches: ${switches.join(" | ")}`)
+    },
+  },
+]
+
+/** `--via npm`: the installed package asks for consent, and once enabled draws the strip. */
+export const NPM_STEPS = [
+  {
+    id: "R22",
+    title: "installing from a registry: the consent dialog (no capability asked)",
+    run: async (c) => {
+      const dialog = await until(async () => {
+        const all = await elements(c)
+        return all.some((each) => /Enable plugin/i.test(each.text ?? "")) ? all : null
+      }, 30_000)
+      if (!dialog) {
+        const ping = await c.helper.order("ping")
+        return ping.plugins.includes("opencode-waypoints") ? fail("no consent dialog, and the plugin runs") : fail(`no consent dialog within 30 s; plugins: ${ping.plugins}`)
+      }
+      const texts = dialog.filter((each) => typeof each.text === "string" && each.text.trim() && each.rect[0] > 300 && each.rect[0] < 1100 && each.rect[1] > 150 && each.rect[1] < 750).sort((a, b) => a.rect[1] - b.rect[1] || a.rect[0] - b.rect[0]).map((each) => each.text.replace(/\/tmp\/opencode\/waypoints-real-[^/ ]+/g, "<profile>"))
+      c.r22 = texts
+      await shot(c, "r22-consent-npm")
+      const enable = dialog.find((each) => each.role === "button" && /^Enable$/.test(each.label ?? ""))
+      let ran = false
+      let how = "no Enable button found"
+      if (enable) {
+        try {
+          await c.app.ins.action(enable.key, "click")
+          how = "Enable clicked through the tree"
+        } catch (error) {
+          await pointer(c, "click", enable.rect)
+          how = `tree click refused (${error.message}); clicked with the pointer`
+        }
+        ran = await until(async () => (await c.helper.order("ping")).plugins.includes("opencode-waypoints"), 15_000)
+      }
+      const capabilities = texts.filter((text) => /capabilit|Run local programs/i.test(text))
+      return pass(`dialog: ${texts.join(" ¦ ")} — capability lines: ${capabilities.length ? capabilities.join(" ¦ ") : "none"}; ${how}; plugin running afterwards: ${ran ? "yes" : "no"}`)
+    },
+  },
+  {
+    id: "R22b",
+    title: "the installed copy draws the strip",
+    run: async (c) => {
+      const ping = await c.helper.order("ping")
+      if (!ping.plugins.includes("opencode-waypoints")) return skip(`Waypoints is not running (plugins: ${ping.plugins}); the Enable click did not register`)
+      const s = await open(c, c.sessions.short)
+      return pass(describeStrip(s))
+    },
+  },
+]
