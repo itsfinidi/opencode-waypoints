@@ -26,10 +26,11 @@ interface Target {
 
 export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
   const { ui, feed, session, marks, parts } = deps
-  const i18n = ctx.GetService("I18n")
+  // Each part gets the services it needs inside its own guard: one that fails leaves the rest of the window working.
 
   // The number only when the complete list knows it: never in a subagent's session or before the list is there.
-  parts.add("menu.number", () =>
+  parts.add("menu.number", () => {
+    const i18n = ctx.GetService("I18n")
     ctx.AddSlot({
       id: "number",
       at: "session.message.menu",
@@ -45,8 +46,8 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
           },
           null,
         ),
-    }),
-  )
+    })
+  })
 
   // Marking needs no number, only the routed session's key: it works in a subagent's session too.
   const targetOf = (messageId: unknown, context: unknown): Target | undefined => {
@@ -67,7 +68,8 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
       undefined,
     )
 
-  parts.add("menu.marks", () =>
+  parts.add("menu.marks", () => {
+    const i18n = ctx.GetService("I18n")
     relabelled("menu.marks", i18n, (into) => {
       MARK_COLORS.forEach((color, order) =>
         into.push(
@@ -109,6 +111,6 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
           run: (id, context) => mark(id, context, undefined),
         }),
       )
-    }),
-  )
+    })
+  })
 }

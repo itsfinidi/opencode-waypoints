@@ -763,10 +763,9 @@ function keepMarks(feed, marks, keyOf) {
 // src/app/menus.ts
 function addMenus(ctx, deps) {
   const { ui: ui2, feed, session, marks, parts } = deps;
-  const i18n = ctx.GetService("I18n");
-  parts.add(
-    "menu.number",
-    () => ctx.AddSlot({
+  parts.add("menu.number", () => {
+    const i18n = ctx.GetService("I18n");
+    ctx.AddSlot({
       id: "number",
       at: "session.message.menu",
       render: (_view, props) => guard(
@@ -780,8 +779,8 @@ function addMenus(ctx, deps) {
         },
         null
       )
-    })
-  );
+    });
+  });
   const targetOf = (messageId, context) => {
     const message = shape(context);
     const current = session.current();
@@ -798,9 +797,9 @@ function addMenus(ctx, deps) {
     },
     void 0
   );
-  parts.add(
-    "menu.marks",
-    () => relabelled("menu.marks", i18n, (into) => {
+  parts.add("menu.marks", () => {
+    const i18n = ctx.GetService("I18n");
+    relabelled("menu.marks", i18n, (into) => {
       MARK_COLORS.forEach(
         (color, order) => into.push(
           ctx.AddMenuItem({
@@ -839,8 +838,8 @@ function addMenus(ctx, deps) {
           run: (id, context) => mark(id, context, void 0)
         })
       );
-    })
-  );
+    });
+  });
 }
 
 // src/dates.ts

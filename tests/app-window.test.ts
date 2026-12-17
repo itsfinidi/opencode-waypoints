@@ -93,6 +93,24 @@ test("disposing closes the feed and cancels the jump", async () => {
   expect(fake.services.Toast.Show).not.toHaveBeenCalled()
 })
 
+test("the menus failing to get I18n leave settings, commands and the strip working", async () => {
+  const fake = fakeCtx()
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [] })
+  fake.route(session(SESSION))
+  // Only the menus' own lookup fails; every other part gets the service.
+  const getService = fake.ctx.GetService.bind(fake.ctx)
+  ;(fake.ctx as { GetService: (name: string) => unknown }).GetService = (name: string) => {
+    if (name === "I18n" && /addMenus/.test(new Error().stack ?? "")) throw new Error("no I18n here")
+    return getService(name as "I18n")
+  }
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(fake.added.settings.length).toBe(1)
+  expect(fake.added.commands.map((command) => command.id)).toEqual(["toggle", "back", "focus", "diagnose"])
+  expect(fake.added.menuItems).toEqual([])
+  expect(squares(fake)).toBe(3)
+})
+
 test("a listener that throws reaches the test", () => {
   // The fakes must not hide a failing listener of the plugin.
   const fake = fakeCtx()
