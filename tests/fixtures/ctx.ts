@@ -303,10 +303,15 @@ export function fakeCtx(options: FakeOptions = {}) {
       locale = next
       ;(services.I18n as { Changed: ReturnType<typeof fakeSignal> }).Changed.emit()
     },
-    /** Routes a session, or none, as the app does when the user opens a tab. */
+    /**
+     * Routes a session, or none, as the app does when the user opens a tab. As in OpenCode
+     * Desktop 2.6.1, `RoutedChanged` gives the session without `serverId` or `parentId`
+     * (keys busy, cost, directory, id, status, title, version); `Routed()` has them.
+     */
     route(next: ReturnType<typeof session> | null) {
       routed = next
-      ;(services.Sessions as { RoutedChanged: ReturnType<typeof fakeSignal> }).RoutedChanged.emit(next ?? undefined)
+      const signalled = next ? { id: next.id, directory: next.directory, title: next.title, busy: next.busy, version: next.version, cost: next.cost, status: "idle" } : undefined
+      ;(services.Sessions as { RoutedChanged: ReturnType<typeof fakeSignal> }).RoutedChanged.emit(signalled)
     },
     /** The message at the top of the conversation changed. */
     read(id: string | null) {

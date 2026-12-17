@@ -49,6 +49,27 @@ test("events of another server are ignored, and the old server's are dropped aft
   expect(fake.server.paths.slice(after).every((each) => each.server === "local")).toBe(true)
 })
 
+test("a session routed after start opens although the signal does not give its server", async () => {
+  // OpenCode Desktop 2.6.1: RoutedChanged gives the session without serverId; Routed() has it.
+  const fake = fakeCtx()
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [] })
+  startWindow(fake.ctx, fake.host)
+  fake.route(session(SESSION))
+  await fake.clock.flush()
+  expect(squares(fake)).toBe(3)
+})
+
+test("a routed signal for a session Routed() does not show opens nothing", async () => {
+  // The server is never guessed: without it the marks could land under another key.
+  const fake = fakeCtx()
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [] })
+  startWindow(fake.ctx, fake.host)
+  fake.services.Sessions.RoutedChanged.emit({ id: SESSION, title: "Sample session" })
+  await fake.clock.flush()
+  expect(squares(fake)).toBe(0)
+  expect(fake.server.paths.length).toBe(0)
+})
+
 test("disposing closes the feed and cancels the jump", async () => {
   const fake = fakeCtx()
   fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(30), inbox: [] })

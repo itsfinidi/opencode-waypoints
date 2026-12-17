@@ -106,7 +106,15 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
     start() {
       guard("session.routed", () => {
         const sessions = ctx.GetService("Sessions")
-        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(session), undefined))
+        // OpenCode Desktop 2.6.1's RoutedChanged gives the session without its server; Routed()
+        // has it. A signal for a session Routed() does not show opens nothing: the server is never guessed.
+        const withServer = (signalled: unknown) => {
+          const value = shape(signalled)
+          if (value === undefined || (typeof value.serverId === "string" && value.serverId !== "")) return value
+          const now = shape(sessions.Routed())
+          return now !== undefined && now.id === value.id ? now : undefined
+        }
+        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(withServer(session)), undefined))
         follow(sessions.Routed())
       }, undefined)
       guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), undefined)), undefined)

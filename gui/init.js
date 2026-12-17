@@ -637,7 +637,13 @@ function trackSession(ctx, feed) {
     start() {
       guard("session.routed", () => {
         const sessions = ctx.GetService("Sessions");
-        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(session), void 0));
+        const withServer = (signalled) => {
+          const value = shape(signalled);
+          if (value === void 0 || typeof value.serverId === "string" && value.serverId !== "") return value;
+          const now = shape(sessions.Routed());
+          return now !== void 0 && now.id === value.id ? now : void 0;
+        };
+        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(withServer(session)), void 0));
         follow(sessions.Routed());
       }, void 0);
       guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), void 0)), void 0);
