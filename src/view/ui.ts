@@ -1,4 +1,4 @@
 // The part of OpenCode 2.6's `@opencode/ui` the views draw with. The views take it as an
 // argument, so a test hands them a fake that returns plain objects.
 
-export type Ui = Pick<typeof import("@opencode/ui"), "box" | "col" | "row" | "text" | "hex" | "frame">
+export type Ui = Pick<typeof import("@opencode/ui"), "box" | "col" | "row" | "text" | "hex" | "frame" | "switch" | "settingsRow" | "settingsList">

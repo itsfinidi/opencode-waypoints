@@ -57,6 +57,9 @@ type Pending = Extract<Item, { kind: "pending" }>
 
 const keyID = (id: unknown, index: number) => (typeof id === "string" && SAFE.test(id) ? id : `-${index}`)
 
+/** The key of the square for `id`, the entry at `index` of `StripModel.entries`. */
+export const squareKey = (id: unknown, index: number) => `sq:${keyID(id, index)}`
+
 /**
  * The strip: `↩` when there is somewhere to go back to, the list, and `★` when the session has
  * marks. `↩` and `★` keep their room when they are not there, so no square moves under the
@@ -78,7 +81,7 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
     if (typeof value !== "object" || value === null) return
     const entry = value as Entry
     const space = afterSquare ? SPACE : 0
-    if (entry.kind === "waypoint") rows.push(square(ui, x, m, a, entry, markOf(entry.id), keyID(entry.id, index), space))
+    if (entry.kind === "waypoint") rows.push(square(ui, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space))
     else if (entry.kind === "gap") rows.push(gap(ui, x, m, a, entry, keyID(entry.id, index), space))
     else if (entry.kind === "pending") rows.push(pending(ui, x, entry, keyID(entry.id, index), space))
     else if (entry.kind === "day") rows.push(dayLine(ui, x, entry, keyID(entry.id, index)))
@@ -108,7 +111,7 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
 }
 
 /** A message the user sent: its number, filled with its mark's colour if it has one. */
-function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, id: string, space: number): Node {
+function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, key: string, space: number): Node {
   const active = m.activeID === item.id
   const seeking = m.seeking === item.number
   // The fills: a mark's colour, the selected fill for the message being read, or the quiet one.
@@ -120,7 +123,7 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
   const ink = mark ? ui.hex(MARK_HEX[mark].text) : active ? ("text-strong" as const) : ("text-muted" as const)
   return ui.frame(
     {
-      key: `sq:${id}`,
+      key,
       w: SQUARE,
       h: SQUARE,
       ...(space ? { mt: space } : {}),

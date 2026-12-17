@@ -25,16 +25,20 @@ export type FeedState =
   | { status: "gone"; sessionID: string }
 
 export interface FeedDeps {
-  request: Request
-  /** The facts of exactly this session; undefined is a failure, `SessionGone` means it is gone. */
-  facts: (sessionID: string) => Promise<SessionFacts | undefined>
+  /** A GET to `route`, the server the generation was opened with. */
+  request: (path: string, route: string | undefined) => ReturnType<Request>
+  /** The facts of exactly this session on `route`; undefined is a failure, `SessionGone` means it is gone. */
+  facts: (sessionID: string, route: string | undefined) => Promise<SessionFacts | undefined>
   delay: (seconds: number, fn: () => void) => { cancel(): void }
   now: () => number
 }
 
 export interface Feed {
-  /** Follow this session (none for undefined). Another id drops what is shown at once. */
-  open(sessionID: string | undefined): void
+  /**
+   * Follow this session (none for undefined) on the server `route`. Another id or route drops
+   * what is shown at once; every request until the next `open` goes to that `route`.
+   */
+  open(sessionID: string | undefined, route?: string): void
   /** The session may have changed: fetch it again soon. */
   refresh(): void
   state(): FeedState
@@ -56,6 +60,8 @@ const IDLE: FeedState = { status: "idle" }
 export function createFeed(deps: FeedDeps): Feed {
   let state: FeedState = IDLE
   let generation = 0
+  /** The server of the current generation, fixed when it opened. */
+  let route: string | undefined
   let closed = false
   let running = false
   let again = false
@@ -107,14 +113,15 @@ export function createFeed(deps: FeedDeps): Feed {
     retry = undefined
     running = true
     again = false
-    void attempt(sessionID, generation)
+    void attempt(sessionID, generation, route)
   }
 
-  async function attempt(sessionID: string, gen: number) {
+  async function attempt(sessionID: string, gen: number, via: string | undefined) {
     const live = () => !closed && gen === generation
     try {
-      const facts = Promise.resolve().then(() => deps.facts(sessionID))
-      const [list, read] = await Promise.allSettled([fetchAll(deps.request, sessionID, () => !live()), facts])
+      const request: Request = (path) => deps.request(path, via)
+      const facts = Promise.resolve().then(() => deps.facts(sessionID, via))
+      const [list, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live()), facts])
       // A newer `open` or `close` owns the state now; `Cancelled` only ever comes from that.
       if (!live()) return
       running = false
@@ -149,12 +156,13 @@ export function createFeed(deps: FeedDeps): Feed {
   }
 
   return {
-    open(sessionID) {
+    open(sessionID, server) {
       if (closed) return
       const id = sessionID === "" ? undefined : sessionID
       const current = state.status === "idle" ? undefined : state.sessionID
-      if (id === current) return
+      if (id === current && (id === undefined || server === route)) return
       reset()
+      route = id === undefined ? undefined : server
       if (id === undefined) return set(IDLE)
       const gen = generation
       set({ status: "loading", sessionID: id })

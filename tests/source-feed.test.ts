@@ -376,3 +376,30 @@ test("listeners never see an exception", async () => {
   feed.open(undefined)
   expect(heard).toEqual(["loading", "ready"])
 })
+
+test("every request of a generation goes to the server it was opened with", async () => {
+  const time = clock()
+  const routes: (string | undefined)[] = []
+  const factRoutes: (string | undefined)[] = []
+  const list = messageServer(A, () => transcript(3)).request
+  const feed = createFeed({
+    request: (path, route) => (routes.push(route), list(path)),
+    facts: (_sessionID, route) => (factRoutes.push(route), Promise.resolve(PLAIN)),
+    delay: time.delay,
+    now: () => 1,
+  })
+  feed.open(A, "plugin:one")
+  await settle()
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(routes.length).toBeGreaterThan(1)
+  expect(new Set([...routes, ...factRoutes])).toEqual(new Set(["plugin:one"]))
+  // The same id on another server is another session: it starts over.
+  feed.open(A, "plugin:two")
+  expect(feed.state()).toEqual({ status: "loading", sessionID: A })
+  routes.length = factRoutes.length = 0
+  await settle()
+  expect(ready(feed.state()).sessionID).toBe(A)
+  expect(new Set([...routes, ...factRoutes])).toEqual(new Set(["plugin:two"]))
+})

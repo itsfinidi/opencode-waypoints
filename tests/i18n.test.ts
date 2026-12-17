@@ -19,7 +19,7 @@ test("no text is empty", () => {
 test.each(Object.entries(messages))("%s keeps the plugin's name on its commands and settings", (_locale, dictionary) => {
   const texts = dictionary as Record<string, string>
   expect(texts["settings.title"]).toBe("Waypoints")
-  for (const key of ["command.toggle", "command.back", "command.diagnose"]) expect(texts[key], key).toMatch(/^Waypoints[:：]/)
+  for (const key of ["command.toggle", "command.back", "command.focus", "command.diagnose"]) expect(texts[key], key).toMatch(/^Waypoints[:：]/)
 })
 
 test("the copy the design fixes is there", () => {
@@ -28,7 +28,7 @@ test("the copy the design fixes is there", () => {
   expect(messages.es["settings.numbers"]).toBe("Mostrar el número en cada mensaje")
 })
 
-const ADDED = ["footer.answer", "menu.number", "mark.submenu", "diagnose.title", "diagnose.services", "diagnose.slots", "diagnose.feed", "diagnose.problems", "diagnose.none", "diagnose.version"]
+const ADDED = ["footer.answer", "menu.number", "mark.submenu", "menu.mark.red", "menu.mark.orange", "menu.mark.green", "menu.mark.blue", "menu.mark.purple", "command.focus", "diagnose.title", "diagnose.services", "diagnose.slots", "diagnose.feed", "diagnose.problems", "diagnose.none", "diagnose.version"]
 
 test.each(Object.entries(messages))("%s has every key the 2.6 strip, menu and diagnostics add", (_locale, dictionary) => {
   for (const key of ADDED) expect((dictionary as Record<string, string>)[key], key).toBeTruthy()
@@ -39,4 +39,8 @@ test("the reply footer and the menu row show the number the strip shows", () => 
     expect(dictionary["footer.answer"], locale).toBe("↑ #{{number}}")
     expect(dictionary["menu.number"], locale).toContain("#{{number}}")
   }
+})
+
+test("the reply preview's word is gone with the reply preview", () => {
+  for (const dictionary of Object.values(messages)) expect(Object.keys(dictionary)).not.toContain("preview.reply")
 })

@@ -5,7 +5,7 @@ import type { Texts } from "../../src/view/texts"
 import type { Ui } from "../../src/view/ui"
 
 export interface FakeNode {
-  type: "box" | "col" | "row" | "frame" | "text"
+  type: "box" | "col" | "row" | "frame" | "text" | "switch" | "settingsRow" | "settingsList"
   props: Record<string, any>
   children: FakeNode[]
   /** A text node's content. */
@@ -13,7 +13,7 @@ export interface FakeNode {
 }
 
 export function fakeUi(): Ui {
-  const container = (type: FakeNode["type"]) => (props: Record<string, any> = {}, children: unknown[] = []) => ({ type, props, children })
+  const container = (type: FakeNode["type"]) => (props: Record<string, any> = {}, children: unknown[] = []) => ({ type, props, children: children.filter(Boolean) })
   const fake = {
     box: container("box"),
     col: container("col"),
@@ -21,6 +21,9 @@ export function fakeUi(): Ui {
     frame: container("frame"),
     text: (content: string | number, props: Record<string, any> = {}) => ({ type: "text", props, children: [], content: String(content) }),
     hex: (color: string) => color,
+    switch: (props: Record<string, any>) => ({ type: "switch", props, children: [] }),
+    settingsRow: (props: Record<string, any>, control?: unknown) => ({ type: "settingsRow", props, children: control ? [control] : [] }),
+    settingsList: container("settingsList"),
   }
   return fake as unknown as Ui
 }
@@ -41,13 +44,13 @@ export const NOW = new Date(2026, 11, 16, 14, 32).getTime()
  * English texts the way the app's `I18n` gives them: plural forms by `count`, `{{name}}`
  * placeholders, and dates as "14:32" today or "Dec 15" another day.
  */
-export function fakeTexts(now = NOW): Texts {
-  const en = messages.en as Record<string, string>
+export function fakeTexts(now = NOW, locale: () => keyof typeof messages = () => "en"): Texts {
   return {
     t(key, args = {}) {
+      const dictionary = messages[locale()] as Record<string, string>
       const count = args.count
-      const plural = typeof count === "number" ? en[`${key}.${count === 1 ? "one" : "other"}`] : undefined
-      const text = plural ?? en[key] ?? key
+      const plural = typeof count === "number" ? dictionary[`${key}.${count === 1 ? "one" : "other"}`] : undefined
+      const text = plural ?? dictionary[key] ?? key
       return text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => (args[name] === undefined ? "" : String(args[name])))
     },
     number: (n) => String(n),

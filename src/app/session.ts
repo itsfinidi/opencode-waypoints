@@ -1,4 +1,6 @@
 // The session this window shows, and keeping its list current.
+import { markKey } from "../model/marks"
+import type { MessageID, Model } from "../model/types"
 import type { Feed } from "../source/feed"
 import { readFacts, type SessionFacts } from "../source/facts"
 import { isGone, safeID, SessionGone, shape, type Request } from "../source/messages"
@@ -16,6 +18,24 @@ export interface SessionTracker {
   onChange(listener: () => void): void
   /** Opens the session routed now and starts following the app. Call it once everything listens. */
   start(): void
+}
+
+/** The complete list of the routed session, as the numbers under replies and in menus read it. */
+export interface Shown {
+  sessionID: string
+  /** The session's key in the marks book. */
+  key: string
+  model: Model
+  /** The number each reply answers, by the reply's id. */
+  answers: ReadonlyMap<MessageID, number>
+}
+
+/** The routed session's complete list; undefined while it is loading, failing, or another session's. */
+export function shownList(feed: Feed, session: SessionTracker): Shown | undefined {
+  const state = feed.state()
+  const current = session.current()
+  if (state.status !== "ready" || current === undefined || state.sessionID !== current.id) return undefined
+  return { sessionID: state.sessionID, key: markKey(current.server, current.id), model: state.model, answers: state.answers }
 }
 
 /** The server events after which the list may have changed. The text and step stream is not among them. */
@@ -56,9 +76,10 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
     guard("session.events", () => events?.Disconnect(), undefined)
     events = undefined
     current = next
-    // The same id on another server is another session: start over either way.
+    // The same id on another server is another session: start over either way. The feed keeps
+    // the server it opened with for every request of this session.
     feed.open(undefined)
-    feed.open(next?.id)
+    feed.open(next?.id, next?.server)
     if (next && server) {
       events = guard(
         "session.events",
@@ -96,7 +117,7 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
             () => {
               if (up !== true || current === undefined) return
               feed.open(undefined)
-              feed.open(current.id)
+              feed.open(current.id, current.server)
             },
             undefined,
           ),
@@ -106,10 +127,9 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
   }
 }
 
-/** A GET to the server of the routed session, answered the way the feed reads it. */
-export function serverRequest(server: ServerService, target: () => string | undefined): Request {
+/** A GET to the server with the key `key`, answered the way the feed reads it. */
+export function serverRequest(server: ServerService, key: string | undefined): Request {
   return async (path) => {
-    const key = target()
     if (key === undefined) throw new Error("No session is routed")
     const response = shape(await server.RequestAsync("GET", path, undefined, { server: key }))
     const error = response?.error

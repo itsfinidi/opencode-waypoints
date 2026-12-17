@@ -2,6 +2,7 @@
 // contributions it adds, signals the test fires, and a task clock the test moves by hand.
 import { vi } from "vitest"
 import type { Host } from "../../src/app/window"
+import { messages } from "../../src/i18n"
 import { gone, messageServer } from "./api"
 import { fakeTexts, fakeUi } from "./ui"
 
@@ -28,16 +29,21 @@ export function fakeSignal() {
       return signal.Connect(once)
     },
     Wait: () => new Promise<void>(() => {}),
-    /** Calls every listener the way the host does: one that throws does not stop the others. */
+    /**
+     * Calls every listener; one that throws does not stop the others, as in the host. Then the
+     * first throw is thrown again, and a rejection is left unhandled: a listener of the plugin
+     * must never fail, and the test must see it when one does.
+     */
     emit(...args: unknown[]) {
+      const thrown: unknown[] = []
       for (const listener of [...listeners]) {
         try {
-          const result = listener(...args)
-          if (result instanceof Promise) result.catch(() => {})
-        } catch {
-          // The host keeps going; the test looks at what the plugin recorded instead.
+          listener(...args)
+        } catch (error) {
+          thrown.push(error)
         }
       }
+      if (thrown.length > 0) throw thrown[0]
     },
     listeners: () => listeners.size,
   }
@@ -182,7 +188,8 @@ export function fakeCtx(options: FakeOptions = {}) {
   const clock = fakeClock()
   const server = fakeServer()
   const store = fakeStore(options.store)
-  const texts = fakeTexts()
+  let locale: keyof typeof messages = "en"
+  const texts = fakeTexts(undefined, () => locale)
   let routed: ReturnType<typeof session> | null = null
   let active: string | null = null
   const turns = new Map<string, { id: string; messageId: string; role: string; text: string; timestamp: number; steps: number; completed: boolean }[]>()
@@ -196,7 +203,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       Changed: fakeSignal(),
       ActiveMessageChanged: fakeSignal(),
     },
-    Server: { RequestAsync: server.RequestAsync, OnEvent: vi.fn((_prefix: string, _options?: unknown) => events), Connected: fakeSignal() },
+    Server: { RequestAsync: server.RequestAsync, OnEvent: vi.fn((_prefix: string, options?: { server?: string }) => eventsOf(options?.server ?? "local")), Connected: fakeSignal() },
     Store: store,
     I18n: {
       T: (key: string, args?: Record<string, unknown>) => texts.t(key, args),
@@ -208,9 +215,15 @@ export function fakeCtx(options: FakeOptions = {}) {
     Menu: { OpenAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Toast: { Show: vi.fn(), Info: vi.fn(), Success: vi.fn(), Error: vi.fn() },
     Layout: { Focus: vi.fn() },
+    Dialog: { AlertAsync: vi.fn(async (_spec: unknown) => {}) },
   }
-  // One event signal for every prefix and server; the test filters nothing.
-  const events = fakeSignal()
+  // One event signal per server, whatever the prefix.
+  const serverEvents = new Map<string, ReturnType<typeof fakeSignal>>()
+  function eventsOf(key: string) {
+    if (!serverEvents.has(key)) serverEvents.set(key, fakeSignal())
+    return serverEvents.get(key)!
+  }
+  const events = eventsOf("local")
   const broken = (name: string) =>
     new Proxy(
       {},
@@ -222,8 +235,19 @@ export function fakeCtx(options: FakeOptions = {}) {
     )
 
   const slots: { id: string; at: string; render: (view: unknown, props: Record<string, unknown>) => unknown }[] = []
-  const added = { commands: [] as unknown[], menuItems: [] as unknown[], settings: [] as unknown[] }
-  const contribution = () => ({ Withdraw() {}, Refresh() {} })
+  const added = { commands: [] as any[], menuItems: [] as any[], settings: [] as any[] }
+  /** Keeps `spec` in `list` until it is withdrawn. */
+  const contribution = (list: unknown[], spec: unknown) => {
+    list.push(spec)
+    return {
+      Withdraw() {
+        const at = list.indexOf(spec)
+        if (at >= 0) list.splice(at, 1)
+      },
+      Refresh() {},
+    }
+  }
+  const Disposing = fakeSignal()
   const ctx = {
     id: "opencode-waypoints",
     half: "window",
@@ -235,11 +259,12 @@ export function fakeCtx(options: FakeOptions = {}) {
       return services[name]
     },
     CreateSignal: () => scriptSignal(),
-    AddSlot: (spec: (typeof slots)[number]) => (slots.push(spec), contribution()),
-    AddCommand: (spec: unknown) => (added.commands.push(spec), contribution()),
-    AddMenuItem: (spec: unknown) => (added.menuItems.push(spec), contribution()),
-    AddSettingsPage: (spec: unknown) => (added.settings.push(spec), contribution()),
-    AddSetting: (spec: unknown) => (added.settings.push(spec), contribution()),
+    AddSlot: (spec: (typeof slots)[number]) => contribution(slots, spec),
+    AddCommand: (spec: unknown) => contribution(added.commands, spec),
+    AddMenuItem: (spec: unknown) => contribution(added.menuItems, spec),
+    AddSettingsPage: (spec: unknown) => contribution(added.settings, spec),
+    AddSetting: (spec: unknown) => contribution(added.settings, spec),
+    Disposing,
   }
   const view = fakeView()
   const host: Host = { ui: fakeUi(), task: clock.task }
@@ -253,7 +278,11 @@ export function fakeCtx(options: FakeOptions = {}) {
     view,
     slots,
     added,
+    /** The events of the app's own server. */
     events,
+    /** The events of the server with this key. */
+    eventsOf,
+    Disposing,
     services: services as {
       Sessions: { RoutedChanged: ReturnType<typeof fakeSignal> }
       Timeline: {
@@ -266,6 +295,13 @@ export function fakeCtx(options: FakeOptions = {}) {
       Menu: { OpenAsync: ReturnType<typeof vi.fn> }
       Toast: { Show: ReturnType<typeof vi.fn> }
       I18n: { Changed: ReturnType<typeof fakeSignal> }
+      Layout: { Focus: ReturnType<typeof vi.fn> }
+      Dialog: { AlertAsync: ReturnType<typeof vi.fn> }
+    },
+    /** The app switches to another language. */
+    speak(next: keyof typeof messages) {
+      locale = next
+      ;(services.I18n as { Changed: ReturnType<typeof fakeSignal> }).Changed.emit()
     },
     /** Routes a session, or none, as the app does when the user opens a tab. */
     route(next: ReturnType<typeof session> | null) {

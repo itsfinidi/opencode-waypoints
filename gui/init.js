@@ -113,6 +113,9 @@ function answerNumbers(messages, numbers) {
 var MAX_TEXT = 200;
 var NAME = /^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/;
 var recorded = /* @__PURE__ */ new Map();
+function problems() {
+  return new Map(recorded);
+}
 function guard(name, fn, fallback) {
   try {
     const result = fn();
@@ -304,6 +307,7 @@ var IDLE = { status: "idle" };
 function createFeed(deps) {
   let state = IDLE;
   let generation = 0;
+  let route;
   let closed = false;
   let running = false;
   let again = false;
@@ -350,13 +354,14 @@ function createFeed(deps) {
     retry = void 0;
     running = true;
     again = false;
-    void attempt2(sessionID, generation);
+    void attempt2(sessionID, generation, route);
   }
-  async function attempt2(sessionID, gen) {
+  async function attempt2(sessionID, gen, via) {
     const live = () => !closed && gen === generation;
     try {
-      const facts = Promise.resolve().then(() => deps.facts(sessionID));
-      const [list, read] = await Promise.allSettled([fetchAll(deps.request, sessionID, () => !live()), facts]);
+      const request = (path) => deps.request(path, via);
+      const facts = Promise.resolve().then(() => deps.facts(sessionID, via));
+      const [list, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live()), facts]);
       if (!live()) return;
       running = false;
       if ([list, read].some((result) => result.status === "rejected" && result.reason instanceof SessionGone)) {
@@ -388,12 +393,13 @@ function createFeed(deps) {
     });
   }
   return {
-    open(sessionID) {
+    open(sessionID, server) {
       if (closed) return;
       const id = sessionID === "" ? void 0 : sessionID;
       const current = state.status === "idle" ? void 0 : state.sessionID;
-      if (id === current) return;
+      if (id === current && (id === void 0 || server === route)) return;
       reset();
+      route = id === void 0 ? void 0 : server;
       if (id === void 0) return set(IDLE);
       const gen = generation;
       set({ status: "loading", sessionID: id });
@@ -424,6 +430,287 @@ function createFeed(deps) {
       state = IDLE;
     }
   };
+}
+
+// src/app/contributions.ts
+function createParts() {
+  const added = /* @__PURE__ */ new Set();
+  return {
+    names: () => [...added],
+    add: (name, add) => guard(
+      name,
+      () => {
+        add();
+        added.add(name);
+      },
+      void 0
+    )
+  };
+}
+function relabelled(name, i18n, add) {
+  const live = [];
+  const again = () => {
+    for (const contribution of live.splice(0)) guard(name, () => contribution.Withdraw(), void 0);
+    add(live);
+  };
+  i18n.Changed.Connect(() => guard(name, again, void 0));
+  add(live);
+}
+
+// src/app/settings.ts
+var DEFAULT_SETTINGS = Object.freeze({ strip: true, numbers: true });
+var settingsValue = (store) => store.Value("settings", { ...DEFAULT_SETTINGS });
+function readSettings(store) {
+  const stored = settingsValue(store).Get();
+  const value = typeof stored === "object" && stored !== null ? stored : {};
+  return {
+    strip: typeof value.strip === "boolean" ? value.strip : DEFAULT_SETTINGS.strip,
+    numbers: typeof value.numbers === "boolean" ? value.numbers : DEFAULT_SETTINGS.numbers
+  };
+}
+function writeSettings(store, patch) {
+  const value = settingsValue(store);
+  const stored = value.Get();
+  const kept = typeof stored === "object" && stored !== null && !Array.isArray(stored) ? stored : {};
+  value.Set({ ...kept, ...readSettings(store), ...patch });
+}
+var ROWS = [
+  { name: "strip", id: "waypoints.strip", label: "settings.rail" },
+  { name: "numbers", id: "waypoints.numbers", label: "settings.numbers" }
+];
+function addSettingsPage(ctx, ui2) {
+  const store = ctx.GetService("Store");
+  const i18n = ctx.GetService("I18n");
+  const changed = ctx.CreateSignal();
+  settingsValue(store).Changed.Connect(() => guard("settings.changed", () => changed.Fire(), void 0));
+  const flip = (name, event) => guard(
+    "settings.switch",
+    () => {
+      const checked = shape(event)?.checked;
+      writeSettings(store, { [name]: typeof checked === "boolean" ? checked : !readSettings(store)[name] });
+    },
+    void 0
+  );
+  relabelled(
+    "settings",
+    i18n,
+    (into) => into.push(
+      ctx.AddSettingsPage({
+        id: "waypoints",
+        title: i18n.T("settings.title"),
+        entries: ROWS.map((row) => ({ id: row.id, title: i18n.T(row.label) })),
+        render: () => guard(
+          "settings.render",
+          () => {
+            const now = readSettings(store);
+            return ui2.settingsList(
+              { key: "settings" },
+              ROWS.map(
+                (row) => ui2.settingsRow(
+                  { key: `row:${row.name}`, id: row.id, title: i18n.T(row.label) },
+                  ui2.switch({ key: row.name, checked: now[row.name], label: i18n.T(row.label), onChange: (event) => flip(row.name, event) })
+                )
+              )
+            );
+          },
+          null
+        )
+      })
+    )
+  );
+}
+
+// src/app/commands.ts
+function addCommands(ctx, deps) {
+  const { store, rail } = deps;
+  const i18n = ctx.GetService("I18n");
+  relabelled("commands", i18n, (into) => {
+    into.push(
+      ctx.AddCommand({
+        id: "toggle",
+        title: i18n.T("command.toggle"),
+        run: () => guard("command.toggle", () => writeSettings(store, { strip: !readSettings(store).strip }), void 0)
+      })
+    );
+    into.push(ctx.AddCommand({ id: "back", title: i18n.T("command.back"), requiresSession: true, run: () => guard("command.back", () => rail?.back(), void 0) }));
+    into.push(ctx.AddCommand({ id: "focus", title: i18n.T("command.focus"), requiresSession: true, run: () => guard("command.focus", () => rail?.focus(), void 0) }));
+    into.push(ctx.AddCommand({ id: "diagnose", title: i18n.T("command.diagnose"), run: () => guardAsync("command.diagnose", deps.diagnose) }));
+  });
+}
+
+// src/app/diagnose.ts
+var VERSION = true ? "0.2.1" : "dev";
+var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
+function diagnoseLines(ctx, deps, t) {
+  const has = (name) => {
+    try {
+      return ctx.GetService(name) != null;
+    } catch {
+      return false;
+    }
+  };
+  const none = t("diagnose.none");
+  const state = deps.feed.state();
+  const feed = [state.status, ...state.status === "idle" ? [] : [state.sessionID], ...state.status === "ready" ? [String(state.model.count)] : []];
+  const found = [...problems()].map(([part, error]) => `${part}: ${error}`);
+  const parts = deps.parts.names();
+  return [
+    `${t("diagnose.services")}: ${SERVICES.map((name) => `${name} ${has(name) ? "\u2713" : "\u2717"}`).join(", ")}`,
+    `${t("diagnose.slots")}: ${parts.length > 0 ? parts.join(", ") : none}`,
+    `${t("diagnose.feed")}: ${feed.join(" \xB7 ")}`,
+    `${t("diagnose.problems")}: ${found.length > 0 ? found.join(" \xB7 ") : none}`,
+    `${t("diagnose.version")}: ${VERSION} \xB7 contract ${String(ctx.contract)}`
+  ];
+}
+function showDiagnose(ctx, deps) {
+  const i18n = ctx.GetService("I18n");
+  const t = (key) => i18n.T(key);
+  const title = t("diagnose.title");
+  const body = diagnoseLines(ctx, deps, t).join("\n");
+  let dialog;
+  try {
+    dialog = ctx.GetService("Dialog");
+  } catch {
+    dialog = void 0;
+  }
+  if (dialog) return dialog.AlertAsync({ title, body });
+  ctx.GetService("Toast").Show({ title, description: body, persistent: true });
+}
+
+// src/app/session.ts
+function shownList(feed, session) {
+  const state = feed.state();
+  const current = session.current();
+  if (state.status !== "ready" || current === void 0 || state.sessionID !== current.id) return void 0;
+  return { sessionID: state.sessionID, key: markKey(current.server, current.id), model: state.model, answers: state.answers };
+}
+var REFRESH_EVENTS = /* @__PURE__ */ new Set([
+  "session.inbox.enqueued",
+  "session.inbox.delivered",
+  "session.execution.succeeded",
+  "session.compaction.started",
+  "session.compaction.ended",
+  "session.revert.staged",
+  "session.revert.cleared",
+  "session.revert.committed"
+]);
+function routedOf(value) {
+  const session = shape(value);
+  const id = safeID(session?.id);
+  const server = session?.serverId;
+  return id !== void 0 && typeof server === "string" && server !== "" ? { id, server } : void 0;
+}
+function trackSession(ctx, feed) {
+  let current;
+  let events;
+  const listeners = [];
+  const server = guard("session.server", () => ctx.GetService("Server"), void 0);
+  function follow(value) {
+    const next = routedOf(value);
+    if (next?.id === current?.id && next?.server === current?.server) return;
+    guard("session.events", () => events?.Disconnect(), void 0);
+    events = void 0;
+    current = next;
+    feed.open(void 0);
+    feed.open(next?.id, next?.server);
+    if (next && server) {
+      events = guard(
+        "session.events",
+        () => server.OnEvent("session.", { server: next.server }).Connect(
+          (event) => guard(
+            "session.event",
+            () => {
+              const value2 = shape(event);
+              if (shape(value2?.data)?.sessionID === next.id && typeof value2?.type === "string" && REFRESH_EVENTS.has(value2.type)) feed.refresh();
+            },
+            void 0
+          )
+        ),
+        void 0
+      );
+    }
+    for (const listener of listeners) guard("session.listener", listener, void 0);
+  }
+  return {
+    current: () => current,
+    onChange: (listener) => void listeners.push(listener),
+    start() {
+      guard("session.routed", () => {
+        const sessions = ctx.GetService("Sessions");
+        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(session), void 0));
+        follow(sessions.Routed());
+      }, void 0);
+      guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), void 0)), void 0);
+      guard(
+        "session.connected",
+        () => server?.Connected.Connect(
+          (up) => guard(
+            "session.connected",
+            () => {
+              if (up !== true || current === void 0) return;
+              feed.open(void 0);
+              feed.open(current.id, current.server);
+            },
+            void 0
+          )
+        ),
+        void 0
+      );
+    }
+  };
+}
+function serverRequest(server, key) {
+  return async (path) => {
+    if (key === void 0) throw new Error("No session is routed");
+    const response = shape(await server.RequestAsync("GET", path, void 0, { server: key }));
+    const error = response?.error;
+    return {
+      ok: response?.ok === true,
+      status: typeof response?.status === "number" ? response.status : 0,
+      json: response?.json,
+      ...typeof error === "string" ? { error } : {}
+    };
+  };
+}
+function sessionFacts(request) {
+  return async (sessionID) => {
+    const path = `/api/session/${encodeURIComponent(sessionID)}`;
+    const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)]);
+    if (isGone(session)) throw new SessionGone(sessionID);
+    if (!session.ok || !inbox.ok) return void 0;
+    const data = shape(session.json)?.data;
+    if (shape(data)?.id !== sessionID) return void 0;
+    return readFacts(data, shape(inbox.json)?.data);
+  };
+}
+
+// src/app/footer.ts
+function addFooter(ctx, deps) {
+  const { ui: ui2, feed, session, store } = deps;
+  const i18n = ctx.GetService("I18n");
+  const changed = ctx.CreateSignal();
+  const fire = () => guard("footer.changed", () => changed.Fire(), void 0);
+  feed.onChange(fire);
+  session.onChange(fire);
+  settingsValue(store).Changed.Connect(fire);
+  i18n.Changed.Connect(fire);
+  ctx.AddSlot({
+    id: "answer",
+    at: "session.message.footer",
+    render: (_view, props) => guard(
+      "footer.render",
+      () => {
+        if (!readSettings(store).numbers) return null;
+        const shown = shownList(feed, session);
+        const id = props?.messageId;
+        if (!shown || typeof id !== "string" || props.sessionId !== void 0 && props.sessionId !== shown.sessionID) return null;
+        const number = shown.answers.get(id);
+        if (number === void 0) return null;
+        return ui2.text(i18n.T("footer.answer", { number: i18n.Number(number) }), { size: 10, color: "text-weak" });
+      },
+      null
+    )
+  });
 }
 
 // src/app/marks.ts
@@ -464,6 +751,89 @@ function keepMarks(feed, marks, keyOf) {
       },
       void 0
     )
+  );
+}
+
+// src/app/menus.ts
+function addMenus(ctx, deps) {
+  const { ui: ui2, feed, session, marks, parts } = deps;
+  const i18n = ctx.GetService("I18n");
+  parts.add(
+    "menu.number",
+    () => ctx.AddSlot({
+      id: "number",
+      at: "session.message.menu",
+      render: (_view, props) => guard(
+        "menu.number",
+        () => {
+          const shown = shownList(feed, session);
+          const id = props?.messageId;
+          if (props?.role !== "user" || !shown || props.sessionId !== shown.sessionID || typeof id !== "string") return null;
+          const number = shown.model.numbers.get(id);
+          return number === void 0 ? null : ui2.text(i18n.T("menu.number", { number: i18n.Number(number) }), { color: "text-weak" });
+        },
+        null
+      )
+    })
+  );
+  const targetOf = (messageId, context) => {
+    const message = shape(context);
+    const current = session.current();
+    const id = safeID(messageId);
+    if (message?.role !== "user" || current === void 0 || message.sessionId !== current.id || id === void 0) return void 0;
+    return { key: markKey(current.server, current.id), id };
+  };
+  const markOf = (target) => marks.of(target.key).marks[target.id];
+  const mark = (messageId, context, color) => guard(
+    "menu.mark",
+    () => {
+      const target = targetOf(messageId, context);
+      if (target) marks.set(target.key, target.id, color);
+    },
+    void 0
+  );
+  parts.add(
+    "menu.marks",
+    () => relabelled("menu.marks", i18n, (into) => {
+      MARK_COLORS.forEach(
+        (color, order) => into.push(
+          ctx.AddMenuItem({
+            menu: "session.message",
+            id: `mark.${color}`,
+            title: i18n.T(`menu.mark.${color}`),
+            order,
+            when: (id, context) => guard("menu.when", () => targetOf(id, context) !== void 0, false),
+            // The colour the message already has is shown, disabled.
+            enabled: (id, context) => guard(
+              "menu.when",
+              () => {
+                const target = targetOf(id, context);
+                return target !== void 0 && markOf(target) !== color;
+              },
+              true
+            ),
+            run: (id, context) => mark(id, context, color)
+          })
+        )
+      );
+      into.push(
+        ctx.AddMenuItem({
+          menu: "session.message",
+          id: "unmark",
+          title: i18n.T("mark.remove"),
+          order: MARK_COLORS.length,
+          when: (id, context) => guard(
+            "menu.when",
+            () => {
+              const target = targetOf(id, context);
+              return target !== void 0 && markOf(target) !== void 0;
+            },
+            false
+          ),
+          run: (id, context) => mark(id, context, void 0)
+        })
+      );
+    })
   );
 }
 
@@ -676,6 +1046,7 @@ var DOTS = 3;
 var LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End", "Enter"];
 var SAFE = /^[A-Za-z0-9_-]+$/;
 var keyID = (id, index) => typeof id === "string" && SAFE.test(id) ? id : `-${index}`;
+var squareKey = (id, index) => `sq:${keyID(id, index)}`;
 function strip(ui2, x, m, a) {
   const entries = Array.isArray(m.entries) ? m.entries : [];
   const stored = m.marks?.marks;
@@ -690,7 +1061,7 @@ function strip(ui2, x, m, a) {
     if (typeof value !== "object" || value === null) return;
     const entry = value;
     const space = afterSquare ? SPACE : 0;
-    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), keyID(entry.id, index), space));
+    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space));
     else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space));
     else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space));
     else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index)));
@@ -717,14 +1088,14 @@ function strip(ui2, x, m, a) {
   const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter()) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE });
   return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event.entered === true) }, [back, list, star]);
 }
-function square(ui2, x, m, a, item, mark, id, space) {
+function square(ui2, x, m, a, item, mark, key, space) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
   return ui2.frame(
     {
-      key: `sq:${id}`,
+      key,
       w: SQUARE,
       h: SQUARE,
       ...space ? { mt: space } : {},
@@ -867,24 +1238,13 @@ function createJumper(deps) {
   };
 }
 
-// src/app/settings.ts
-var DEFAULT_SETTINGS = Object.freeze({ strip: true, numbers: true });
-var settingsValue = (store) => store.Value("settings", { ...DEFAULT_SETTINGS });
-function readSettings(store) {
-  const stored = settingsValue(store).Get();
-  const value = typeof stored === "object" && stored !== null ? stored : {};
-  return {
-    strip: typeof value.strip === "boolean" ? value.strip : DEFAULT_SETTINGS.strip,
-    numbers: typeof value.numbers === "boolean" ? value.numbers : DEFAULT_SETTINGS.numbers
-  };
-}
-
 // src/app/rail.ts
 var WIDTH = 34;
 var PITCH = 26;
 function addRail(ctx, deps) {
   const { ui: ui2, feed, session, marks, store } = deps;
   const timeline = ctx.GetService("Timeline");
+  const layout = guard("rail.layout", () => ctx.GetService("Layout"), void 0);
   const i18n = ctx.GetService("I18n");
   const menu = ctx.GetService("Menu");
   const toaster = ctx.GetService("Toast");
@@ -913,7 +1273,8 @@ function addRail(ctx, deps) {
   let pinned;
   let cursor;
   let onlyMarked = false;
-  let drawn = { focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Set() };
+  let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map() };
+  let visible = false;
   const stacks = /* @__PURE__ */ new Map();
   const userOf = (id) => id === void 0 || lookup === void 0 ? void 0 : lookup.model.numbers.has(id) ? id : lookup.owner.get(id);
   const shownSession = () => {
@@ -1048,7 +1409,9 @@ function addRail(ctx, deps) {
     const reading = activeUser === void 0 ? -1 : order.indexOf(activeUser);
     const focus = clampFocus(order.length, slots, pinned ?? (reading >= 0 ? reading : order.length - 1));
     const entries = windowItems(withDays(items, dayOf), focus, slots, book.marks);
-    drawn = { focus, slots, order, shown: new Set(entries.flatMap((entry) => entry.kind === "waypoint" ? [entry.id] : [])) };
+    const keys = /* @__PURE__ */ new Map();
+    entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
+    drawn = { key: shown.key, focus, slots, order, shown: keys };
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
@@ -1074,117 +1437,32 @@ function addRail(ctx, deps) {
     render: (view, props) => guard(
       "rail.render",
       () => {
+        visible = false;
         if (!readSettings(store).strip) return null;
         const shown = shownSession();
         if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
         const model = lookup.model;
         const slots = slotsFor(typeof props.height === "number" ? props.height : 0, PITCH);
-        return view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots));
+        const node = view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots));
+        visible = node !== null && node !== void 0;
+        return node;
       },
       null
     )
   });
-}
-
-// src/app/session.ts
-var REFRESH_EVENTS = /* @__PURE__ */ new Set([
-  "session.inbox.enqueued",
-  "session.inbox.delivered",
-  "session.execution.succeeded",
-  "session.compaction.started",
-  "session.compaction.ended",
-  "session.revert.staged",
-  "session.revert.cleared",
-  "session.revert.committed"
-]);
-function routedOf(value) {
-  const session = shape(value);
-  const id = safeID(session?.id);
-  const server = session?.serverId;
-  return id !== void 0 && typeof server === "string" && server !== "" ? { id, server } : void 0;
-}
-function trackSession(ctx, feed) {
-  let current;
-  let events;
-  const listeners = [];
-  const server = guard("session.server", () => ctx.GetService("Server"), void 0);
-  function follow(value) {
-    const next = routedOf(value);
-    if (next?.id === current?.id && next?.server === current?.server) return;
-    guard("session.events", () => events?.Disconnect(), void 0);
-    events = void 0;
-    current = next;
-    feed.open(void 0);
-    feed.open(next?.id);
-    if (next && server) {
-      events = guard(
-        "session.events",
-        () => server.OnEvent("session.", { server: next.server }).Connect(
-          (event) => guard(
-            "session.event",
-            () => {
-              const value2 = shape(event);
-              if (shape(value2?.data)?.sessionID === next.id && typeof value2?.type === "string" && REFRESH_EVENTS.has(value2.type)) feed.refresh();
-            },
-            void 0
-          )
-        ),
-        void 0
-      );
-    }
-    for (const listener of listeners) guard("session.listener", listener, void 0);
-  }
   return {
-    current: () => current,
-    onChange: (listener) => void listeners.push(listener),
-    start() {
-      guard("session.routed", () => {
-        const sessions = ctx.GetService("Sessions");
-        sessions.RoutedChanged.Connect((session) => guard("session.routed", () => follow(session), void 0));
-        follow(sessions.Routed());
-      }, void 0);
-      guard("session.timeline", () => ctx.GetService("Timeline").Changed.Connect(() => guard("session.timeline", () => feed.refresh(), void 0)), void 0);
-      guard(
-        "session.connected",
-        () => server?.Connected.Connect(
-          (up) => guard(
-            "session.connected",
-            () => {
-              if (up !== true || current === void 0) return;
-              feed.open(void 0);
-              feed.open(current.id);
-            },
-            void 0
-          )
-        ),
-        void 0
-      );
-    }
-  };
-}
-function serverRequest(server, target) {
-  return async (path) => {
-    const key = target();
-    if (key === void 0) throw new Error("No session is routed");
-    const response = shape(await server.RequestAsync("GET", path, void 0, { server: key }));
-    const error = response?.error;
-    return {
-      ok: response?.ok === true,
-      status: typeof response?.status === "number" ? response.status : 0,
-      json: response?.json,
-      ...typeof error === "string" ? { error } : {}
-    };
-  };
-}
-function sessionFacts(request) {
-  return async (sessionID) => {
-    const path = `/api/session/${encodeURIComponent(sessionID)}`;
-    const [session, inbox] = await Promise.all([request(path), request(`${path}/inbox`)]);
-    if (isGone(session)) throw new SessionGone(sessionID);
-    if (!session.ok || !inbox.ok) return void 0;
-    const data = shape(session.json)?.data;
-    if (shape(data)?.id !== sessionID) return void 0;
-    return readFacts(data, shape(inbox.json)?.data);
+    back,
+    focus() {
+      const shown = shownSession();
+      if (!visible || !layout || !shown || drawn.key !== shown.key || !readSettings(store).strip) return;
+      const id = activeUser !== void 0 && drawn.shown.has(activeUser) ? activeUser : drawn.shown.keys().next().value;
+      const key2 = id === void 0 ? void 0 : drawn.shown.get(id);
+      if (id === void 0 || key2 === void 0) return;
+      cursor = id;
+      fire();
+      layout.Focus(key2);
+    },
+    dispose: () => jumper.cancel()
   };
 }
 
@@ -1213,15 +1491,39 @@ function startWindow(ctx, host) {
       const server = ctx.GetService("Server");
       const store = ctx.GetService("Store");
       const delay = safeDelay(host.task);
-      const request = serverRequest(server, () => session.current()?.server);
-      const feed = createFeed({ request, facts: sessionFacts(request), delay, now: () => Date.now() });
+      const feed = createFeed({
+        request: (path, route) => serverRequest(server, route)(path),
+        facts: (sessionID, route) => sessionFacts(serverRequest(server, route))(sessionID),
+        delay,
+        now: () => Date.now()
+      });
       const session = trackSession(ctx, feed);
       const marks = createMarkStore(store);
       keepMarks(feed, marks, (sessionID) => {
         const shown = session.current();
         return shown?.id === sessionID ? markKey(shown.server, shown.id) : void 0;
       });
-      guard("rail", () => addRail(ctx, { ui: host.ui, feed, session, marks, store, delay }), void 0);
+      const parts = createParts();
+      let rail;
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay })));
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store }));
+      addMenus(ctx, { ui: host.ui, feed, session, marks, parts });
+      parts.add("settings", () => addSettingsPage(ctx, host.ui));
+      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));
+      guard(
+        "dispose",
+        () => ctx.Disposing.Connect(
+          () => guard(
+            "dispose",
+            () => {
+              feed.close();
+              rail?.dispose();
+            },
+            void 0
+          )
+        ),
+        void 0
+      );
       session.start();
     },
     void 0

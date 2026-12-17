@@ -8,7 +8,7 @@ import type { MessageID, Model } from "../model/types"
 import { clampFocus, slotsFor, windowItems } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
-import { strip, type StripActions } from "../view/strip"
+import { squareKey, strip, type StripActions } from "../view/strip"
 import type { Texts } from "../view/texts"
 import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "./guard"
@@ -40,9 +40,20 @@ interface Lookup {
   owner: ReadonlyMap<MessageID, MessageID>
 }
 
-export function addRail(ctx: WindowContext, deps: RailDeps): void {
+/** What the commands and the window ask of the strip. */
+export interface Rail {
+  /** Goes back to where the user was before the last jump. */
+  back(): void
+  /** Puts the keyboard on the square being read, or the first one shown, when the strip is drawn. */
+  focus(): void
+  /** Stops the jump under way, for good. */
+  dispose(): void
+}
+
+export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const { ui, feed, session, marks, store } = deps
   const timeline = ctx.GetService("Timeline")
+  const layout = guard("rail.layout", () => ctx.GetService("Layout"), undefined)
   const i18n = ctx.GetService("I18n")
   const menu = ctx.GetService("Menu")
   const toaster = ctx.GetService("Toast")
@@ -75,8 +86,10 @@ export function addRail(ctx: WindowContext, deps: RailDeps): void {
   let pinned: number | undefined
   let cursor: MessageID | undefined
   let onlyMarked = false
-  /** What the last drawing showed, for the handlers. */
-  let drawn = { focus: 0, slots: 9, order: [] as readonly MessageID[], shown: new Set<MessageID>() }
+  /** What the last drawing showed, for the handlers: its session, its squares and their keys. */
+  let drawn = { key: "", focus: 0, slots: 9, order: [] as readonly MessageID[], shown: new Map<MessageID, string>() }
+  /** The last render drew the strip. */
+  let visible = false
   const stacks = new Map<string, readonly ReadingPoint[]>()
 
   const userOf = (id: string | undefined) => (id === undefined || lookup === undefined ? undefined : lookup.model.numbers.has(id) ? id : lookup.owner.get(id))
@@ -226,7 +239,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): void {
     const reading = activeUser === undefined ? -1 : order.indexOf(activeUser)
     const focus = clampFocus(order.length, slots, pinned ?? (reading >= 0 ? reading : order.length - 1))
     const entries = windowItems(withDays(items, dayOf), focus, slots, book.marks)
-    drawn = { focus, slots, order, shown: new Set(entries.flatMap((entry) => (entry.kind === "waypoint" ? [entry.id] : []))) }
+    const keys = new Map<MessageID, string>()
+    entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
+    drawn = { key: shown.key, focus, slots, order, shown: keys }
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,
@@ -254,15 +269,34 @@ export function addRail(ctx: WindowContext, deps: RailDeps): void {
       guard(
         "rail.render",
         () => {
+          visible = false
           // Nothing, so the column takes no room: setting off, no routed session or another one, list not complete, fewer than two.
           if (!readSettings(store).strip) return null
           const shown = shownSession()
           if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null
           const model = lookup.model
           const slots = slotsFor(typeof props.height === "number" ? props.height : 0, PITCH)
-          return view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots))
+          const node = view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots))
+          visible = node !== null && node !== undefined
+          return node
         },
         null,
       ),
   })
+
+  return {
+    back,
+    focus() {
+      const shown = shownSession()
+      if (!visible || !layout || !shown || drawn.key !== shown.key || !readSettings(store).strip) return
+      const id = activeUser !== undefined && drawn.shown.has(activeUser) ? activeUser : drawn.shown.keys().next().value
+      const key = id === undefined ? undefined : drawn.shown.get(id)
+      if (id === undefined || key === undefined) return
+      // The strip draws the keyboard's ring itself, and the list's keys start from it.
+      cursor = id
+      fire()
+      layout.Focus(key)
+    },
+    dispose: () => jumper.cancel(),
+  }
 }
