@@ -135,7 +135,7 @@ Abre **Ajustes › Waypoints**: el engranaje de la barra superior de la ventana 
 - **Mostrar la tira de mensajes**
 - **Mostrar el número en cada mensaje** enciende y apaga **↑ #7** bajo las respuestas.
 
-En la paleta de comandos:
+En la paleta de comandos (**Ctrl+K** en Linux):
 
 - **Waypoints: mostrar u ocultar la tira**
 - **Waypoints: volver**
@@ -153,9 +153,9 @@ Ningún comando tiene atajo. Asígnale uno en **Ajustes › Atajos**.
 
 ## Compatibilidad y límites
 
-Comprobado en Linux con OpenCode Desktop 2.6.1 y un perfil desechable, con sesiones de ejemplo respondidas por un modelo falso: un plugin auxiliar y la interfaz de inspección de la propia app ejecutaron una serie de comprobaciones dentro de la app real. Cubren la tira junto al panel lateral y los ajustes, saltar a mensajes cargados y sin cargar, saltar dos veces al mismo mensaje, volver, el teclado, marcas desde los dos menús y tras un reinicio, el filtro **★**, **↑ #7** bajo las respuestas, compactación, rebobinar y enviar de nuevo, mensajes en cola, un mensaje con solo un adjunto, sesiones de subagente, dos días en una sesión, cambiar de sesión deprisa, los dos interruptores, los cuatro comandos (ejecutados con el servicio de comandos de la app, no elegidos en la paleta de comandos), los temas claro y oscuro, el desplazamiento fluido en sesiones de 230 y 3000 mensajes, e instalar el paquete desde npm con su diálogo de permiso. Los gestos fueron simulados, no la mano de una persona. Para todo lo demás, las pruebas automáticas simulan la app.
+Comprobado en Linux con OpenCode Desktop 2.6.1 y un perfil desechable, con sesiones de ejemplo respondidas por un modelo falso: un plugin auxiliar y la interfaz de inspección de la propia app ejecutaron una serie de comprobaciones dentro de la app real. Cubren la tira junto al panel lateral y los ajustes, saltar a mensajes cargados y sin cargar, saltar dos veces al mismo mensaje, volver, el teclado, marcas desde los dos menús y tras un reinicio, el filtro **★**, **↑ #7** bajo las respuestas, compactación, rebobinar y enviar de nuevo, mensajes en cola, un mensaje con solo un adjunto, sesiones de subagente, dos días en una sesión, cambiar de sesión deprisa, los dos interruptores, los cuatro comandos, que aparecen todos en la paleta de comandos, y uno de ellos elegido desde ella, los temas claro y oscuro, el desplazamiento fluido en sesiones de 230 y 3000 mensajes, instalar el paquete desde un registro npm local y desechable con su diálogo de permiso, actualizarlo y quitarlo, y cargar una carpeta local indicada en `opencode.json`, añadida a mano y con el instalador. Los gestos fueron simulados, no la mano de una persona. Para todo lo demás, las pruebas automáticas simulan la app.
 
-Sin comprobar: el uso diario en un perfil real, sesiones respondidas por un modelo real, Windows, macOS, varios servidores, idiomas de derecha a izquierda, sesiones bifurcadas, las instalaciones desde GitHub y con el instalador local, y temas distintos del claro y el oscuro propios de la app. En Windows y macOS solo se ejecutan las pruebas automáticas.
+Sin comprobar: el uso diario en un perfil real, sesiones respondidas por un modelo real, Windows, macOS, varios servidores, idiomas de derecha a izquierda, sesiones bifurcadas, la instalación desde GitHub, y temas distintos del claro y el oscuro propios de la app. En Windows y macOS solo se ejecutan las pruebas automáticas.
 
 La interfaz de plugins de OpenCode Desktop sigue siendo experimental, y Waypoints lee los mensajes con la API del propio servidor, que no forma parte de ella. Tras una actualización de OpenCode puede dejar de funcionar alguna parte: esa parte se oculta, el resto sigue funcionando y **Waypoints: diagnóstico** dice cuál es. La interfaz del plugin está en inglés, español, francés, alemán, italiano, portugués (Brasil), chino simplificado, japonés y coreano, y sigue el idioma de la app.
 

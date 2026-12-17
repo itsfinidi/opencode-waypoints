@@ -44,11 +44,14 @@ opencode plugin add opencode-waypoints@0.2.1
 
 Linux, OpenCode Desktop 2.6.1, disposable profile and sample sessions answered
 by a fake model: `node dev/check.mjs` ran its checks inside the real app, with
-simulated gestures, and installed the packed archive from a throwaway local
-registry. Not checked: everyday use in a real profile, sessions answered by a
-real model, Windows, macOS, several servers, right-to-left languages, forked
-sessions, and the installs from GitHub and with the local installer. Windows and
-macOS run the automated tests only.
+simulated gestures, found the four commands in the command palette, and
+installed the packed archive from a throwaway local registry. In the same kind
+of profile, `opencode plugin update` and `remove` worked against that registry,
+and a local folder in `opencode.json` loaded, added by hand and with
+`scripts/install.mjs`. Not checked: everyday use in a real profile, sessions
+answered by a real model, Windows, macOS, several servers, right-to-left
+languages, forked sessions, and the install from GitHub. Windows and macOS run
+the automated tests only.
 
 ## [0.2.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.2.1) — Readable marks and steady keyboard focus
 

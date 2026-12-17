@@ -135,7 +135,7 @@ Open **Settings › Waypoints**: the gear in the window's top bar opens Settings
 - **Show the message strip**
 - **Show the number on each message** turns **↑ #7** under the replies on and off.
 
-In the command palette:
+In the command palette (**Ctrl+K** on Linux):
 
 - **Waypoints: show or hide the strip**
 - **Waypoints: go back**
@@ -153,9 +153,9 @@ No command has a shortcut. Assign one in **Settings › Shortcuts**.
 
 ## Compatibility and limits
 
-Checked on Linux with OpenCode Desktop 2.6.1 and a disposable profile, with sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands (run through the app's command service, not picked from the command palette), the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, and installing the package from npm with its consent dialog. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
+Checked on Linux with OpenCode Desktop 2.6.1 and a disposable profile, with sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, updating and removing it, and loading a local folder listed in `opencode.json`, added by hand and with the installer. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
 
-Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, forked sessions, the installs from GitHub and with the local installer, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
+Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, forked sessions, the install from GitHub, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
 
 OpenCode Desktop's plugin interface is still experimental, and Waypoints reads the messages through the server's own API, which is not part of it. After an OpenCode update a part may stop working: that part hides, the rest keeps working, and **Waypoints: diagnostics** says which one. The plugin's interface is in English, Spanish, French, German, Italian, Portuguese (Brazil), Simplified Chinese, Japanese and Korean, and follows the language of the app.
 
