@@ -140,6 +140,28 @@ test("refresh coalesces a burst", async () => {
   expect(time.pending()).toEqual([])
 })
 
+test("refresh keeps working after the first one", async () => {
+  let list = transcript(1)
+  const server = messageServer(A, () => list)
+  const { feed, time } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  list = transcript(2)
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(server.paths).toHaveLength(2)
+  expect(ready(feed.state()).model.count).toBe(2)
+
+  list = transcript(3)
+  feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
+  time.fire()
+  await settle()
+  expect(server.paths).toHaveLength(3)
+  expect(ready(feed.state()).model.count).toBe(3)
+})
+
 test("a refresh during a fetch fetches once more after it", async () => {
   let list = transcript(1)
   const server = held(messageServer(A, () => list).request)
