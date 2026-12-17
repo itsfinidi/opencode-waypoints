@@ -23,6 +23,9 @@
 
 ---
 
+> [!WARNING]
+> **Waypoints 0.2.1 e le versioni precedenti non funzionano in OpenCode Desktop 2.6.** Quella versione dell’app non carica più i plugin costruiti come Waypoints, quindi la striscia non compare. Funzionano ancora in OpenCode Desktop 2.5.1. Una versione per la 2.6 è in preparazione.
+
 Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto più in alto? Questo plugin non ufficiale per OpenCode Desktop mette accanto alla conversazione una striscia di quadrati numerati, uno per ogni messaggio che hai inviato. Fai clic su un quadrato e la conversazione salta a quel messaggio. Lo stesso numero compare accanto al messaggio, quindi “il 7” indica la stessa cosa in entrambi i punti. Waypoints si limita a leggere la tua sessione: non invia, non annulla e non elimina mai nulla.
 
 ![Una sessione con la striscia di quadrati numerati a sinistra, tagliata con i puntini di sospensione, due quadrati contrassegnati e l’anteprima di un messaggio](docs/screenshots/en.png)

@@ -23,6 +23,9 @@
 
 ---
 
+> [!WARNING]
+> **Waypoints 0.2.1 and earlier versions do not work in OpenCode Desktop 2.6.** That version of the app no longer loads plugins built the way Waypoints is, so the strip does not appear. They still work in OpenCode Desktop 2.5.1. A version for 2.6 is being written.
+
 Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop puts a strip of numbered squares beside the conversation, one for each message you sent. Click a square and the conversation jumps to that message. The same number sits next to the message itself, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything.
 
 ![A session with the strip of numbered squares on the left, cut with an ellipsis, two squares marked, and the preview of a message](docs/screenshots/en.png)

@@ -23,6 +23,9 @@
 
 ---
 
+> [!WARNING]
+> **Waypoints 0.2.1 et les versions précédentes ne fonctionnent pas dans OpenCode Desktop 2.6.** Cette version de l’application ne charge plus les extensions construites comme Waypoints : la bande n’apparaît donc pas. Elles fonctionnent toujours dans OpenCode Desktop 2.5.1. Une version pour la 2.6 est en préparation.
+
 Longue session, et ce que vous avez demandé il y a une heure se trouve quelque part tout en haut ? Cette extension non officielle pour OpenCode Desktop place une bande de carrés numérotés à côté de la conversation, un par message envoyé. Cliquez sur un carré et la conversation saute à ce message. Le même numéro figure à côté du message lui-même : « le 7 » désigne donc la même chose aux deux endroits. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
 ![Une session avec la bande de carrés numérotés à gauche, coupée par des points de suspension, deux carrés marqués et l’aperçu d’un message](docs/screenshots/en.png)
