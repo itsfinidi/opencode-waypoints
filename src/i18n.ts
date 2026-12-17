@@ -36,6 +36,16 @@ const en = {
   "settings.title": "Waypoints",
   "settings.rail": "Show the message strip",
   "settings.numbers": "Show the number on each message",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "Message #{{number}}",
+  "mark.submenu": "Mark",
+  "diagnose.title": "Waypoints diagnostics",
+  "diagnose.services": "Services",
+  "diagnose.slots": "Parts added",
+  "diagnose.feed": "Message list",
+  "diagnose.problems": "Problems",
+  "diagnose.none": "None",
+  "diagnose.version": "Version",
 }
 
 const es: typeof en = {
@@ -73,6 +83,16 @@ const es: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "Mostrar la tira de mensajes",
   "settings.numbers": "Mostrar el número en cada mensaje",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "Mensaje #{{number}}",
+  "mark.submenu": "Marcar",
+  "diagnose.title": "Diagnóstico de Waypoints",
+  "diagnose.services": "Servicios",
+  "diagnose.slots": "Partes añadidas",
+  "diagnose.feed": "Lista de mensajes",
+  "diagnose.problems": "Problemas",
+  "diagnose.none": "Ninguno",
+  "diagnose.version": "Versión",
 }
 
 // French.
@@ -111,6 +131,16 @@ const fr: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "Afficher la bande des messages",
   "settings.numbers": "Afficher le numéro sur chaque message",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "Message #{{number}}",
+  "mark.submenu": "Marquer",
+  "diagnose.title": "Diagnostic de Waypoints",
+  "diagnose.services": "Services",
+  "diagnose.slots": "Éléments ajoutés",
+  "diagnose.feed": "Liste des messages",
+  "diagnose.problems": "Problèmes",
+  "diagnose.none": "Aucun",
+  "diagnose.version": "Version",
 }
 
 // German.
@@ -149,6 +179,16 @@ const de: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "Nachrichtenleiste anzeigen",
   "settings.numbers": "Nummer an jeder Nachricht anzeigen",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "Nachricht #{{number}}",
+  "mark.submenu": "Markieren",
+  "diagnose.title": "Waypoints-Diagnose",
+  "diagnose.services": "Dienste",
+  "diagnose.slots": "Hinzugefügte Teile",
+  "diagnose.feed": "Nachrichtenliste",
+  "diagnose.problems": "Probleme",
+  "diagnose.none": "Keine",
+  "diagnose.version": "Version",
 }
 
 // Italian.
@@ -187,6 +227,16 @@ const it: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "Mostra la striscia dei messaggi",
   "settings.numbers": "Mostra il numero su ogni messaggio",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "Messaggio #{{number}}",
+  "mark.submenu": "Contrassegna",
+  "diagnose.title": "Diagnostica di Waypoints",
+  "diagnose.services": "Servizi",
+  "diagnose.slots": "Parti aggiunte",
+  "diagnose.feed": "Elenco dei messaggi",
+  "diagnose.problems": "Problemi",
+  "diagnose.none": "Nessuno",
+  "diagnose.version": "Versione",
 }
 
 // Brazilian Portuguese; OpenCode has no European Portuguese interface.
@@ -225,6 +275,16 @@ const br: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "Mostrar a faixa de mensagens",
   "settings.numbers": "Mostrar o número em cada mensagem",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "Mensagem #{{number}}",
+  "mark.submenu": "Marcar",
+  "diagnose.title": "Diagnóstico do Waypoints",
+  "diagnose.services": "Serviços",
+  "diagnose.slots": "Partes adicionadas",
+  "diagnose.feed": "Lista de mensagens",
+  "diagnose.problems": "Problemas",
+  "diagnose.none": "Nenhum",
+  "diagnose.version": "Versão",
 }
 
 // Simplified Chinese.
@@ -263,6 +323,16 @@ const zh: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "显示消息条",
   "settings.numbers": "在每条消息上显示编号",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "消息 #{{number}}",
+  "mark.submenu": "标记",
+  "diagnose.title": "Waypoints 诊断",
+  "diagnose.services": "服务",
+  "diagnose.slots": "已添加的部分",
+  "diagnose.feed": "消息列表",
+  "diagnose.problems": "问题",
+  "diagnose.none": "无",
+  "diagnose.version": "版本",
 }
 
 // Japanese.
@@ -301,6 +371,16 @@ const ja: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "メッセージバーを表示",
   "settings.numbers": "各メッセージに番号を表示",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "メッセージ #{{number}}",
+  "mark.submenu": "マーク",
+  "diagnose.title": "Waypoints の診断",
+  "diagnose.services": "サービス",
+  "diagnose.slots": "追加した部分",
+  "diagnose.feed": "メッセージ一覧",
+  "diagnose.problems": "問題",
+  "diagnose.none": "なし",
+  "diagnose.version": "バージョン",
 }
 
 // Korean.
@@ -339,6 +419,16 @@ const ko: typeof en = {
   "settings.title": "Waypoints",
   "settings.rail": "메시지 스트립 표시",
   "settings.numbers": "각 메시지에 번호 표시",
+  "footer.answer": "↑ #{{number}}",
+  "menu.number": "메시지 #{{number}}",
+  "mark.submenu": "마크",
+  "diagnose.title": "Waypoints 진단",
+  "diagnose.services": "서비스",
+  "diagnose.slots": "추가한 부분",
+  "diagnose.feed": "메시지 목록",
+  "diagnose.problems": "문제",
+  "diagnose.none": "없음",
+  "diagnose.version": "버전",
 }
 
 export const messages = { en, es, fr, de, it, br, zh, ja, ko }

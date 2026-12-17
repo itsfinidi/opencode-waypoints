@@ -1,0 +1,262 @@
+import { expect, test, vi } from "vitest"
+import type { MarkColor, Marks } from "../src/model/marks"
+import type { Item } from "../src/model/types"
+import { windowItems, type Entry, type Gap } from "../src/model/window"
+import { MARK_HEX } from "../src/view/colors"
+import { strip, type StripActions, type StripModel } from "../src/view/strip"
+import { byKey, fakeTexts, fakeUi, node, NOW, walk, type FakeNode } from "./fixtures/ui"
+
+type Waypoint = Extract<Item, { kind: "waypoint" }>
+const ui = fakeUi()
+const x = fakeTexts()
+
+const waypoint = (number: number, preview = `Question ${number}`): Waypoint => ({ kind: "waypoint", id: `msg_${number}`, number, created: NOW, preview, files: 0 })
+const waypoints = (count: number) => Array.from({ length: count }, (_, index) => waypoint(index + 1))
+const NO_MARKS: Marks = { version: 1, marks: {} }
+
+const actions = (): StripActions => ({ jump: vi.fn(), menu: vi.fn(), page: vi.fn(), back: vi.fn(), filter: vi.fn(), wheel: vi.fn(), hover: vi.fn(), key: vi.fn() })
+const model = (entries: readonly Entry[], extra: Partial<StripModel> = {}): StripModel => ({
+  entries,
+  marks: NO_MARKS,
+  onlyMarked: false,
+  hasMarks: false,
+  canGoBack: false,
+  severalDays: false,
+  ...extra,
+})
+const draw = (m: StripModel, a = actions()) => node(strip(ui, x, m, a))
+const keys = (root: FakeNode, prefix: string) => walk(root).map((each) => each.props.key as string | undefined).filter((key): key is string => key?.startsWith(prefix) === true)
+const textOf = (root: FakeNode) => walk(root).filter((each) => each.type === "text").map((each) => each.content).join("")
+
+const gap = (hides: Partial<Gap["hides"]> = {}): Gap => ({
+  kind: "gap",
+  id: "head",
+  from: 2,
+  to: 9,
+  target: 8,
+  hides: { days: 0, compactions: 0, marked: 0, colors: [], first: NOW, last: NOW, ...hides },
+})
+
+test("strip draws 9 slots for 87 messages around the active one", () => {
+  const entries = windowItems(waypoints(87), 40, 9)
+  const root = draw(model(entries, { activeID: "msg_41" }))
+  const list = byKey(root, "list")!
+  expect(list.children.map((child) => child.props.key)).toEqual(["sq:msg_1", "gap:head", "sq:msg_39", "sq:msg_40", "sq:msg_41", "sq:msg_42", "sq:msg_43", "gap:tail", "sq:msg_87"])
+  expect(textOf(byKey(root, "sq:msg_41")!)).toBe("41")
+  expect(byKey(root, "sq:msg_41")!.props.selected).toBe(true)
+  expect(byKey(root, "sq:msg_40")!.props.selected).toBeFalsy()
+})
+
+test("each pressable thing is a frame", () => {
+  const entries: Entry[] = [waypoint(1), gap(), waypoint(10)]
+  const root = draw(model(entries, { canGoBack: true, hasMarks: true }))
+  for (const key of ["sq:msg_1", "gap:head", "sq:msg_10", "back:on", "star:on"]) expect(byKey(root, key)!.type, key).toBe("frame")
+})
+
+test("a square jumps on a press and opens the menu where the pointer is", () => {
+  const a = actions()
+  const square = byKey(draw(model(waypoints(3)), a), "sq:msg_2")!
+  square.props.onPress({ kind: "press" })
+  expect(a.jump).toHaveBeenCalledWith("msg_2")
+  square.props.onContextMenu({ kind: "press", x: 812, y: 340 })
+  expect(a.menu).toHaveBeenCalledWith("msg_2", 812, 340)
+  expect(square.props.help).toBe("#2 · 14:32 — Question 2")
+})
+
+test("a gap pages to its target", () => {
+  const a = actions()
+  const root = draw(model([waypoint(1), gap(), waypoint(10)]), a)
+  byKey(root, "gap:head")!.props.onPress({ kind: "press" })
+  expect(a.page).toHaveBeenCalledWith(8)
+  expect(byKey(root, "gap:head")!.props.help).toBe("Show messages 2 to 9")
+  expect(textOf(byKey(root, "gap:head")!)).toBe("…")
+  // Not in the keyboard's way: the arrows go from message to message.
+  expect(byKey(root, "gap:head")!.props.focusable).toBeFalsy()
+})
+
+/** The colours a gap's dots are painted in, in order: the 3 pt round boxes in it. */
+const dots = (root: FakeNode) => walk(root).filter((each) => each.type === "box" && each.props.w === 3 && each.props.h === 3).map((each) => each.props.fill)
+
+test("gap shows up to three mark colours", () => {
+  const one = byKey(draw(model([waypoint(1), gap({ marked: 2, colors: ["blue"] }), waypoint(10)])), "gap:head")!
+  expect(textOf(one)).toBe("")
+  expect(dots(one)).toEqual([MARK_HEX.blue.fill, MARK_HEX.blue.fill, MARK_HEX.blue.fill])
+
+  const three = byKey(draw(model([waypoint(1), gap({ marked: 5, colors: ["red", "green", "purple"] }), waypoint(10)])), "gap:head")!
+  expect(dots(three)).toEqual([MARK_HEX.red.fill, MARK_HEX.green.fill, MARK_HEX.purple.fill])
+
+  const many = ["red", "green", "purple", "blue"] as MarkColor[]
+  const capped = byKey(draw(model([waypoint(1), gap({ marked: 4, colors: many }), waypoint(10)])), "gap:head")!
+  expect(dots(capped)).toEqual([MARK_HEX.red.fill, MARK_HEX.green.fill, MARK_HEX.purple.fill])
+})
+
+/** A dotted line is a row of 1 pt boxes; a solid one is a single bar 2 pt high. */
+const isDotted = (each: FakeNode) => each.type === "row" && each.children.length > 2 && each.children.every((dot) => dot.type === "box" && dot.props.w === 1 && dot.props.h === 1)
+const isSolid = (each: FakeNode) => each.type === "box" && each.children.length === 0 && each.props.h === 2 && each.props.w > 2
+const lines = (gapNode: FakeNode) => ({ dotted: walk(gapNode).filter(isDotted).length, solid: walk(gapNode).filter(isSolid).length })
+
+test("gap with a compaction draws a solid line, with a day a dotted one", () => {
+  const plain = byKey(draw(model([waypoint(1), gap(), waypoint(10)])), "gap:head")!
+  expect(lines(plain)).toEqual({ dotted: 0, solid: 0 })
+  const compacted = byKey(draw(model([waypoint(1), gap({ compactions: 1 }), waypoint(10)])), "gap:head")!
+  expect(lines(compacted)).toEqual({ dotted: 0, solid: 1 })
+  const days = byKey(draw(model([waypoint(1), gap({ days: 2 }), waypoint(10)])), "gap:head")!
+  expect(lines(days)).toEqual({ dotted: 1, solid: 0 })
+  const both = byKey(draw(model([waypoint(1), gap({ days: 1, compactions: 1, marked: 1, colors: ["orange"] }), waypoint(10)])), "gap:head")!
+  expect(lines(both)).toEqual({ dotted: 1, solid: 1 })
+})
+
+test("day lines and compaction lines sit between squares with their help", () => {
+  const entries: Entry[] = [
+    waypoint(1),
+    { kind: "compaction", id: "cmp_1", created: new Date(2026, 11, 16, 9, 41).getTime(), status: "completed", reason: "manual" },
+    { kind: "day", id: "msg_2", created: NOW },
+    waypoint(2),
+    { kind: "compaction", id: "cmp_2", created: NOW, status: "running", reason: "auto" },
+  ]
+  const root = draw(model(entries))
+  expect(byKey(root, "list")!.children.map((child) => child.props.key)).toEqual(["sq:msg_1", "cmp:cmp_1", "day:msg_2", "sq:msg_2", "cmp:cmp_2"])
+  expect(byKey(root, "cmp:cmp_1")!.props.help).toBe("Context compacted manually · 09:41")
+  expect(byKey(root, "day:msg_2")!.props.help).toBe("Today")
+  expect(walk(byKey(root, "day:msg_2")!).some(isDotted)).toBe(true)
+  expect(walk(byKey(root, "cmp:cmp_1")!).some(isSolid)).toBe(true)
+  expect(byKey(root, "cmp:cmp_1")!.props.opacity ?? 1).toBe(1)
+  expect(byKey(root, "cmp:cmp_2")!.props.opacity).toBeLessThan(1)
+  expect(byKey(root, "cmp:cmp_2")!.props.help).toBe("Compacting the context…")
+})
+
+test("a line takes the space between two squares, so no square moves for it", () => {
+  const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
+  const list = byKey(draw(model(entries)), "list")!
+  expect(list.children.map((child) => [child.props.key, child.props.mt ?? 0, child.props.h])).toEqual([
+    ["sq:msg_1", 0, 22],
+    ["sq:msg_2", 4, 22],
+    ["day:msg_3", 0, 4],
+    ["sq:msg_3", 0, 22],
+    ["gap:head", 4, 22],
+  ])
+})
+
+test("back square only after a jump", () => {
+  const a = actions()
+  expect(byKey(draw(model(waypoints(3))), "back:on")).toBeUndefined()
+  const back = byKey(draw(model(waypoints(3), { canGoBack: true }), a), "back:on")!
+  expect(back.props.help).toBe("Go back to where you were")
+  back.props.onPress({ kind: "press" })
+  expect(a.back).toHaveBeenCalledOnce()
+})
+
+test("back and star keep their place when they are not there, so no square moves", () => {
+  const without = draw(model(waypoints(3)))
+  const withBoth = draw(model(waypoints(3), { canGoBack: true, hasMarks: true }))
+  expect(without.children.map((child) => child.props.key)).toEqual(["back:off", "list", "star:off"])
+  expect(withBoth.children.map((child) => child.props.key)).toEqual(["back:on", "list", "star:on"])
+  expect(byKey(without, "back:off")!.props).toMatchObject({ w: 22, h: 22 })
+  expect(byKey(without, "back:off")!.props.onPress).toBeUndefined()
+})
+
+test("star only with marks", () => {
+  const a = actions()
+  expect(byKey(draw(model(waypoints(3))), "star:on")).toBeUndefined()
+  const star = byKey(draw(model(waypoints(3), { hasMarks: true }), a), "star:on")!
+  expect(star.props.help).toBe("Show only marked messages")
+  star.props.onPress({ kind: "press" })
+  expect(a.filter).toHaveBeenCalledOnce()
+  expect(byKey(draw(model(waypoints(3), { hasMarks: true, onlyMarked: true })), "star:on")!.props.help).toBe("Show all messages")
+})
+
+test("keys never contain message text", () => {
+  const texts = ["key: value with spaces", "sq:msg_1", "a/b c:d", "emoji 🎉: yes", ""]
+  const entries: Entry[] = [
+    ...texts.map((preview, index) => waypoint(index + 1, preview)),
+    { kind: "pending", id: "inb_1", delivery: "queue", preview: "later: maybe" },
+    { kind: "pending", id: "not safe: id", delivery: "steer", preview: "now" },
+  ]
+  const root = draw(model(entries, { canGoBack: true, hasMarks: true, cursorID: "msg_2", activeID: "msg_1" }))
+  const all = walk(root).map((each) => each.props.key).filter((key) => key !== undefined)
+  expect(all.length).toBeGreaterThan(entries.length)
+  for (const key of all) {
+    if (key === "strip" || key === "list") continue
+    expect(key).toMatch(/^(sq|gap|day|cmp|back|star):[A-Za-z0-9_-]*$/)
+  }
+  expect(new Set(all).size).toBe(all.length)
+})
+
+test("a marked square takes its colour, and a ring when it is also the one being read", () => {
+  const marks: Marks = { version: 1, marks: { msg_1: "blue", msg_2: "orange" } }
+  const root = draw(model(waypoints(3), { marks, hasMarks: true, activeID: "msg_2" }))
+  const blue = byKey(root, "sq:msg_1")!
+  expect(blue.props.fill).toBe(MARK_HEX.blue.fill)
+  expect(walk(blue).find((each) => each.type === "text")!.props.color).toBe(MARK_HEX.blue.text)
+  expect(blue.props.outline).toBeUndefined()
+  const orange = byKey(root, "sq:msg_2")!
+  expect(orange.props.fill).toBe(MARK_HEX.orange.fill)
+  expect(orange.props.outline).toBeDefined()
+  const plain = byKey(root, "sq:msg_3")!
+  expect(plain.props.fill).not.toBe(MARK_HEX.blue.fill)
+  expect(plain.props.outline).toBeUndefined()
+})
+
+test("a stored mark that is not a colour draws a plain square", () => {
+  const marks = { version: 1, marks: { msg_1: "pink" } } as unknown as Marks
+  const square = byKey(draw(model(waypoints(2), { marks })), "sq:msg_1")!
+  expect(Object.values(MARK_HEX).map((each) => each.fill)).not.toContain(square.props.fill)
+})
+
+test("the keyboard cursor draws its own ring, unlike the active and the marked active ones", () => {
+  const marks: Marks = { version: 1, marks: { msg_2: "green" } }
+  const ring = (cursorID: string, activeID: string) => byKey(draw(model(waypoints(3), { marks, activeID, cursorID })), `sq:${cursorID}`)!.props.outline
+  const cursorPlain = ring("msg_1", "msg_3")
+  const cursorOnActive = ring("msg_3", "msg_3")
+  const cursorOnMarkedActive = ring("msg_2", "msg_2")
+  const markedActive = byKey(draw(model(waypoints(3), { marks, activeID: "msg_2" })), "sq:msg_2")!.props.outline
+  expect(cursorPlain).toBeDefined()
+  expect(cursorOnActive).toBe(cursorPlain)
+  expect(cursorOnMarkedActive).toBe(cursorPlain)
+  expect(markedActive).toBeDefined()
+  expect(markedActive).not.toBe(cursorPlain)
+})
+
+test("the list takes the arrow keys and every square takes focus", () => {
+  const a = actions()
+  const root = draw(model(waypoints(3)), a)
+  const list = byKey(root, "list")!
+  expect(list.type).toBe("frame")
+  expect(list.props).toMatchObject({ role: "list", focusGroup: true, keys: ["ArrowUp", "ArrowDown", "Home", "End", "Enter"] })
+  list.props.onKey({ kind: "key-down", keyName: "ArrowDown" })
+  expect(a.key).toHaveBeenCalledWith("ArrowDown")
+  for (const id of ["msg_1", "msg_2", "msg_3"]) expect(byKey(root, `sq:${id}`)!.props.focusable).toBe(true)
+  const noKey = actions()
+  byKey(draw(model(waypoints(3)), noKey), "list")!.props.onKey({ kind: "key-down" })
+  expect(noKey.key).not.toHaveBeenCalled()
+})
+
+test("the strip reports the pointer coming and going", () => {
+  const a = actions()
+  const root = draw(model(waypoints(3)), a)
+  root.props.onHover({ kind: "hover", entered: true })
+  root.props.onHover({ kind: "hover", entered: false })
+  expect(vi.mocked(a.hover).mock.calls).toEqual([[true], [false]])
+})
+
+test("the square being looked for says so", () => {
+  const square = byKey(draw(model(waypoints(3), { seeking: 2 })), "sq:msg_2")!
+  expect(square.props.help).toBe("Looking for message 2…")
+  expect(square.props.loop).toBeDefined()
+  expect(byKey(draw(model(waypoints(3), { seeking: 2 })), "sq:msg_1")!.props.loop).toBeUndefined()
+})
+
+test("a pending prompt is a quiet square that does nothing", () => {
+  const root = draw(model([waypoint(1), { kind: "pending", id: "inb_1", delivery: "queue", preview: "later" }]))
+  const pending = byKey(root, "sq:inb_1")!
+  expect(pending.props.help).toBe("Queued")
+  expect(pending.props.onPress).toBeUndefined()
+  expect(pending.props.focusable).toBeFalsy()
+})
+
+test("strip never throws, with nothing to draw or with odd input", () => {
+  expect(() => draw(model([]))).not.toThrow()
+  expect(byKey(draw(model([])), "list")!.children).toEqual([])
+  const odd = [waypoint(1, undefined as unknown as string), { ...waypoint(2), created: Number.NaN }, { ...gap(), hides: { ...gap().hides, colors: undefined as unknown as MarkColor[] } }]
+  expect(() => draw(model(odd, { marks: { version: 1, marks: null as unknown as Marks["marks"] } }))).not.toThrow()
+})

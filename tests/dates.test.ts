@@ -28,8 +28,9 @@ afterEach(() => {
 })
 
 test("model has no Intl", () => {
-  const model = readdirSync("src/model").filter((name) => name.endsWith(".ts")).map((name) => `src/model/${name}`)
-  for (const file of [...model, "src/dates.ts"]) expect(readFileSync(file, "utf8"), file).not.toContain("Intl")
+  const folder = new URL("../src/model/", import.meta.url)
+  const model = readdirSync(folder).filter((name) => name.endsWith(".ts")).map((name) => new URL(name, folder))
+  for (const file of [...model, new URL("../src/dates.ts", import.meta.url)]) expect(readFileSync(file, "utf8"), file.pathname).not.toContain("Intl")
 })
 
 test("midnight separates two days", () => {
