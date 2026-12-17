@@ -1,0 +1,90 @@
+# Pointer and keyboard input into the private headless gnome-shell (dev/real/compositor.mjs),
+# through Mutter's RemoteDesktop API on the compositor's session bus. Run it with the
+# compositor's DBUS_SESSION_BUS_ADDRESS, for example through
+# `node dev/real/app.mjs exec <profile> -- python3 -I dev/real/input.py click 700 450`.
+#
+# Usage: input.py click X Y | rclick X Y | move X Y | scroll X Y STEPS | hover X Y SECONDS [OUT.png]
+#        input.py key KEYSYM_HEX [KEYSYM_HEX...]   (pressed together, released in reverse)
+# Coordinates are logical points of the virtual monitor. The pointer moves relatively, so it is
+# first pushed to the top-left corner and then moved by (X, Y).
+import os
+import sys
+import time
+
+from gi.repository import Gio, GLib
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+
+
+def call(path, iface, method, sig=None, args=None, dest="org.gnome.Mutter.RemoteDesktop"):
+    value = GLib.Variant(sig, args) if sig else None
+    return bus.call_sync(dest, path, iface, method, value, None, 0, 5000, None)
+
+
+def screenshot(out):
+    for name in ["org.gnome.SettingsDaemon.MediaKeys", "org.gnome.Screenshot"]:
+        bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                      GLib.Variant("(su)", (name, 4)), None, 0, -1, None)
+    # Include the pointer, so a shot shows where the hover is.
+    bus.call_sync("org.gnome.Shell.Screenshot", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot", "Screenshot",
+                  GLib.Variant("(bbs)", (False, True, os.path.abspath(out))), None, 0, 20000, None)
+
+
+session = call("/org/gnome/Mutter/RemoteDesktop", "org.gnome.Mutter.RemoteDesktop", "CreateSession").unpack()[0]
+S = "org.gnome.Mutter.RemoteDesktop.Session"
+call(session, S, "Start")
+time.sleep(0.2)
+
+
+def move_to(x, y):
+    for _ in range(4):
+        call(session, S, "NotifyPointerMotionRelative", "(dd)", (-5000.0, -5000.0))
+    time.sleep(0.05)
+    call(session, S, "NotifyPointerMotionRelative", "(dd)", (float(x), float(y)))
+    time.sleep(0.15)
+
+
+def button(code):
+    call(session, S, "NotifyPointerButton", "(ib)", (code, True))
+    time.sleep(0.08)
+    call(session, S, "NotifyPointerButton", "(ib)", (code, False))
+
+
+BTN_LEFT, BTN_RIGHT = 0x110, 0x111
+command = sys.argv[1]
+try:
+    if command in ("click", "rclick", "move", "scroll", "hover"):
+        move_to(sys.argv[2], sys.argv[3])
+    if command == "click":
+        button(BTN_LEFT)
+    elif command == "rclick":
+        button(BTN_RIGHT)
+    elif command == "scroll":
+        steps = int(sys.argv[4])
+        for _ in range(abs(steps)):
+            call(session, S, "NotifyPointerAxisDiscrete", "(ui)", (0, 1 if steps > 0 else -1))
+            time.sleep(0.03)
+    elif command == "hover":
+        # The virtual pointer goes away with the session, so wait and take the shot before stopping it.
+        time.sleep(float(sys.argv[4]))
+        if len(sys.argv) > 5:
+            screenshot(sys.argv[5])
+    elif command == "key":
+        keys = [int(k, 16) for k in sys.argv[2:]]
+        # The first key of a new session is dropped while its virtual keyboard comes up: wait, and spend it on Shift.
+        time.sleep(1.0)
+        call(session, S, "NotifyKeyboardKeysym", "(ub)", (0xFFE1, True))
+        call(session, S, "NotifyKeyboardKeysym", "(ub)", (0xFFE1, False))
+        time.sleep(0.2)
+        for k in keys:
+            call(session, S, "NotifyKeyboardKeysym", "(ub)", (k, True))
+            time.sleep(0.05)
+        for k in reversed(keys):
+            call(session, S, "NotifyKeyboardKeysym", "(ub)", (k, False))
+            time.sleep(0.05)
+    elif command != "move":
+        sys.exit(f"unknown command {command}")
+    time.sleep(0.3)
+finally:
+    call(session, S, "Stop")
+print("ok", command, *sys.argv[2:])

@@ -1,0 +1,84 @@
+# Checks in the real app
+
+These scripts run OpenCode Desktop 2.6 headless, in a disposable profile, on a private
+gnome-shell that never shows on your screen. They are for checking Waypoints in the real
+app; nothing here is part of the plugin.
+
+## What it needs
+
+- Linux with GNOME Shell (`gnome-shell --headless`), `dbus-run-session`, `gdbus`,
+  `gsettings` and Python 3 with PyGObject (`python3-gi`).
+- OpenCode Desktop 2.6 at `/usr/bin/opencode` and its command line interface at
+  `/usr/share/opencode/opencode-cli` (set `WAYPOINTS_OPENCODE_APP` or
+  `WAYPOINTS_OPENCODE_CLI` for other paths).
+- Node.js 24.
+
+## What stays apart from your own OpenCode
+
+`createProfile()` (`profile.mjs`) makes a folder `/tmp/opencode/waypoints-real-*` and an
+environment that points everything there: `HOME`, the `XDG_*` folders, `XDG_RUNTIME_DIR`
+(so the app's single-instance lock is its own), `RUNE_DIRS_ROOT` (the app's own data), the
+database, a free port for the background service and one for the fake model provider. The
+environment is built from scratch: `PATH` has no folder of your home, and `WAYLAND_DISPLAY`,
+`DISPLAY` and `DBUS_SESSION_BUS_ADDRESS` are never passed on. The app's language is English
+unless `WAYPOINTS_LANG` sets another `LANG`.
+
+`close()` stops what the profile started: the process groups it spawned, the background
+service, and every other process whose environment carries the profile's `HOME` or
+`XDG_RUNTIME_DIR` (the service, gvfs and `ibus-daemon` leave their group). Then it deletes
+the folder. `snapshotRealHome()` and `assertRealHomeUnchanged()` compare the folders of the
+real OpenCode before and after a run, leaving out the files your own running app rewrites.
+
+On its first launch in a profile the app downloads its browser engine (about 600 MB) into
+the profile.
+
+## Use
+
+```sh
+node dev/real/app.mjs smoke out.png [--plugin-dir DIR]...
+```
+
+One launch: profile, compositor, app, one screenshot, and everything closed again.
+
+```sh
+node dev/real/app.mjs hold --seed short,long,compacted,attachments,subagent
+```
+
+Keeps a profile up (compositor, background service, fake provider) with seeded sessions
+and prints its folder and the session ids. Stop it with Ctrl+C or by creating
+`<profile>/stop`; it then closes everything and checks the real profile. In another terminal:
+
+```sh
+node dev/real/app.mjs launch <profile> --plugin-dir <plugin>/gui [--env LANG=es_ES.UTF-8]
+node dev/real/app.mjs exec <profile> -- python3 -I dev/real/shot.py out.png
+node dev/real/app.mjs exec <profile> -- python3 -I dev/real/input.py click 700 300
+node dev/real/app.mjs exec <profile> -- node dev/seed.mjs days
+node dev/real/app.mjs exec <profile> -- opencode api get /api/session
+```
+
+`launch` runs the app until it gets SIGINT or SIGTERM. `exec` runs any command with the
+profile's environment and display.
+
+## Input and screenshots
+
+- `shot.py OUT.png` saves the whole virtual monitor (1400×900, scale 1).
+- `input.py click|rclick|move|scroll|hover X Y` takes points of the virtual monitor. The
+  window's own coordinates are 32 points higher: gnome-shell's top bar sits above it.
+  `hover X Y SECONDS OUT.png` keeps the pointer there and takes the shot before it goes.
+- `input.py key KEYSYM...` sends X keysyms (`ff54` is Down, `ff0d` Return, `61` is "a").
+
+Things that trip it up:
+
+- gnome-shell starts in the overview. Click the window once (`focusWindow()`) first.
+- The pointer is moved relatively, from the top-left corner. Hot corners are turned off
+  in the profile, or each move would open the overview.
+- The first key of a new input session is dropped while its virtual keyboard comes up;
+  `input.py key` waits and spends it on Shift.
+- A plugin from a package asks for consent the first time ("Enable plugin …?"). One click
+  on Enable did not always register; check that the plugin really started.
+
+## Plugin output
+
+Checks read what a plugin writes, not the screen alone. A test plugin with the `process`
+capability can append JSON lines to a file in the profile with
+`Process.RunAsync({ program: "/bin/sh", args: ["-c", 'cat >> "$0"', file], stdin })`.

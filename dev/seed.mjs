@@ -1,6 +1,8 @@
 // Seeds a session in the disposable test profile and prints its id. The days seed also
-// prints, after the id, the UTC hour that falls between its two halves.
-// Usage (with the profile's env.sh sourced):  node dev/seed.mjs <short|long|compacted|attachments|demo|days>
+// prints, after the id, the UTC hour that falls between its two halves; the subagent seed
+// prints the parent's id and then the child's.
+// Usage, inside a profile of dev/real/profile.mjs:
+//   node dev/real/app.mjs exec <profile> -- node dev/seed.mjs <short|long|longcompacted|compacted|attachments|subagent|demo|days>
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { join } from "node:path"
@@ -11,11 +13,11 @@ import { ensure } from "./mock-provider.mjs"
 
 const run = promisify(execFile)
 
-/** Refuses to run outside a profile made by dev/profile.sh, so it can never write to a real profile. */
+/** Refuses to run outside a disposable profile (dev/real/profile.mjs), so it can never write to a real profile. */
 export function profile() {
   const home = process.env.HOME ?? ""
   if (!process.env.WAYPOINTS_PROFILE || home !== process.env.WAYPOINTS_PROFILE || !existsSync(join(home, ".waypoints-test-profile")))
-    throw new Error("Not inside a Waypoints test profile. Run: source <folder>/env.sh (see dev/profile.sh).")
+    throw new Error("Not inside a Waypoints test profile. Run it through: node dev/real/app.mjs exec <profile> -- node dev/seed.mjs <name>")
   return { home, mockPort: Number(process.env.WAYPOINTS_MOCK_PORT) }
 }
 
@@ -42,6 +44,26 @@ const seeds = {
   },
   async long(sessionID) {
     for (let i = 1; i <= 230; i++) await prompt(sessionID, i % 10 === 0 ? `message ${i}, long reply please` : `message ${i}`)
+  },
+  // 230 messages with a compaction after the 100th.
+  async longcompacted(sessionID) {
+    for (let i = 1; i <= 230; i++) {
+      await prompt(sessionID, i % 10 === 0 ? `message ${i}, long reply please` : `message ${i}`)
+      if (i === 100) {
+        await api("post", `/api/session/${sessionID}/compact`, {})
+        await api("post", `/api/experimental/session/${sessionID}/wait`)
+      }
+    }
+  },
+  // A parent session and a subagent's session under it (`parentID`). Each run of the child
+  // reports back to the parent as a synthetic message.
+  async subagent(sessionID) {
+    await prompt(sessionID, "parent 1")
+    const child = await api("post", "/api/session", { title: "waypoints · subagent", parentID: sessionID })
+    for (let i = 1; i <= 2; i++) await prompt(child.id, `subagent task ${i}`)
+    // The child's reports wake the parent: let it finish before the fake provider stops.
+    await api("post", `/api/experimental/session/${sessionID}/wait`)
+    return child.id
   },
   async compacted(sessionID) {
     for (let i = 1; i <= 6; i++) await prompt(sessionID, `before compaction ${i}`)
