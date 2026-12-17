@@ -90,7 +90,7 @@ Para pasar una entrada de GitHub a una versión más reciente, quítala y añade
 
 ### La tira
 
-Abre una sesión en la que hayas enviado al menos dos mensajes. La tira aparece a la izquierda de la conversación, centrada, con el mensaje más antiguo arriba. El cuadrado del mensaje que estás leyendo va resaltado. Una sesión larga se corta como los números de página de una tabla: la tira muestra el primer mensaje, el último y los que rodean al que estás leyendo, con **…** en lugar del resto. Pulsa un **…**, o mueve la rueda sobre la tira, para ver los mensajes que oculta; la tira vuelve a seguir tu lectura cuando desplazas la conversación. Una marca o una línea de compactación que queden dentro de un **…** se ocultan con él.
+Abre una sesión en la que hayas enviado al menos dos mensajes. La tira aparece a la izquierda de la conversación, centrada, con el mensaje más antiguo arriba. El cuadrado del mensaje que estás leyendo va resaltado. Una sesión larga se corta como los números de página de una tabla: la tira muestra el primer mensaje, el último y los que rodean al que estás leyendo, con **…** en lugar del resto. Pulsa un **…**, o mueve la rueda sobre la tira, para ver los mensajes que oculta; la tira vuelve a seguir tu lectura cuando desplazas la conversación. Un **…** enseña lo que oculta: sus puntos toman el color de las marcas, una línea maciza indica una compactación y una punteada un cambio de día. Deja el puntero encima para ver las fechas que abarca y cuántos mensajes marcados y compactaciones hay dentro.
 
 - **Saltar:** Pulsa un cuadrado. El mensaje sube al principio de la conversación, aunque esté muy atrás en un historial que aún no se había cargado. Pulsa otra vez el cuadrado, o **Esc**, para cancelar un salto que sigue buscando el mensaje. Mover la rueda también lo cancela.
 - **Volver:** Tras un salto aparece un cuadrado **↩** al principio de la tira. Te devuelve al punto donde estabas leyendo, a la misma altura. Recuerda los últimos 20 saltos de cada sesión hasta que cierras la ventana.
@@ -112,6 +112,10 @@ Las marcas se guardan por sesión y siguen al mensaje, no a su número. Se almac
 ### Compactación
 
 Una línea corta entre dos cuadrados muestra dónde se compactó el contexto. Deja el puntero sobre ella para ver si fue automática o manual, y cuándo. La compactación nunca cambia un número.
+
+### Días
+
+Una línea punteada entre dos cuadrados indica dónde empieza un día nuevo, según el reloj de este ordenador. Deja el puntero encima para ver la fecha. Una sesión que cabe en un día no tiene ninguna.
 
 ## Ajustes y comandos
 
@@ -139,7 +143,7 @@ Ningún comando tiene atajo. Asígnale uno en **Ajustes → Atajos**.
 
 Comprobado en Linux con OpenCode Desktop 2.5.1 y un perfil desechable: un plugin auxiliar ejecutó una serie de comprobaciones dentro de la app real, con sesiones de ejemplo respondidas por un modelo falso. Cubren saltar a mensajes cargados y sin cargar, saltar dos veces al mismo mensaje, volver, marcas que sobreviven a una recarga, compactación, rebobinar y enviar de nuevo, mensajes en cola, sesiones de subagente, el panel lateral, una ventana estrecha, los dos ajustes, el experimento **Nueva cronología** y desactivar el plugin. Los gestos fueron eventos simulados, no la mano de una persona. Para todo lo demás, las pruebas automáticas simulan la app.
 
-Sin comprobar: el uso diario en un perfil real, sesiones respondidas por un modelo real, Windows, macOS, temas claros, idiomas de derecha a izquierda, servidores remotos, sesiones bifurcadas y cualquier versión de OpenCode distinta de la 2.5.1. En Windows y macOS solo se ejecutan las pruebas automáticas.
+Sin comprobar: las líneas de día y lo que enseña un **…**, que solo cubren las pruebas automáticas, el uso diario en un perfil real, sesiones respondidas por un modelo real, Windows, macOS, temas claros, idiomas de derecha a izquierda, servidores remotos, sesiones bifurcadas y cualquier versión de OpenCode distinta de la 2.5.1. En Windows y macOS solo se ejecutan las pruebas automáticas.
 
 OpenCode no ofrece una forma pública de desplazarse a un mensaje ni de dibujar junto a la conversación. Waypoints depende de la estructura interna de la app para la tira, los números y el salto. Tras una actualización de OpenCode puede dejar de funcionar alguna parte: esa parte se oculta, el resto sigue funcionando y **Waypoints: diagnóstico** dice cuál es. La interfaz del plugin está en inglés, español, francés, alemán, italiano, portugués (Brasil), chino simplificado, japonés y coreano, y sigue el idioma de la app.
 

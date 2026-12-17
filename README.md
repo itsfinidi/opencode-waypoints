@@ -90,7 +90,7 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### The strip
 
-Open a session where you sent at least two messages. The strip appears on the left of the conversation, centred, oldest message at the top. The square of the message you are reading is highlighted. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…**, or turn the wheel over the strip, to see the messages it hides; the strip follows your reading again when you scroll the conversation. A mark or a compaction line inside a **…** is hidden with it.
+Open a session where you sent at least two messages. The strip appears on the left of the conversation, centred, oldest message at the top. The square of the message you are reading is highlighted. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…**, or turn the wheel over the strip, to see the messages it hides; the strip follows your reading again when you scroll the conversation. A **…** shows what it hides: its dots take the colours of the marks, a solid line means a compaction and a dotted one a new day. Rest the pointer on it to see the dates it covers and how many marked messages and compactions are inside.
 
 - **Jump:** Click a square. The message goes to the top of the conversation, even when it is far back in history that was not loaded yet. Click the square again, or press **Esc**, to cancel a jump that is still looking for the message. Turning the wheel cancels it too.
 - **Go back:** After a jump, a **↩** square appears at the top of the strip. It returns you to the place where you were reading, at the same height. It remembers the last 20 jumps of each session until you close the window.
@@ -112,6 +112,10 @@ Marks are kept for each session and follow the message, not its number. They are
 ### Compaction
 
 A short line between two squares shows where the context was compacted. Rest the pointer on it to see whether it was automatic or manual, and when. Compaction never changes a number.
+
+### Days
+
+A dotted line between two squares shows where a new day starts, by this computer's clock. Rest the pointer on it to see the date. A session that fits in one day has none.
 
 ## Settings and commands
 
@@ -139,7 +143,7 @@ No command has a shortcut. Assign one in **Settings → Shortcuts**.
 
 Checked on Linux with OpenCode Desktop 2.5.1 and a disposable profile: a helper plugin ran a set of checks inside the real app, with sample sessions answered by a fake model. They cover jumping to loaded and unloaded messages, jumping twice to the same message, going back, marks surviving a reload, compaction, rewinding and sending again, queued messages, subagent sessions, the side panel, a narrow window, both settings, the **New timeline** experiment and turning the plugin off. The gestures were simulated events, not a person's hand. Automated tests simulate the app for everything else.
 
-Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, light themes, right-to-left languages, remote servers, forked sessions and any OpenCode version other than 2.5.1. On Windows and macOS only the automated tests run.
+Not checked: the day lines and what a **…** shows, which only the automated tests cover, everyday use in a real profile, sessions answered by a real model, Windows, macOS, light themes, right-to-left languages, remote servers, forked sessions and any OpenCode version other than 2.5.1. On Windows and macOS only the automated tests run.
 
 OpenCode has no public way to scroll to a message or to draw beside the conversation. Waypoints relies on the app's internal structure for the strip, the numbers and the jump. After an OpenCode update a part may stop working: that part hides, the rest keeps working, and **Waypoints: diagnostics** says which one. The plugin's interface is in English, Spanish, French, German, Italian, Portuguese (Brazil), Simplified Chinese, Japanese and Korean, and follows the language of the app.
 

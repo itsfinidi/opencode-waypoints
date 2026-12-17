@@ -90,7 +90,7 @@ Para mudar uma entrada do GitHub para uma versão mais nova, remova-a e adicione
 
 ### A faixa
 
-Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa aparece à esquerda da conversa, centralizada, com a mensagem mais antiga no topo. O quadrado da mensagem que você está lendo fica destacado. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que estão em volta da que você está lendo, com **…** no lugar das demais. Clique em um **…**, ou gire a roda do mouse sobre a faixa, para ver as mensagens que ele esconde; a faixa volta a acompanhar sua leitura quando você rola a conversa. Uma marca ou uma linha de compactação dentro de um **…** fica escondida com ele.
+Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa aparece à esquerda da conversa, centralizada, com a mensagem mais antiga no topo. O quadrado da mensagem que você está lendo fica destacado. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que estão em volta da que você está lendo, com **…** no lugar das demais. Clique em um **…**, ou gire a roda do mouse sobre a faixa, para ver as mensagens que ele esconde; a faixa volta a acompanhar sua leitura quando você rola a conversa. Um **…** mostra o que esconde: seus pontos ficam com as cores das marcas, uma linha contínua indica uma compactação e uma pontilhada uma mudança de dia. Deixe o ponteiro sobre ele para ver as datas que ele abrange e quantas mensagens marcadas e compactações há dentro dele.
 
 - **Saltar:** clique em um quadrado. A mensagem vai para o topo da conversa, mesmo quando está bem para trás, em um trecho do histórico que ainda não foi carregado. Clique no quadrado de novo, ou pressione **Esc**, para cancelar um salto que ainda está procurando a mensagem. Girar a roda do mouse também cancela.
 - **Voltar:** depois de um salto, um quadrado **↩** aparece no topo da faixa. Ele leva você de volta ao ponto em que estava lendo, na mesma altura. Ele guarda os últimos 20 saltos de cada sessão até você fechar a janela.
@@ -112,6 +112,10 @@ As marcas são guardadas por sessão e acompanham a mensagem, não o número del
 ### Compactação
 
 Uma linha curta entre dois quadrados mostra onde o contexto foi compactado. Deixe o ponteiro sobre ela para ver se a compactação foi automática ou manual, e quando. A compactação nunca muda um número.
+
+### Dias
+
+Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, de acordo com o relógio deste computador. Deixe o ponteiro sobre ela para ver a data. Uma sessão que cabe em um só dia não tem nenhuma.
 
 ## Configurações e comandos
 
@@ -139,7 +143,7 @@ Nenhum comando tem atalho. Atribua um em **Configurações → Atalhos**.
 
 Verificado no Linux com o OpenCode Desktop 2.5.1 e um perfil descartável: um plugin auxiliar executou um conjunto de verificações dentro do aplicativo real, com sessões de exemplo respondidas por um modelo falso. Elas cobrem saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, marcas que sobrevivem a um recarregamento, compactação, desfazer e enviar de novo, mensagens na fila, sessões de subagentes, o painel lateral, uma janela estreita, as duas configurações, o experimento **Nova linha do tempo** e desativar o plugin. Os gestos eram eventos simulados, não a mão de uma pessoa. Testes automatizados simulam o aplicativo para todo o resto.
 
-Não verificado: o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, temas claros, idiomas escritos da direita para a esquerda, servidores remotos, sessões bifurcadas e qualquer versão do OpenCode diferente da 2.5.1. No Windows e no macOS só rodam os testes automatizados.
+Não verificado: as linhas de mudança de dia e o que um **…** mostra, que só os testes automatizados cobrem, o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, temas claros, idiomas escritos da direita para a esquerda, servidores remotos, sessões bifurcadas e qualquer versão do OpenCode diferente da 2.5.1. No Windows e no macOS só rodam os testes automatizados.
 
 O OpenCode não tem uma forma pública de rolar até uma mensagem nem de desenhar ao lado da conversa. O Waypoints depende da estrutura interna do aplicativo para a faixa, os números e o salto. Depois de uma atualização do OpenCode, uma parte pode parar de funcionar: essa parte se oculta, o restante continua funcionando e **Waypoints: diagnóstico** diz qual foi. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma do aplicativo.
 

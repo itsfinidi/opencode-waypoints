@@ -81,6 +81,11 @@ same checks on that copy. Report
 what was run in the real app separately from the simulated tests, and say what
 was not checked.
 
+`node dev/check.mjs --days` checks the day lines instead, in one session seeded
+across a whole UTC hour: it waits for that hour (up to 60 minutes) and opens the
+app in the time zone where that hour is midnight, so the screen must stay
+unlocked from the hour on.
+
 Run it for any change to `src/host/` or `src/gui.tsx`, and again after
 upgrading OpenCode Desktop. Report its result in the pull request.
 

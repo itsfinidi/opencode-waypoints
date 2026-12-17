@@ -90,7 +90,7 @@ Per passare una voce GitHub a una versione più recente, rimuovila e aggiungi il
 
 ### La striscia
 
-Apri una sessione in cui hai inviato almeno due messaggi. La striscia compare a sinistra della conversazione, centrata, con il messaggio più vecchio in alto. Il quadrato del messaggio che stai leggendo è evidenziato. Una sessione lunga viene tagliata come i numeri di pagina di una tabella: la striscia mostra il primo messaggio, l’ultimo e quelli intorno a quello che stai leggendo, con **…** al posto degli altri. Fai clic su un **…**, o gira la rotellina sopra la striscia, per vedere i messaggi che nasconde; la striscia torna a seguire la tua lettura quando scorri la conversazione. Un contrassegno o una linea di compattazione dentro un **…** viene nascosto insieme a esso.
+Apri una sessione in cui hai inviato almeno due messaggi. La striscia compare a sinistra della conversazione, centrata, con il messaggio più vecchio in alto. Il quadrato del messaggio che stai leggendo è evidenziato. Una sessione lunga viene tagliata come i numeri di pagina di una tabella: la striscia mostra il primo messaggio, l’ultimo e quelli intorno a quello che stai leggendo, con **…** al posto degli altri. Fai clic su un **…**, o gira la rotellina sopra la striscia, per vedere i messaggi che nasconde; la striscia torna a seguire la tua lettura quando scorri la conversazione. Un **…** mostra ciò che nasconde: i suoi puntini prendono il colore dei contrassegni, una linea continua indica una compattazione e una punteggiata un cambio di giorno. Tieni il puntatore sopra per vedere le date che copre e quanti messaggi contrassegnati e compattazioni contiene.
 
 - **Saltare:** fai clic su un quadrato. Il messaggio va in cima alla conversazione, anche quando si trova molto indietro, in una parte della cronologia non ancora caricata. Fai di nuovo clic sul quadrato, o premi **Esc**, per annullare un salto che sta ancora cercando il messaggio. Anche girare la rotellina lo annulla.
 - **Tornare indietro:** dopo un salto, in cima alla striscia compare un quadrato **↩**. Ti riporta nel punto in cui stavi leggendo, alla stessa altezza. Ricorda gli ultimi 20 salti di ogni sessione finché non chiudi la finestra.
@@ -112,6 +112,10 @@ I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il 
 ### Compattazione
 
 Una breve linea tra due quadrati indica dove il contesto è stato compattato. Tieni il puntatore sulla linea per vedere se la compattazione è stata automatica o manuale, e quando. La compattazione non cambia mai un numero.
+
+### Giorni
+
+Una linea punteggiata tra due quadrati indica dove inizia un nuovo giorno, secondo l’orologio di questo computer. Tieni il puntatore sulla linea per vedere la data. Una sessione che sta in un solo giorno non ne ha nessuna.
 
 ## Impostazioni e comandi
 
@@ -139,7 +143,7 @@ Nessun comando ha una scorciatoia. Assegnane una in **Impostazioni → Scorciato
 
 Verificato su Linux con OpenCode Desktop 2.5.1 e un profilo usa e getta: un plugin di supporto ha eseguito una serie di controlli dentro l’app reale, con sessioni di esempio a cui rispondeva un modello finto. Coprono il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, i contrassegni che sopravvivono a un ricaricamento, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, le sessioni dei subagenti, il pannello laterale, una finestra stretta, entrambe le impostazioni, l’esperimento **Nuova sequenza temporale** e la disattivazione del plugin. I gesti erano eventi simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
 
-Non verificato: l’uso quotidiano in un profilo reale, le sessioni a cui risponde un modello reale, Windows, macOS, i temi chiari, le lingue scritte da destra a sinistra, i server remoti, le sessioni create con un fork e qualsiasi versione di OpenCode diversa dalla 2.5.1. Su Windows e macOS vengono eseguiti solo i test automatici.
+Non verificato: le linee di cambio giorno e ciò che mostra un **…**, coperti solo dai test automatici, l’uso quotidiano in un profilo reale, le sessioni a cui risponde un modello reale, Windows, macOS, i temi chiari, le lingue scritte da destra a sinistra, i server remoti, le sessioni create con un fork e qualsiasi versione di OpenCode diversa dalla 2.5.1. Su Windows e macOS vengono eseguiti solo i test automatici.
 
 OpenCode non ha un modo pubblico per scorrere fino a un messaggio né per disegnare accanto alla conversazione. Waypoints si basa sulla struttura interna dell’app per la striscia, i numeri e il salto. Dopo un aggiornamento di OpenCode una parte può smettere di funzionare: quella parte si nasconde, il resto continua a funzionare e **Waypoints: diagnostica** dice quale. L’interfaccia del plugin è in inglese, spagnolo, francese, tedesco, italiano, portoghese (Brasile), cinese semplificato, giapponese e coreano, e segue la lingua dell’app.
 

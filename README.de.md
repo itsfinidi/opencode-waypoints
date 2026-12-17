@@ -90,7 +90,7 @@ Um einen GitHub-Eintrag auf eine neuere Version umzustellen, entferne ihn und f�
 
 ### Die Leiste
 
-Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste erscheint links neben der Unterhaltung, vertikal zentriert, die älteste Nachricht oben. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die, die du gerade liest, mit **…** anstelle der übrigen. Klicke auf ein **…** oder drehe das Mausrad über der Leiste, um die verborgenen Nachrichten zu sehen; die Leiste folgt wieder deinem Lesen, sobald du in der Unterhaltung scrollst. Eine Markierung oder eine Komprimierungslinie innerhalb eines **…** wird mit ihm ausgeblendet.
+Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste erscheint links neben der Unterhaltung, vertikal zentriert, die älteste Nachricht oben. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die, die du gerade liest, mit **…** anstelle der übrigen. Klicke auf ein **…** oder drehe das Mausrad über der Leiste, um die verborgenen Nachrichten zu sehen; die Leiste folgt wieder deinem Lesen, sobald du in der Unterhaltung scrollst. Ein **…** zeigt, was es verbirgt: Seine Punkte nehmen die Farben der Markierungen an, eine durchgezogene Linie steht für eine Komprimierung und eine gepunktete für einen neuen Tag. Halte den Zeiger darüber, um zu sehen, welche Tage es umfasst und wie viele markierte Nachrichten und Komprimierungen darin liegen.
 
 - **Springen:** Klicke auf ein Quadrat. Die Nachricht rückt an den oberen Rand der Unterhaltung, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Klicke erneut auf das Quadrat oder drücke **Esc**, um einen Sprung abzubrechen, der die Nachricht noch sucht. Auch das Drehen des Mausrads bricht ihn ab.
 - **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich an die Stelle zurück, an der du gelesen hast, auf derselben Höhe. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
@@ -112,6 +112,10 @@ Markierungen werden pro Sitzung gespeichert und folgen der Nachricht, nicht ihre
 ### Komprimierung
 
 Eine kurze Linie zwischen zwei Quadraten zeigt, wo der Kontext komprimiert wurde. Halte den Zeiger darüber, um zu sehen, ob das automatisch oder manuell geschah und wann. Die Komprimierung ändert nie eine Nummer.
+
+### Tage
+
+Eine gepunktete Linie zwischen zwei Quadraten zeigt, wo ein neuer Tag beginnt, nach der Uhr dieses Computers. Halte den Zeiger darüber, um das Datum zu sehen. Eine Sitzung, die in einen Tag passt, hat keine.
 
 ## Einstellungen und Befehle
 
@@ -139,7 +143,7 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen → Tas
 
 Geprüft unter Linux mit OpenCode Desktop 2.5.1 und einem Wegwerfprofil: Ein Hilfs-Plugin hat eine Reihe von Prüfungen in der echten App ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat. Sie decken ab: Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, Markierungen, die ein Neuladen überstehen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, Sitzungen von Unteragenten, das Seitenpanel, ein schmales Fenster, beide Einstellungen, das Experiment **Neue Timeline** und das Ausschalten des Plugins. Die Gesten waren simulierte Ereignisse, nicht die Hand eines Menschen. Für alles andere simulieren automatisierte Tests die App.
 
-Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, helle Themes, Sprachen mit Schreibrichtung von rechts nach links, Remote-Server, abgezweigte Sitzungen und jede andere OpenCode-Version als 2.5.1. Unter Windows und macOS laufen nur die automatisierten Tests.
+Nicht geprüft: die Tageslinien und was ein **…** zeigt, beides nur von den automatisierten Tests abgedeckt, der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, helle Themes, Sprachen mit Schreibrichtung von rechts nach links, Remote-Server, abgezweigte Sitzungen und jede andere OpenCode-Version als 2.5.1. Unter Windows und macOS laufen nur die automatisierten Tests.
 
 OpenCode bietet keinen öffentlichen Weg, zu einer Nachricht zu scrollen oder neben der Unterhaltung zu zeichnen. Für die Leiste, die Nummern und den Sprung verlässt sich Waypoints auf die interne Struktur der App. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App.
 
