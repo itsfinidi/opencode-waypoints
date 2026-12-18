@@ -1,357 +1,453 @@
-import { createRoot, createSignal } from "solid-js"
-import { afterEach, expect, test, vi } from "vitest"
-import { createSessionFeed, type SessionFeed } from "../src/source/feed"
-import type { ListInput } from "../src/source/fetch"
-import { assistant, compaction, fakeSession, settle, user, type FakeSession } from "./fixtures/server"
+import { expect, test } from "vitest"
+import { createFeed, type FeedState } from "../src/source/feed"
+import type { SessionFacts } from "../src/source/facts"
+import { MAX_PAGES, SessionGone, SourceFailure, type Request } from "../src/source/messages"
+import { assistant, gone, messageServer, msgID, transcript, unreachable, user } from "./fixtures/api"
 
-const turns = (count: number, prefix = "msg_u") => Array.from({ length: count }, (_, index) => [user(`${prefix}${String(index + 1).padStart(3, "0")}`, index * 10), assistant(`msg_a${prefix}${index}`, index * 10 + 1)]).flat()
+const A = "ses_sampleA000000000000000"
+const B = "ses_sampleB000000000000000"
+const PLAIN: SessionFacts = { child: false, pending: [] }
 
-/** A lister whose requests stay pending until released. */
-function gate() {
-  const waiting: { input: ListInput; signal?: AbortSignal; resolve(value: any): void; reject(error: Error): void }[] = []
-  return {
-    waiting,
-    list: (input: ListInput, options?: { signal?: AbortSignal }) => new Promise<any>((resolve, reject) => waiting.push({ input, signal: options?.signal, resolve, reject })),
+/** Lets every answer that is already due reach the feed. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** A `delay` that waits until the test fires it. */
+function clock() {
+  const timers: { seconds: number; fn: () => void; cancelled: boolean; fired: boolean }[] = []
+  const delay = (seconds: number, fn: () => void) => {
+    const timer = { seconds, fn, cancelled: false, fired: false }
+    timers.push(timer)
+    return { cancel: () => void (timer.cancelled = true) }
   }
+  const pending = () => timers.filter((timer) => !timer.cancelled && !timer.fired)
+  const fire = () => {
+    for (const timer of pending()) {
+      timer.fired = true
+      timer.fn()
+    }
+  }
+  return { delay, timers, pending, fire }
 }
 
-let dispose: (() => void) | undefined
-function mount(initial: FakeSession | undefined) {
-  let feed!: SessionFeed
-  let setCurrent!: (value: FakeSession | undefined) => void
-  createRoot((stop) => {
-    dispose = stop
-    const [current, set] = createSignal<FakeSession | undefined>(initial)
-    setCurrent = set
-    feed = createSessionFeed(() => current()?.session)
+/** A request whose answers wait until the test releases them. */
+function held(serve: Request) {
+  const calls: { path: string; released: boolean; release: () => void }[] = []
+  const request: Request = (path) =>
+    new Promise((resolve) => {
+      const call = { path, released: false, release: () => ((call.released = true), resolve(serve(path))) }
+      calls.push(call)
+    })
+  const waiting = (session?: string) => calls.filter((call) => !call.released && (session === undefined || call.path.includes(session)))
+  /** Answers every request of `session` (all if omitted), page after page, until none is left. */
+  const drain = async (session?: string) => {
+    await settle()
+    for (let list = waiting(session); list.length > 0; list = waiting(session)) {
+      for (const call of list) call.release()
+      await settle()
+    }
+  }
+  return { request, calls, waiting, drain }
+}
+
+function setup(options: { request?: Request; facts?: (sessionID: string) => Promise<SessionFacts | undefined> } = {}) {
+  const time = clock()
+  let now = 1000
+  const factCalls: string[] = []
+  const feed = createFeed({
+    request: options.request ?? messageServer(A, () => transcript(3)).request,
+    facts: (sessionID) => (factCalls.push(sessionID), options.facts ? options.facts(sessionID) : Promise.resolve(PLAIN)),
+    delay: time.delay,
+    now: () => ++now,
   })
-  return { feed, show: (value: FakeSession | undefined) => setCurrent(value) }
+  const seen: FeedState[] = []
+  feed.onChange(() => seen.push(feed.state()))
+  return { feed, time, seen, factCalls }
 }
-afterEach(() => {
-  dispose?.()
-  dispose = undefined
-  vi.useRealTimers()
+
+const ready = (state: FeedState) => {
+  if (state.status !== "ready") throw new Error(`Expected a ready state, got ${state.status}`)
+  return state
+}
+
+test("feed ignores a list that arrives after the session changed", async () => {
+  const listA = transcript(3)
+  const listB = [user(msgID(1, "B"), 1797521844324, "Sample B"), assistant(msgID(1, "C"), 1797521844334)]
+  const servers = { [A]: messageServer(A, () => listA), [B]: messageServer(B, () => listB) }
+  const server = held((path) => (path.includes(A) ? servers[A] : servers[B]).request(path))
+  const { feed, seen } = setup({ request: server.request })
+
+  feed.open(A)
+  expect(feed.state()).toEqual({ status: "loading", sessionID: A })
+  await settle()
+  feed.open(B)
+  expect(feed.state()).toEqual({ status: "loading", sessionID: B })
+  await server.drain(A)
+  expect(feed.state()).toEqual({ status: "loading", sessionID: B })
+
+  await server.drain(B)
+  const state = ready(feed.state())
+  expect(state.sessionID).toBe(B)
+  expect(state.model.count).toBe(1)
+  expect([...state.existing]).toEqual([msgID(1, "B"), msgID(1, "C")])
+  expect(seen.map((item) => `${item.status} ${"sessionID" in item ? item.sessionID : ""}`)).toEqual([`loading ${A}`, `loading ${B}`, `ready ${B}`])
 })
 
-test("is idle without a session", () => {
-  const { feed } = mount(undefined)
-  expect(feed.status()).toBe("idle")
-  expect(feed.model()).toBeUndefined()
+test("feed ignores facts that arrive after the session changed", async () => {
+  const servers = { [A]: messageServer(A, () => transcript(3)), [B]: messageServer(B, () => transcript(2)) }
+  const answers: Record<string, (facts: SessionFacts | undefined) => void> = {}
+  const { feed } = setup({
+    request: (path) => (path.includes(A) ? servers[A] : servers[B]).request(path),
+    facts: (sessionID) => new Promise((resolve) => (answers[sessionID] = resolve)),
+  })
+  feed.open(A)
+  await settle()
+  feed.open(B)
+  answers[A]!(PLAIN)
+  await settle()
+  expect(feed.state()).toEqual({ status: "loading", sessionID: B })
+  answers[B]!({ child: true, pending: [] })
+  await settle()
+  expect(ready(feed.state()).model.count).toBe(0)
 })
 
-test("no model until the whole list has arrived", async () => {
-  const pending = gate()
-  const fake = fakeSession("ses_1", turns(60), { window: 10, lister: pending })
-  const { feed } = mount(fake)
+test("ready carries the model, the answers and every id of the list", async () => {
+  const list = transcript(2)
+  const { feed } = setup({ request: messageServer(A, () => list).request })
+  feed.open(A)
   await settle()
-  expect(feed.status()).toBe("loading")
-  expect(feed.model()).toBeUndefined()
-  const users = turns(60).filter((message) => message.type === "user").toReversed()
-  for (const request of pending.waiting.splice(0)) request.resolve({ data: request.input.type === "user" ? users : [], cursor: {} })
-  await settle()
-  expect(feed.status()).toBe("ready")
-  expect(feed.model()!.count).toBe(60)
-  expect(feed.model()!.numbers.get("msg_u060")).toBe(60)
+  const state = ready(feed.state())
+  expect(state.model.count).toBe(2)
+  expect([...state.answers]).toEqual([
+    [msgID(1, "a"), 1],
+    [msgID(2, "a"), 2],
+  ])
+  expect([...state.existing]).toEqual(list.map((message) => message.id))
+  expect(state.loadedAt).toBe(1001)
 })
 
-test("uses the live list alone when there is no older history", async () => {
-  const fake = fakeSession("ses_1", turns(4))
-  const { feed } = mount(fake)
+test("refresh coalesces a burst", async () => {
+  const server = messageServer(A, () => transcript(3))
+  const { feed, time, factCalls } = setup({ request: server.request })
+  feed.open(A)
   await settle()
-  expect(feed.status()).toBe("ready")
-  expect(feed.model()!.count).toBe(4)
-  expect(fake.calls).toHaveLength(0)
+  expect(server.paths).toHaveLength(1)
+  for (let call = 0; call < 10; call++) feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
+  time.fire()
+  await settle()
+  expect(server.paths).toHaveLength(2)
+  expect(factCalls).toEqual([A, A])
+  expect(time.pending()).toEqual([])
 })
 
-test("loadedOrder lists every loaded message in order", async () => {
-  const fake = fakeSession("ses_1", turns(2))
-  const { feed } = mount(fake)
+test("refresh keeps working after the first one", async () => {
+  let list = transcript(1)
+  const server = messageServer(A, () => list)
+  const { feed, time } = setup({ request: server.request })
+  feed.open(A)
   await settle()
-  expect(feed.loadedOrder()).toEqual(["msg_u001", "msg_amsg_u0", "msg_u002", "msg_amsg_u1"])
+  list = transcript(2)
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(server.paths).toHaveLength(2)
+  expect(ready(feed.state()).model.count).toBe(2)
+
+  list = transcript(3)
+  feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
+  time.fire()
+  await settle()
+  expect(server.paths).toHaveLength(3)
+  expect(ready(feed.state()).model.count).toBe(3)
 })
 
-test("switching session aborts the fetch and never shows the old session's model", async () => {
-  const pending = gate()
-  const first = fakeSession("ses_1", turns(60, "msg_x"), { window: 10, lister: pending })
-  const second = fakeSession("ses_2", turns(2, "msg_y"))
-  const { feed, show } = mount(first)
+test("a refresh during a fetch fetches once more after it", async () => {
+  let list = transcript(1)
+  const server = held(messageServer(A, () => list).request)
+  const { feed, time } = setup({ request: server.request })
+  feed.open(A)
   await settle()
-  const requests = pending.waiting.splice(0)
-  show(second)
+  list = transcript(2)
+  feed.refresh()
+  feed.refresh()
+  time.fire()
   await settle()
-  expect(requests.every((request) => request.signal?.aborted)).toBe(true)
-  expect([...feed.model()!.numbers.keys()]).toEqual(["msg_y001", "msg_y002"])
-  for (const request of requests) request.resolve({ data: turns(60, "msg_x").filter((message) => message.type === "user").toReversed(), cursor: {} })
-  await settle()
-  expect([...feed.model()!.numbers.keys()]).toEqual(["msg_y001", "msg_y002"])
+  expect(server.calls).toHaveLength(1)
+  await server.drain()
+  expect(server.calls).toHaveLength(2)
+  expect(ready(feed.state()).model.count).toBe(2)
 })
 
-test("a committed revert hides the numbers and fetches again", async () => {
-  const transcript = turns(60)
-  const fake = fakeSession("ses_1", transcript, { window: 10 })
-  const { feed } = mount(fake)
+test("ready stays shown during a refresh", async () => {
+  let list = transcript(1)
+  const server = held(messageServer(A, () => list).request)
+  const { feed, time, seen } = setup({ request: server.request })
+  feed.open(A)
+  await server.drain()
+  const shown = ready(feed.state())
+  const changes = seen.length
+
+  list = transcript(2)
+  feed.refresh()
+  time.fire()
   await settle()
-  expect(feed.model()!.count).toBe(60)
-  const before = fake.calls.length
-  transcript.splice(100)
-  fake.setLive(transcript.slice(-10))
-  fake.emit("session.revert.committed", { sessionID: "ses_1", to: "msg_u051" })
-  expect(feed.model()).toBeUndefined()
-  await settle()
-  expect(fake.calls.length).toBeGreaterThan(before)
-  expect(feed.model()!.count).toBe(50)
+  expect(server.waiting()).toHaveLength(1)
+  expect(feed.state()).toBe(shown)
+  expect(seen).toHaveLength(changes)
+
+  await server.drain()
+  expect(ready(feed.state()).model.count).toBe(2)
+  expect(ready(feed.state()).loadedAt).toBeGreaterThan(shown.loadedAt)
 })
 
-test("a revert committed in another session changes nothing", async () => {
-  const fake = fakeSession("ses_1", turns(60), { window: 10 })
-  const { feed } = mount(fake)
+test("failed refresh keeps marks and hides numbers", async () => {
+  const server = messageServer(A, () => transcript(3))
+  let down = false
+  const { feed, time } = setup({ request: (path) => (down ? Promise.resolve(unreachable(path)) : server.request(path)) })
+  feed.open(A)
   await settle()
-  const before = fake.calls.length
-  fake.emit("session.revert.committed", { sessionID: "ses_other", to: "msg_1" })
+  ready(feed.state())
+  down = true
+  feed.refresh()
+  time.fire()
   await settle()
-  expect(fake.calls.length).toBe(before)
-  expect(feed.model()!.count).toBe(60)
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "list", retryIn: 1 })
+  expect("existing" in feed.state()).toBe(false)
 })
 
-test("a failed fetch reports error and retries after 2 s", async () => {
-  vi.useFakeTimers()
-  let fail = true
-  const transcript = turns(60)
-  const users = transcript.filter((message) => message.type === "user").toReversed()
-  const lister = { list: async (input: ListInput) => (fail ? Promise.reject(new Error("offline")) : { data: input.type === "user" ? users : [], cursor: {} }) }
-  const fake = fakeSession("ses_1", transcript, { window: 10, lister })
-  const { feed } = mount(fake)
+test("a list that fails half-way is a failure, never a partial ready", async () => {
+  const server = messageServer(A, () => transcript(150))
+  const { feed } = setup({ request: (path) => (path.includes("cursor=") ? Promise.resolve(unreachable(path)) : server.request(path)) })
+  feed.open(A)
   await settle()
-  expect(feed.status()).toBe("error")
-  expect(feed.model()).toBeUndefined()
-  fail = false
-  await vi.advanceTimersByTimeAsync(1900)
-  expect(feed.status()).toBe("error")
-  await vi.advanceTimersByTimeAsync(200)
-  await settle()
-  expect(feed.status()).toBe("ready")
-  expect(feed.model()!.count).toBe(60)
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "list", retryIn: 1 })
 })
 
-test("retry fetches at once after an error", async () => {
-  let fail = true
-  const transcript = turns(60)
-  const users = transcript.filter((message) => message.type === "user").toReversed()
-  const lister = { list: async (input: ListInput) => (fail ? Promise.reject(new Error("offline")) : { data: input.type === "user" ? users : [], cursor: {} }) }
-  const { feed } = mount(fakeSession("ses_1", transcript, { window: 10, lister }))
+test("retries back off 1 2 4 8 16 30 30", async () => {
+  const paths: string[] = []
+  const { feed, time } = setup({ request: async (path) => (paths.push(path), unreachable(path)) })
+  feed.open(A)
   await settle()
-  expect(feed.status()).toBe("error")
-  fail = false
-  feed.retry()
-  await settle()
-  expect(feed.status()).toBe("ready")
-})
-
-test("reconnecting to the server fetches again", async () => {
-  const fake = fakeSession("ses_1", turns(60), { window: 10 })
-  mount(fake)
-  await settle()
-  const before = fake.calls.length
-  fake.setConnected(false)
-  await settle()
-  fake.setConnected(true)
-  await settle()
-  expect(fake.calls.length).toBeGreaterThan(before)
-})
-
-test("a prompt delivered after the fetch is appended with the next number", async () => {
-  const transcript = turns(60)
-  const fake = fakeSession("ses_1", transcript, { window: 10 })
-  const { feed } = mount(fake)
-  await settle()
-  fake.setLive([...transcript.slice(-10), user("msg_new", 9999, "one more")])
-  expect(feed.model()!.count).toBe(61)
-  expect(feed.model()!.numbers.get("msg_new")).toBe(61)
-})
-
-test("a prompt still in the inbox is pending, not numbered", async () => {
-  const transcript = turns(3)
-  const fake = fakeSession("ses_1", transcript)
-  const { feed } = mount(fake)
-  await settle()
-  fake.setLive([...transcript, user("msg_wait", 500, "while busy")])
-  fake.setPending([{ id: "msg_wait", type: "user", delivery: "steer", payload: { text: "while busy" }, time: { created: 500 } }, { id: "msg_cmp", type: "compaction", delivery: "queue" }])
-  expect(feed.model()!.count).toBe(3)
-  expect(feed.model()!.items.at(-1)).toEqual({ kind: "pending", id: "msg_wait", delivery: "steer", preview: "while busy" })
-})
-
-test("a staged revert hides messages and clearing it brings them back", async () => {
-  const fake = fakeSession("ses_1", turns(5))
-  const { feed } = mount(fake)
-  await settle()
-  fake.setInfo({ id: "ses_1", revert: { messageID: "msg_u004" } })
-  expect(feed.model()!.count).toBe(3)
-  fake.setInfo({ id: "ses_1" })
-  expect(feed.model()!.count).toBe(5)
-})
-
-test("a subagent session has an empty model", async () => {
-  const fake = fakeSession("ses_child", turns(3))
-  fake.setInfo({ id: "ses_child", parentID: "ses_parent" })
-  const { feed } = mount(fake)
-  await settle()
-  expect(feed.status()).toBe("ready")
-  expect(feed.model()!.count).toBe(0)
-})
-
-test("a compaction from the live list is placed between its prompts", async () => {
-  const transcript = [user("msg_1", 10), assistant("msg_a1", 11), compaction("msg_c", 20), user("msg_2", 30)]
-  const { feed } = mount(fakeSession("ses_1", transcript))
-  await settle()
-  expect(feed.model()!.items.map((item) => item.kind)).toEqual(["waypoint", "compaction", "waypoint"])
-})
-
-test("an older compaction comes from the server when history is not fully loaded", async () => {
-  const transcript = [...turns(3), compaction("msg_c", 25), ...turns(40, "msg_v").map((message) => ({ ...message, time: { created: message.time.created + 1000 } }))]
-  const { feed } = mount(fakeSession("ses_1", transcript, { window: 10 }))
-  await settle()
-  const kinds = feed.model()!.items.map((item) => item.kind)
-  expect(kinds.indexOf("compaction")).toBe(3)
-  expect(feed.model()!.count).toBe(43)
-})
-
-test("coming back to a session shows its list at once when its tail is still loaded", async () => {
-  const first = fakeSession("ses_1", turns(60, "msg_x"), { window: 10 })
-  const second = fakeSession("ses_2", turns(2, "msg_y"))
-  const { feed, show } = mount(first)
-  await settle()
-  show(second)
-  await settle()
-  show(first)
-  expect(feed.status()).toBe("ready")
-  expect(feed.model()!.count).toBe(60)
-})
-
-test("a remembered list is not trusted when its tail is no longer loaded", async () => {
-  const transcript = turns(60, "msg_x")
-  const first = fakeSession("ses_1", transcript, { window: 10 })
-  const second = fakeSession("ses_2", turns(2, "msg_y"))
-  const { feed, show } = mount(first)
-  await settle()
-  show(second)
-  await settle()
-  transcript.push(...turns(30, "msg_z").map((message) => ({ ...message, time: { created: message.time.created + 5000 } })))
-  first.setLive(transcript.slice(-10))
-  show(first)
-  expect(feed.model()).toBeUndefined()
-  await settle()
-  expect(feed.model()!.count).toBe(90)
-})
-
-test("the model keeps its identity while a reply streams in", async () => {
-  const transcript = turns(3)
-  const fake = fakeSession("ses_1", transcript)
-  const { feed } = mount(fake)
-  await settle()
-  const before = feed.model()
-  fake.setLive([...transcript, assistant("msg_stream", 9000)])
-  expect(feed.model()).toBe(before)
-  fake.setLive([...transcript, assistant("msg_stream", 9000), user("msg_next", 9100)])
-  expect(feed.model()).not.toBe(before)
-  expect(feed.model()!.count).toBe(4)
-})
-
-test("existing lists every message of the user, also hidden and pending ones", async () => {
-  const transcript = turns(4)
-  const fake = fakeSession("ses_1", transcript)
-  const { feed } = mount(fake)
-  await settle()
-  fake.setInfo({ id: "ses_1", revert: { messageID: "msg_u003" } })
-  fake.setLive([...transcript, user("msg_wait", 500)])
-  fake.setPending([{ id: "msg_wait", type: "user", delivery: "queue", payload: { text: "x" } }])
-  expect(feed.model()!.count).toBe(2)
-  expect([...feed.existing()!].sort()).toEqual(["msg_u001", "msg_u002", "msg_u003", "msg_u004", "msg_wait"])
-})
-
-test("existing is undefined until the list is whole", async () => {
-  const pending = gate()
-  const { feed } = mount(fakeSession("ses_1", turns(60), { window: 10, lister: pending }))
-  await settle()
-  expect(feed.existing()).toBeUndefined()
-})
-
-test("a server object that throws gives no model, not an exception", async () => {
-  const fake = fakeSession("ses_1", turns(3))
-  const { feed } = mount(fake)
-  await settle()
-  fake.session.server.data.session.get = () => {
-    throw new Error("changed in a release")
+  const waits: number[] = []
+  for (let attempt = 0; attempt < 7; attempt++) {
+    const state = feed.state()
+    if (state.status !== "failed") throw new Error(`Expected a failed state, got ${state.status}`)
+    expect(time.pending().map((timer) => timer.seconds)).toEqual([state.retryIn])
+    waits.push(state.retryIn!)
+    time.fire()
+    await settle()
   }
-  fake.setLive([...turns(3), user("msg_more", 900)])
-  expect(() => feed.model()).not.toThrow()
-  expect(feed.model()).toBeUndefined()
-  expect(feed.existing()).toBeUndefined()
+  expect(waits).toEqual([1, 2, 4, 8, 16, 30, 30])
+  expect(paths).toHaveLength(8)
 })
 
-test("a remembered list does not count as existing until it has been fetched again", async () => {
-  const pending = gate()
-  const transcript = turns(60, "msg_x")
-  const first = fakeSession("ses_1", transcript, { window: 10 })
-  const second = fakeSession("ses_2", turns(2, "msg_y"))
-  const { feed, show } = mount(first)
+test("backoff starts over after a success", async () => {
+  const server = messageServer(A, () => transcript(1))
+  let down = true
+  const { feed, time } = setup({ request: (path) => (down ? Promise.resolve(unreachable(path)) : server.request(path)) })
+  feed.open(A)
   await settle()
-  expect(feed.existing()!.size).toBe(60)
-  show(second)
+  time.fire()
   await settle()
-  first.session.server.client.message.list = pending.list
-  show(first)
-  expect(feed.model()!.count).toBe(60)
-  expect(feed.existing()).toBeUndefined()
+  expect(feed.state()).toMatchObject({ status: "failed", retryIn: 2 })
+  down = false
+  time.fire()
   await settle()
-  expect(feed.existing()).toBeUndefined()
-  const users = transcript.filter((message) => message.type === "user").toReversed()
-  for (const request of pending.waiting.splice(0)) request.resolve({ data: request.input.type === "user" ? users : [], cursor: {} })
+  ready(feed.state())
+  down = true
+  feed.refresh()
+  time.fire()
   await settle()
-  expect(feed.existing()!.size).toBe(60)
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "list", retryIn: 1 })
 })
 
-test("after a reconnect, a list whose newest message is no longer loaded is hidden until fetched again", async () => {
-  const transcript = turns(60)
-  const fake = fakeSession("ses_1", transcript, { window: 10 })
-  const { feed } = mount(fake)
+test("a refresh while failed waits for the retry", async () => {
+  const paths: string[] = []
+  const { feed, time } = setup({ request: async (path) => (paths.push(path), unreachable(path)) })
+  feed.open(A)
   await settle()
-  expect(feed.model()!.count).toBe(60)
-  fake.setConnected(false)
-  await settle()
-  // While offline another client rewound and sent more than a page of new prompts.
-  transcript.splice(100)
-  transcript.push(...turns(30, "msg_z").map((message) => ({ ...message, time: { created: message.time.created + 5000 } })))
-  fake.setLive(transcript.slice(-10))
-  fake.setConnected(true)
-  expect(feed.model()).toBeUndefined()
-  expect(feed.existing()).toBeUndefined()
-  await settle()
-  expect(feed.model()!.count).toBe(80)
-  expect(feed.existing()!.size).toBe(80)
+  feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
+  expect(paths).toHaveLength(1)
 })
 
-test("after a reconnect, a list that is still trusted stays shown but does not count as existing until fetched", async () => {
-  const pending = gate()
-  const transcript = turns(60)
-  const fake = fakeSession("ses_1", transcript, { window: 10 })
-  const { feed } = mount(fake)
+test("a 404 on the message list alone is a failure, not gone", async () => {
+  // The details answer: the session is there. A missing or renamed list route proves nothing.
+  const { feed, time } = setup({ request: async (path) => gone(path, A) })
+  feed.open(A)
   await settle()
-  fake.setConnected(false)
-  await settle()
-  fake.session.server.client.message.list = pending.list
-  fake.setConnected(true)
-  await settle()
-  expect(feed.model()!.count).toBe(60)
-  expect(feed.existing()).toBeUndefined()
+  expect(feed.state()).toMatchObject({ status: "failed", sessionID: A, retryIn: 1 })
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
 })
 
-test("an app object that throws while a session is set up gives no list, not an exception", async () => {
-  const fake = fakeSession("ses_1", turns(60), { window: 10 })
-  fake.session.server.data.on = () => {
-    throw new Error("changed in a release")
+test("facts that say the session is gone give gone and no retry", async () => {
+  const { feed, time } = setup({ facts: async (sessionID) => Promise.reject(new SessionGone(sessionID)) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "gone", sessionID: A })
+  expect(time.pending()).toEqual([])
+  feed.refresh()
+  expect(time.pending()).toEqual([])
+})
+
+test("facts undefined is a failure", async () => {
+  const { feed, time } = setup({ facts: async () => undefined })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "facts", retryIn: 1 })
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
+})
+
+test("facts that reject or throw are a failure", async () => {
+  const rejecting = setup({ facts: async () => Promise.reject(new Error("boom")) })
+  rejecting.feed.open(A)
+  const throwing = setup({
+    facts: () => {
+      throw new Error("boom")
+    },
+  })
+  throwing.feed.open(A)
+  await settle()
+  expect(rejecting.feed.state()).toEqual({ status: "failed", sessionID: A, cause: "facts", retryIn: 1 })
+  expect(throwing.feed.state()).toEqual({ status: "failed", sessionID: A, cause: "facts", retryIn: 1 })
+})
+
+test("open cancels the timers of the session before", async () => {
+  const { feed, time } = setup({ request: async (path) => (path.includes(A) ? unreachable(path) : messageServer(B, () => transcript(1)).request(path)) })
+  feed.open(A)
+  await settle()
+  expect(time.pending()).toHaveLength(1)
+  feed.open(B)
+  expect(time.pending()).toEqual([])
+  await settle()
+  expect(ready(feed.state()).sessionID).toBe(B)
+  feed.refresh()
+  feed.open(undefined)
+  expect(feed.state()).toEqual({ status: "idle" })
+  expect(time.pending()).toEqual([])
+})
+
+test("open with the same session keeps what is shown", async () => {
+  const server = messageServer(A, () => transcript(1))
+  const { feed } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  const shown = feed.state()
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toBe(shown)
+  expect(server.paths).toHaveLength(1)
+})
+
+test("close cancels timers and ignores answers", async () => {
+  const server = held(messageServer(A, () => transcript(1)).request)
+  const { feed, time, seen } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  feed.refresh()
+  const changes = seen.length
+  feed.close()
+  expect(time.pending()).toEqual([])
+  await server.drain()
+  expect(feed.state()).toEqual({ status: "idle" })
+  expect(seen).toHaveLength(changes)
+
+  const failing = setup({ request: async (path) => unreachable(path) })
+  failing.feed.open(A)
+  await settle()
+  expect(failing.time.pending()).toHaveLength(1)
+  failing.feed.close()
+  expect(failing.time.pending()).toEqual([])
+  failing.feed.open(B)
+  expect(failing.feed.state()).toEqual({ status: "idle" })
+})
+
+test("listeners never see an exception", async () => {
+  const { feed } = setup()
+  const heard: string[] = []
+  feed.onChange(() => {
+    throw new Error("listener")
+  })
+  const stop = feed.onChange(() => heard.push(feed.state().status))
+  expect(() => feed.open(A)).not.toThrow()
+  await settle()
+  expect(heard).toEqual(["loading", "ready"])
+  stop()
+  feed.open(undefined)
+  expect(heard).toEqual(["loading", "ready"])
+})
+
+test("every request of a generation goes to the server it was opened with", async () => {
+  const time = clock()
+  const routes: (string | undefined)[] = []
+  const factRoutes: (string | undefined)[] = []
+  const list = messageServer(A, () => transcript(3)).request
+  const feed = createFeed({
+    request: (path, route) => (routes.push(route), list(path)),
+    facts: (_sessionID, route) => (factRoutes.push(route), Promise.resolve(PLAIN)),
+    delay: time.delay,
+    now: () => 1,
+  })
+  feed.open(A, "plugin:one")
+  await settle()
+  feed.refresh()
+  time.fire()
+  await settle()
+  expect(routes.length).toBeGreaterThan(1)
+  expect(new Set([...routes, ...factRoutes])).toEqual(new Set(["plugin:one"]))
+  // The same id on another server is another session: it starts over.
+  feed.open(A, "plugin:two")
+  expect(feed.state()).toEqual({ status: "loading", sessionID: A })
+  routes.length = factRoutes.length = 0
+  await settle()
+  expect(ready(feed.state()).sessionID).toBe(A)
+  expect(new Set([...routes, ...factRoutes])).toEqual(new Set(["plugin:two"]))
+})
+
+test("each failure names its cause, a fixed word and never the server's text", async () => {
+  const page = (data: unknown[], next?: unknown) => ({ ok: true, status: 200, json: { data, cursor: next === undefined ? {} : { next } } })
+  const cases: [string, Parameters<typeof setup>[0]][] = [
+    ["list", { request: async (path) => unreachable(path) }],
+    ["shape", { request: async () => ({ ok: true, status: 200, json: { data: "Sample" } }) }],
+    ["pages", { request: async () => page([user(msgID(1), 1)], "same") }],
+    ["pages", { request: async (path) => (path.includes("cursor=") ? page([], "more") : page([user(msgID(1), 1)], "more")) }],
+    ["facts", { facts: async () => Promise.reject(new SourceFailure("facts", "GET /api/session: Sample error")) }],
+    ["shape", { facts: async () => Promise.reject(new SourceFailure("shape", "Sample")) }],
+    ["facts", { facts: async () => undefined }],
+  ]
+  for (const [cause, options] of cases) {
+    const { feed } = setup(options)
+    feed.open(A)
+    await settle()
+    await settle()
+    expect(feed.state(), cause).toMatchObject({ status: "failed", sessionID: A, cause })
   }
-  let feed: SessionFeed | undefined
-  expect(() => (feed = mount(fake).feed)).not.toThrow()
+})
+
+test("too many pages is a failure that waits for the next refresh instead of retrying", async () => {
+  let calls = 0
+  const request: Request = async () => (calls++, { ok: true, status: 200, json: { data: [user(msgID(calls), calls)], cursor: { next: `c${calls}` } } })
+  const { feed, time } = setup({ request })
+  feed.open(A)
+  for (let round = 0; round < 5; round++) await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "too-many" })
+  expect(calls).toBe(MAX_PAGES)
+  expect(time.pending()).toEqual([])
+  // An event-driven refresh still runs, once.
+  feed.refresh()
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
+  time.fire()
+  for (let round = 0; round < 5; round++) await settle()
+  expect(calls).toBe(2 * MAX_PAGES)
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "too-many" })
+  expect(time.pending()).toEqual([])
+})
+
+test("ready lets marks on the inbox's prompts stay", async () => {
+  const queued = msgID(9, "q")
+  const { feed } = setup({ facts: async () => ({ child: false, pending: [{ id: queued, delivery: "queue", text: "Sample queued" }] }) })
+  feed.open(A)
   await settle()
-  expect(() => feed!.model()).not.toThrow()
+  expect(ready(feed.state()).existing.has(queued)).toBe(true)
 })

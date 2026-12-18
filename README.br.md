@@ -11,7 +11,7 @@
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
-  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
+  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.6.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions"><img alt="CI platforms" src="https://img.shields.io/badge/CI-Linux_·_macOS_·_Windows-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/itsfinidi/opencode-waypoints?style=flat-square"></a>
@@ -24,15 +24,15 @@
 ---
 
 > [!WARNING]
-> **O Waypoints 0.2.1 e as versões anteriores não funcionam no OpenCode Desktop 2.6.** Essa versão do app não carrega mais plugins feitos como o Waypoints, então a faixa não aparece. Eles continuam funcionando no OpenCode Desktop 2.5.1. Uma versão para a 2.6 está sendo preparada.
+> **O Waypoints 0.3 precisa do OpenCode Desktop 2.6.1 ou posterior.** O OpenCode Desktop 2.6 não carrega mais o Waypoints 0.2.1 nem as versões anteriores. Se você continuar no OpenCode Desktop 2.5.1, fique no Waypoints 0.2.1: a última parte da instalação, mais abaixo, explica como.
 
-Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá em cima? Este plugin não oficial para o OpenCode Desktop coloca uma faixa de quadrados numerados ao lado da conversa, um para cada mensagem que você enviou. Clique em um quadrado e a conversa salta para essa mensagem. O mesmo número aparece ao lado da própria mensagem, então “o 7” quer dizer a mesma coisa nos dois lugares. O Waypoints só lê a sua sessão: nunca envia, desfaz nem exclui nada.
+Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá em cima? Este plugin não oficial para o OpenCode Desktop adiciona uma coluna de quadrados numerados na borda direita da janela, um para cada mensagem que você enviou. Clique em um quadrado e a conversa salta para essa mensagem. Embaixo de cada resposta, **↑ #7** mostra o número da mensagem que ela responde, então “o 7” quer dizer a mesma coisa nos dois lugares. O Waypoints só lê a sua sessão: nunca envia, desfaz nem exclui nada.
 
-![Uma sessão com a faixa de quadrados numerados à esquerda, cortada com reticências, dois quadrados marcados e a prévia de uma mensagem](docs/screenshots/en.png)
+![Uma sessão de exemplo com o tema escuro e a faixa de quadrados numerados na borda direita da janela: o quadrado ↩ no topo, três quadrados marcados, reticências no lugar de duas mensagens, o quadrado ★ e ↑ #4 embaixo de uma resposta](docs/screenshots/en.png)
 
 *Sessão de exemplo. O quadrado destacado é a mensagem que está sendo lida; os quadrados coloridos são marcas.*
 
-## Instalação · v0.2.1
+## Instalação · v0.3.0
 
 ### Desktop
 
@@ -45,8 +45,10 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (fixado nesta versão)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
 ```
+
+O OpenCode Desktop pergunta se você quer ativar o plugin na primeira vez que o carrega, e pode perguntar de novo depois de uma atualização. O Waypoints não pede nenhuma permissão especial: a janela lista só a interface e o acesso somente leitura que qualquer plugin tem.
 
 Para desinstalar, troque `add` por `remove` no comando usado. A entrada do npm continua na versão que instalou até você atualizá-la:
 
@@ -58,10 +60,10 @@ Para mudar uma entrada do GitHub para uma versão mais nova, remova-a e adicione
 
 ### Alternativa local
 
-1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip) em uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não é preciso instalar nada com npm.
+1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip) em uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não é preciso instalar nada com npm.
 
    ```sh
-   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Nessa pasta, execute o instalador (Node.js 24 ou mais recente). Revise a prévia e confirme.
@@ -84,64 +86,78 @@ Para mudar uma entrada do GitHub para uma versão mais nova, remova-a e adicione
    | --- | --- | --- |
    | `/home/alex/tools/opencode-waypoints` | `/Users/alex/tools/opencode-waypoints` | `C:/tools/opencode-waypoints` |
 
-3. Reinicie o OpenCode Desktop se a faixa não aparecer. Para atualizar, substitua o caminho anterior em vez de carregar duas cópias. O ID do plugin é `opencode-waypoints`.
+3. Reinicie o OpenCode Desktop se a faixa não aparecer e ative o plugin quando ele perguntar. Uma segunda pasta com os mesmos arquivos foi carregada sem perguntar de novo; se os arquivos mudarem, o OpenCode Desktop pode perguntar de novo. Para atualizar, substitua o caminho antigo em vez de carregar duas cópias. O ID do plugin é `opencode-waypoints`.
+
+### OpenCode Desktop 2.5.1
+
+O Waypoints 0.3 não carrega no OpenCode Desktop 2.5.1. Nele, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
+
+```sh
+opencode plugin add opencode-waypoints@0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+```
 
 ## Uso
 
 ### A faixa
 
-Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa aparece à esquerda da conversa, centralizada, com a mensagem mais antiga no topo. O quadrado da mensagem que você está lendo fica destacado. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que estão em volta da que você está lendo, com **…** no lugar das demais. Clique em um **…**, ou gire a roda do mouse sobre a faixa, para ver as mensagens que ele esconde; a faixa volta a acompanhar sua leitura quando você rola a conversa. Uma marca ou uma linha de compactação dentro de um **…** fica escondida com ele.
+Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa é uma coluna estreita na borda direita da janela, com a mensagem mais antiga no topo. Ela tem uma coluna própria, então nunca cobre a conversa, o painel lateral nem as configurações. O quadrado da mensagem que você está lendo fica destacado. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que estão em volta da que você está lendo, com **…** no lugar das demais. Clique em um **…** para ver as mensagens que ele esconde; a roda do mouse não move a faixa. A faixa volta a acompanhar sua leitura quando você rola a conversa. Um **…** mostra o que esconde: seus pontos ficam com as cores das marcas, uma linha contínua indica uma compactação e uma pontilhada uma mudança de dia. Deixe o ponteiro sobre ele para ver quantas mensagens marcadas e compactações há dentro dele e, em uma sessão de vários dias, as datas que ele abrange.
 
-- **Saltar:** clique em um quadrado. A mensagem vai para o topo da conversa, mesmo quando está bem para trás, em um trecho do histórico que ainda não foi carregado. Clique no quadrado de novo, ou pressione **Esc**, para cancelar um salto que ainda está procurando a mensagem. Girar a roda do mouse também cancela.
-- **Voltar:** depois de um salto, um quadrado **↩** aparece no topo da faixa. Ele leva você de volta ao ponto em que estava lendo, na mesma altura. Ele guarda os últimos 20 saltos de cada sessão até você fechar a janela.
-- **Prévia:** deixe o ponteiro sobre um quadrado para ver o número da mensagem, o horário, o seu texto e, quando essa parte da sessão está carregada, o começo da resposta.
-- **Teclado:** a faixa é uma única parada na ordem de tabulação. Use as teclas de seta, **Home** e **End** para ir de um quadrado a outro e **Enter** para saltar.
+- **Saltar:** clique em um quadrado. A conversa vai para essa mensagem, mesmo quando ela está bem para trás, em um trecho do histórico que ainda não foi carregado. O quadrado pisca enquanto o Waypoints procura a mensagem; se ela não puder ser alcançada em alguns segundos, um aviso curto informa isso.
+- **Voltar:** depois de um salto, um quadrado **↩** aparece no topo da faixa. Ele leva você de volta ao começo da mensagem que estava lendo, não ao ponto exato da tela. Ele guarda os últimos 20 saltos de cada sessão até você fechar a janela.
+- **Prévia:** deixe o ponteiro sobre um quadrado para ver, em texto simples, o número da mensagem, o horário e o começo da sua mensagem, com os anexos em uma segunda linha.
+- **Teclado:** execute **Waypoints: ir para a faixa** na paleta de comandos. Depois use as teclas de seta, **Home** e **End** para ir de um quadrado a outro e **Enter** para saltar. O Waypoints desenha seu próprio anel em volta do quadrado em que o teclado está.
 
 ### Números
 
-O número é a posição da mensagem entre as suas naquela sessão, começando em 1. Ele não muda quando o histórico mais antigo é carregado nem quando o contexto é compactado. Se você desfizer mensagens e enviar outra coisa, as mensagens desfeitas são excluídas e os números delas são usados de novo.
+O número é a posição da mensagem entre as suas nessa sessão, começando em 1. Ele não muda quando o histórico mais antigo é carregado nem quando o contexto é compactado. Se você desfizer mensagens e enviar outra coisa, as mensagens desfeitas são excluídas e os números delas são usados de novo.
 
-Mensagens só com anexos e mensagens que vieram de um comando `/` contam. Comandos de shell (`!`), mensagens ainda na fila e tudo o que o próprio aplicativo escreveu não contam. Uma mensagem na fila aparece como um quadrado tracejado sem número até ser entregue.
+Embaixo de cada resposta, **↑ #7** diz qual das suas mensagens ela responde. Clique com o botão direito em uma das suas mensagens e o menu dela mostra o número, **Mensagem #7**. Uma mensagem só com anexos conta. Uma mensagem ainda na fila não conta: ela aparece como um quadrado esmaecido sem número até ser entregue.
 
 ### Marcas
 
-Clique com o botão direito em um quadrado, ou coloque o foco nele e pressione a tecla de menu de contexto ou **Shift+F10**, e escolha uma das cinco cores. O quadrado e o número na mensagem ficam com essa cor. Escolha **Remover marca** no mesmo menu para tirá-la. Quando uma sessão tem marcas, um quadrado **★** na parte de baixo da faixa mostra só as mensagens marcadas; clique nele de novo para ver todas.
+Clique com o botão direito em um quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito em uma das suas mensagens e escolha uma linha como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para tirá-la. Quando uma sessão tem marcas, um quadrado **★** na parte de baixo da faixa mostra só as mensagens marcadas; clique nele de novo para ver todas.
 
-As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. Elas ficam salvas com as configurações do próprio OpenCode Desktop neste computador e não são copiadas para uma sessão bifurcada.
+As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop as salva neste computador para todas as suas janelas, e elas não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para a 0.3.
 
 ### Compactação
 
-Uma linha curta entre dois quadrados mostra onde o contexto foi compactado. Deixe o ponteiro sobre ela para ver se a compactação foi automática ou manual, e quando. A compactação nunca muda um número.
+Uma linha curta entre dois quadrados mostra onde o contexto foi compactado. Deixe o ponteiro sobre ela para ver se a compactação foi automática ou manual, e quando. Enquanto uma compactação está em andamento, a linha dela fica esmaecida. A compactação nunca muda um número.
+
+### Dias
+
+Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, pelo relógio deste computador. Deixe o ponteiro sobre ela para ver o dia. Uma sessão que cabe em um só dia não tem nenhuma.
 
 ## Configurações e comandos
 
-Em **Configurações → Preferências**, em **Waypoints**:
+Abra **Configurações › Waypoints**: a engrenagem na barra superior da janela abre as configurações (**Ctrl+,** no Linux), e **Waypoints** é uma página da coluna da esquerda. Ela tem duas chaves:
 
 - **Mostrar a faixa de mensagens**
-- **Mostrar o número em cada mensagem**
+- **Mostrar o número em cada mensagem** liga e desliga **↑ #7** embaixo das respostas.
 
-Na paleta de comandos:
+Na paleta de comandos (**Ctrl+K** no Linux):
 
 - **Waypoints: mostrar ou ocultar a faixa**
 - **Waypoints: voltar**
-- **Waypoints: diagnóstico** mostra quais partes do aplicativo o plugin encontrou. Inclua o texto dele em um relato de bug.
+- **Waypoints: ir para a faixa** leva o teclado para a faixa.
+- **Waypoints: diagnóstico** mostra quais partes do app o plugin encontrou. Inclua o texto dele em um relatório de bug.
 
-Nenhum comando tem atalho. Atribua um em **Configurações → Atalhos**.
+Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 
 ## O que o Waypoints não faz
 
 - Ele nunca altera uma sessão. Não envia, não desfaz, não bifurca e não exclui nada.
 - Ele não faz requisições de rede próprias. Lê as mensagens do servidor OpenCode ao qual a sessão pertence e nada mais.
-- Ele não mostra a faixa em sessões de subagentes, em janelas com menos de 768 px de largura nem em sessões com menos de duas mensagens suas.
+- Ele não mostra a faixa nem números em sessões de subagentes, nem a faixa em sessões com menos de duas mensagens suas.
 - Ele não funciona no terminal.
 
-## Compatibilidade e limitações
+## Compatibilidade e limites
 
-Verificado no Linux com o OpenCode Desktop 2.5.1 e um perfil descartável: um plugin auxiliar executou um conjunto de verificações dentro do aplicativo real, com sessões de exemplo respondidas por um modelo falso. Elas cobrem saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, marcas que sobrevivem a um recarregamento, compactação, desfazer e enviar de novo, mensagens na fila, sessões de subagentes, o painel lateral, uma janela estreita, as duas configurações, o experimento **Nova linha do tempo** e desativar o plugin. Os gestos eram eventos simulados, não a mão de uma pessoa. Testes automatizados simulam o aplicativo para todo o resto.
+Verificado no Linux com o OpenCode Desktop 2.6.1 e um perfil descartável, com sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção do próprio app executaram um conjunto de verificações dentro do app real. Elas cobrem a faixa ao lado do painel lateral e das configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas pelos dois menus e depois de reiniciar, o filtro **★**, **↑ #7** embaixo das respostas, a compactação, desfazer e enviar de novo, mensagens na fila, uma mensagem só com um anexo, sessões de subagentes, dois dias em uma sessão, trocar de sessão rapidamente, as duas chaves, os quatro comandos, todos listados na paleta de comandos e um deles escolhido nela, os temas claro e escuro, a rolagem fluida em sessões de 230 e 3000 mensagens, instalar o pacote por um registro npm local descartável com a janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comando, também foram testados `opencode plugin update` e `opencode plugin remove` com esse registro. Os gestos foram simulados, não a mão de uma pessoa. Para todo o resto, testes automatizados simulam o app.
 
-Não verificado: o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, temas claros, idiomas escritos da direita para a esquerda, servidores remotos, sessões bifurcadas e qualquer versão do OpenCode diferente da 2.5.1. No Windows e no macOS só rodam os testes automatizados.
+Não verificado: o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, vários servidores, idiomas escritos da direita para a esquerda, sessões bifurcadas, a instalação pelo GitHub, o app rodando uma cópia atualizada, e temas diferentes do claro e do escuro do próprio app. No Windows e no macOS só rodam os testes automatizados.
 
-O OpenCode não tem uma forma pública de rolar até uma mensagem nem de desenhar ao lado da conversa. O Waypoints depende da estrutura interna do aplicativo para a faixa, os números e o salto. Depois de uma atualização do OpenCode, uma parte pode parar de funcionar: essa parte se oculta, o restante continua funcionando e **Waypoints: diagnóstico** diz qual foi. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma do aplicativo.
+A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints lê as mensagens pela API do próprio servidor, que não faz parte dela. Depois de uma atualização do OpenCode, uma parte pode parar de funcionar: essa parte se oculta, o resto continua funcionando e **Waypoints: diagnóstico** diz qual. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma do app.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
 

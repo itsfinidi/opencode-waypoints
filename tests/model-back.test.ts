@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { BACK_MAX, popBack, pushBack, type ReadingPoint } from "../src/model/back"
 
-const row = (n: number): ReadingPoint => ({ kind: "row", turnID: `msg_${n}`, key: `user-message:msg_${n}`, offset: -n })
+const message = (n: number): ReadingPoint => ({ kind: "message", messageID: `msg_${n}` })
 
 test("pushBack appends without touching the original", () => {
   const empty: readonly ReadingPoint[] = []
@@ -12,15 +12,15 @@ test("pushBack appends without touching the original", () => {
 
 test("pushBack keeps the newest 20 points", () => {
   let stack: readonly ReadingPoint[] = []
-  for (let n = 1; n <= BACK_MAX + 3; n++) stack = pushBack(stack, row(n))
+  for (let n = 1; n <= BACK_MAX + 3; n++) stack = pushBack(stack, message(n))
   expect(stack).toHaveLength(BACK_MAX)
-  expect(stack[0]).toEqual(row(4))
-  expect(stack.at(-1)).toEqual(row(BACK_MAX + 3))
+  expect(stack[0]).toEqual(message(4))
+  expect(stack.at(-1)).toEqual(message(BACK_MAX + 3))
 })
 
 test("popBack returns the newest point and the rest", () => {
-  const stack = pushBack(pushBack([], row(1)), row(2))
-  expect(popBack(stack)).toEqual({ point: row(2), rest: [row(1)] })
+  const stack = pushBack(pushBack([], message(1)), message(2))
+  expect(popBack(stack)).toEqual({ point: message(2), rest: [message(1)] })
 })
 
 test("popBack of an empty stack has no point", () => {

@@ -1,0 +1,116 @@
+// The rows Waypoints adds to a user message's menu: "Message #7", and one row per mark colour
+// plus "Remove mark". The app's message menu takes no submenu, so the colours are flat rows.
+import { MARK_COLORS, markKey, type MarkColor } from "../model/marks"
+import type { MessageID } from "../model/types"
+import type { Feed } from "../source/feed"
+import { safeID, shape } from "../source/messages"
+import type { Ui } from "../view/ui"
+import { relabelled, type Parts } from "./contributions"
+import { guard } from "./guard"
+import type { MarkStore } from "./marks"
+import { shownList, type SessionTracker } from "./session"
+
+export interface MenuDeps {
+  ui: Ui
+  feed: Feed
+  session: SessionTracker
+  marks: MarkStore
+  parts: Parts
+}
+
+/** A user message of the routed session, and its session's key in the marks book. */
+interface Target {
+  key: string
+  id: MessageID
+}
+
+export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
+  const { ui, feed, session, marks, parts } = deps
+  // Each part gets the services it needs inside its own guard: one that fails leaves the rest of the window working.
+
+  // The number only when the complete list knows it: never in a subagent's session or before the list is there.
+  parts.add("menu.number", () => {
+    const i18n = ctx.GetService("I18n")
+    ctx.AddSlot({
+      id: "number",
+      at: "session.message.menu",
+      render: (_view, props) =>
+        guard(
+          "menu.number",
+          () => {
+            const shown = shownList(feed, session)
+            const id = props?.messageId
+            if (props?.role !== "user" || !shown || props.sessionId !== shown.sessionID || typeof id !== "string") return null
+            const number = shown.model.numbers.get(id)
+            return number === undefined ? null : ui.text(i18n.T("menu.number", { number: i18n.Number(number) }), { color: "text-weak" })
+          },
+          null,
+        ),
+    })
+  })
+
+  // Marking needs no number, only the routed session's key: it works in a subagent's session too.
+  const targetOf = (messageId: unknown, context: unknown): Target | undefined => {
+    const message = shape(context)
+    const current = session.current()
+    const id = safeID(messageId)
+    if (message?.role !== "user" || current === undefined || message.sessionId !== current.id || id === undefined) return undefined
+    return { key: markKey(current.server, current.id), id }
+  }
+  const markOf = (target: Target) => marks.of(target.key).marks[target.id]
+  const mark = (messageId: unknown, context: unknown, color: MarkColor | undefined) =>
+    guard(
+      "menu.mark",
+      () => {
+        const target = targetOf(messageId, context)
+        if (target) marks.set(target.key, target.id, color)
+      },
+      undefined,
+    )
+
+  parts.add("menu.marks", () => {
+    const i18n = ctx.GetService("I18n")
+    relabelled("menu.marks", i18n, (into) => {
+      MARK_COLORS.forEach((color, order) =>
+        into.push(
+          ctx.AddMenuItem({
+            menu: "session.message",
+            id: `mark.${color}`,
+            title: i18n.T(`menu.mark.${color}`),
+            order,
+            when: (id, context) => guard("menu.when", () => targetOf(id, context) !== undefined, false),
+            // The colour the message already has is shown, disabled.
+            enabled: (id, context) =>
+              guard(
+                "menu.when",
+                () => {
+                  const target = targetOf(id, context)
+                  return target !== undefined && markOf(target) !== color
+                },
+                true,
+              ),
+            run: (id, context) => mark(id, context, color),
+          }),
+        ),
+      )
+      into.push(
+        ctx.AddMenuItem({
+          menu: "session.message",
+          id: "unmark",
+          title: i18n.T("mark.remove"),
+          order: MARK_COLORS.length,
+          when: (id, context) =>
+            guard(
+              "menu.when",
+              () => {
+                const target = targetOf(id, context)
+                return target !== undefined && markOf(target) !== undefined
+              },
+              false,
+            ),
+          run: (id, context) => mark(id, context, undefined),
+        }),
+      )
+    })
+  })
+}

@@ -5,7 +5,13 @@ import type { Item, ModelInput, UserInput } from "../src/model/types"
 const u = (id: string, created: number, text = id): UserInput => ({ id, created, text, files: 0 })
 const input = (over: Partial<ModelInput>): ModelInput => ({ users: [], compactions: [], pending: [], child: false, ...over })
 const numbered = (items: readonly Item[]) => items.flatMap((item) => (item.kind === "waypoint" ? [[item.id, item.number]] : []))
-const graphemes = (text: string) => [...new Intl.Segmenter().segment(text)].length
+/** Whether `text` has half of a surrogate pair without the other half. */
+const loneSurrogate = (text: string) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(text)
+/** `text` without the "…" a cut preview ends with. */
+const uncut = (text: string) => {
+  expect(text.endsWith("…")).toBe(true)
+  return text.slice(0, -1)
+}
 
 test("numbers follow the given order, not the ids", () => {
   const model = buildModel(input({ users: [u("msg_b", 1), u("msg_a", 2)] }))
@@ -101,13 +107,55 @@ test("displayText wins over text in the preview", () => {
   expect(model.items[0]).toMatchObject({ preview: "/review" })
 })
 
-test("preview collapses whitespace and cuts at 280 without splitting an emoji", () => {
+test("preview collapses whitespace and cuts at 280 without splitting a joined emoji", () => {
+  // 4 code points, then 5 per family: 280 falls inside the 56th family, so the cut steps back before it.
   const family = "👩‍👩‍👧"
-  const cut = preview("a\n\n b " + family.repeat(400))
-  expect(cut.startsWith("a b ")).toBe(true)
-  expect(cut.endsWith("…")).toBe(true)
-  expect(graphemes(cut)).toBe(PREVIEW_MAX + 1)
-  expect(cut.slice(0, -1).endsWith(family)).toBe(true)
+  expect(preview("a\n\n b " + family.repeat(400))).toBe("a b " + family.repeat(55) + "…")
+})
+
+test("preview never splits an emoji", () => {
+  const thumbs = "👍🏽"
+  const cut = uncut(preview(thumbs.repeat(200)))
+  expect(loneSurrogate(cut)).toBe(false)
+  expect(cut.endsWith("👍")).toBe(false)
+  expect(cut.endsWith(thumbs)).toBe(true)
+  // One code point earlier, 280 falls between a thumb and its skin tone.
+  expect(preview("x" + thumbs.repeat(200))).toBe("x" + thumbs.repeat(139) + "…")
+})
+
+test("preview never splits a surrogate pair", () => {
+  const cut = uncut(preview("x".repeat(279) + "😀".repeat(5)))
+  expect(cut).toBe("x".repeat(279) + "😀")
+  expect(loneSurrogate(cut)).toBe(false)
+})
+
+test("preview keeps a combining accent with its letter", () => {
+  const accented = "e\u0301"
+  expect(uncut(preview(accented.repeat(300))).length % 2).toBe(0)
+  expect(preview("x" + accented.repeat(300))).toBe("x" + accented.repeat(139) + "…")
+})
+
+test.each(["\u0300", "\u036F", "\u1AB0", "\u1AFF", "\u20D0", "\u20FF", "\uFE20", "\uFE2F"])("preview never cuts before the combining mark %j", (mark) => {
+  expect(preview("x" + `a${mark}`.repeat(200))).toBe("x" + `a${mark}`.repeat(139) + "…")
+})
+
+test("preview never cuts before or after a zero-width joiner", () => {
+  // 280 falls between the woman and the joiner, then between the joiner and the girl.
+  expect(preview("x".repeat(279) + "👩‍👧" + "tail")).toBe("x".repeat(279) + "…")
+  expect(preview("x".repeat(278) + "👩‍👧" + "tail")).toBe("x".repeat(278) + "…")
+})
+
+test.each(["\uFE0E", "\uFE0F"])("preview never cuts before the variation selector %j", (selector) => {
+  expect(preview("x".repeat(279) + `❤${selector}` + "tail")).toBe("x".repeat(279) + "…")
+})
+
+test.each(["\u{1F3FB}", "\u{1F3FF}"])("preview never cuts before the skin tone %j", (tone) => {
+  expect(preview("x".repeat(279) + `👋${tone}` + "tail")).toBe("x".repeat(279) + "…")
+})
+
+test("preview with no place to step back to cuts at 280 code points", () => {
+  expect(preview("\u0301".repeat(300))).toBe("\u0301".repeat(PREVIEW_MAX) + "…")
+  expect(preview("\u200D".repeat(300))).toBe("\u200D".repeat(PREVIEW_MAX) + "…")
 })
 
 test("a 5000-character single line is cut to the limit", () => {
@@ -115,8 +163,11 @@ test("a 5000-character single line is cut to the limit", () => {
   expect(cut).toBe("x".repeat(PREVIEW_MAX) + "…")
 })
 
-test("text exactly at the limit is not cut", () => {
+test("preview of 280 or fewer characters is the text", () => {
   expect(preview("y".repeat(PREVIEW_MAX))).toBe("y".repeat(PREVIEW_MAX))
+  expect(preview("y".repeat(PREVIEW_MAX - 1))).toBe("y".repeat(PREVIEW_MAX - 1))
+  // Longer than 280 in UTF-16 units, not in code points.
+  expect(preview("😀".repeat(PREVIEW_MAX))).toBe("😀".repeat(PREVIEW_MAX))
 })
 
 test("right-to-left text is kept as written", () => {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { afterEach, expect, test } from "vitest"
+import { messages } from "../src/i18n"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const read = (path) => JSON.parse(readFileSync(path, "utf8"))
@@ -27,27 +28,40 @@ test("a Git install needs no preparation", () => {
   expect(pkg.dependencies ?? {}).toEqual({})
   expect(Object.keys(pkg.exports)).toEqual(["./gui-experimental"])
   const entry = pkg.exports["./gui-experimental"]
-  expect(entry).toBe("./dist/gui-experimental.cjs")
+  expect(entry).toBe("./gui/plugin.toml")
   // The built plugin and the installer are in the repository, so a clone or a ZIP works as it is.
-  const tracked = execFileSync("git", ["ls-files", "dist/gui-experimental.cjs", "scripts/install.mjs"], { cwd: root, encoding: "utf8" }).trim().split("\n")
-  expect(tracked).toEqual(["dist/gui-experimental.cjs", "scripts/install.mjs"])
-  expect([...pkg.files].sort()).toEqual(["LICENSE", "README.es.md", "README.md", "dist/gui-experimental.cjs"])
+  const wanted = ["gui/init.js", "gui/plugin.toml", "scripts/install.mjs"]
+  const tracked = execFileSync("git", ["ls-files", ...wanted], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/)
+  expect(tracked.sort()).toEqual(wanted)
+  expect([...pkg.files].sort()).toEqual(["LICENSE", "README.es.md", "README.md", "gui"])
+})
+
+test("every dictionary's locale file is in the repository", () => {
+  // The build writes gui/locales/<id>.json; an untracked one would be missing from a clone, a ZIP and a Git install.
+  const wanted = Object.keys(messages).map((id) => `gui/locales/${id}.json`).sort()
+  const tracked = execFileSync("git", ["ls-files", "--", "gui/locales"], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/).sort()
+  expect(tracked).toEqual(wanted)
 })
 
 test("the npm archive ships only the built plugin and public docs", () => {
   const dir = mkdtempSync(join(tmpdir(), "waypoints-archive-"))
   dirs.push(dir)
-  expect(pkg.scripts["pack:plugin"]).toBe("vite build && node scripts/pack.mjs")
+  expect(pkg.scripts["pack:plugin"]).toBe("node scripts/build.mjs && node scripts/pack.mjs")
   execFileSync(process.execPath, [join(root, "scripts/pack.mjs")], { cwd: dir, stdio: "pipe" })
   const archive = `opencode-waypoints-${pkg.version}.tgz`
+  const listed = execFileSync("tar", ["-tzf", archive], { cwd: dir, encoding: "utf8" }).trim().split(/\r?\n/).map((path) => path.replace(/^package\//, ""))
+  const locales = readdirSync(join(root, "gui/locales")).sort().map((file) => `gui/locales/${file}`)
+  expect(locales.length).toBeGreaterThan(0)
+  expect(listed.sort()).toEqual(["LICENSE", "README.md", "gui/init.js", "gui/plugin.toml", ...locales, "package.json"].sort())
   execFileSync("tar", ["-xzf", archive], { cwd: dir })
   expect(readdirSync(dir).sort()).toEqual([archive, "package"])
   const unpacked = join(dir, "package")
-  expect(readdirSync(unpacked).sort()).toEqual(["LICENSE", "README.md", "dist", "package.json"])
-  expect(readdirSync(join(unpacked, "dist"))).toEqual(["gui-experimental.cjs"])
-  expect(readFileSync(join(unpacked, "dist/gui-experimental.cjs"))).toEqual(readFileSync(join(root, "dist/gui-experimental.cjs")))
+  for (const file of ["gui/init.js", "gui/plugin.toml", ...locales]) expect(readFileSync(join(unpacked, file)), file).toEqual(readFileSync(join(root, file)))
   expect(readFileSync(join(unpacked, "LICENSE"))).toEqual(readFileSync(join(root, "LICENSE")))
-  expect(readFileSync(join(unpacked, "README.md"), "utf8")).toMatch(/^opencode plugin add opencode-waypoints$/m)
+  const readme = readFileSync(join(unpacked, "README.md"), "utf8")
+  expect(readme).toMatch(/^opencode plugin add opencode-waypoints$/m)
+  expect(readme.replace(/\s+/g, " ")).toContain("OpenCode Desktop 2.6.1 or later")
+  expect(readme).not.toMatch(/internal parts/)
   const manifest = read(join(unpacked, "package.json"))
   expect(manifest.name).toBe("opencode-waypoints")
   expect(manifest.version).toBe(pkg.version)

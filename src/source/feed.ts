@@ -1,262 +1,215 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, untrack } from "solid-js"
 import { buildModel } from "../model/build"
-import type { CompactionInput, MessageID, Model, UserInput } from "../model/types"
-import { fetchAll, mergeOrder, toCompactionInput, toPendingInput, toUserInput, type MessageLister } from "./fetch"
+import type { MessageID, Model } from "../model/types"
+import { modelInput, type SessionFacts } from "./facts"
+import { answerNumbers, fetchAll, safeID, SessionGone, shape, SourceFailure, type FailureCause, type Request } from "./messages"
 
-/** What Waypoints reads from a mounted session. OpenCode's `MountedSession` has this shape. */
-export interface FeedSession {
-  readonly key: string
-  readonly id: string
-  readonly server: {
-    readonly connected: boolean
-    readonly client: { readonly message: MessageLister }
-    readonly data: {
-      readonly session: {
-        get(sessionID: string): { parentID?: unknown; revert?: { messageID?: unknown } | null } | undefined
-        readonly message: {
-          list(sessionID: string): readonly unknown[]
-          sync(sessionID: string): Promise<void>
-          more(sessionID: string): boolean
-        }
-        readonly pending: { list(sessionID: string): readonly unknown[] }
-      }
-      on(type: "session.revert.committed", handler: (event: { data: { sessionID?: unknown } }) => void): () => void
+/** Refresh calls closer together than this give one fetch. */
+export const COALESCE_SECONDS = 0.3
+/** The waits before each retry after a failure; the last one repeats. */
+export const BACKOFF_SECONDS = [1, 2, 4, 8, 16, 30] as const
+
+export type FeedState =
+  | { status: "idle" }
+  | { status: "loading"; sessionID: string }
+  | {
+      status: "ready"
+      sessionID: string
+      model: Model
+      /** The number each reply answers, by the reply's id. */
+      answers: ReadonlyMap<MessageID, number>
+      /** Every message id of the complete list, of any type, and of the inbox's prompts: what marks may be pruned against. */
+      existing: ReadonlySet<MessageID>
+      loadedAt: number
     }
-  }
-}
-
-export interface SessionFeed {
-  status(): "idle" | "loading" | "ready" | "error"
-  /** Undefined until the complete list of the routed session is known. */
-  model(): Model | undefined
   /**
-   * The ids of every message of the user that exists, including those a staged revert
-   * hides and those still pending. Undefined until the list is whole.
+   * Retried after `retryIn` seconds; without it (too many pages) only the next `open` or
+   * `refresh` tries again.
    */
-  existing(): ReadonlySet<MessageID> | undefined
-  /** The ids of every message the app has loaded, in transcript order. */
-  loadedOrder(): readonly MessageID[]
-  retry(): void
+  | { status: "failed"; sessionID: string; cause: FailureCause; retryIn?: number }
+  | { status: "gone"; sessionID: string }
+
+export interface FeedDeps {
+  /** A GET to `route`, the server the generation was opened with. */
+  request: (path: string, route: string | undefined) => ReturnType<Request>
+  /**
+   * The facts of exactly this session on `route`; undefined is a failure. Rejecting with
+   * `SessionGone` is the only way the feed learns that a session is gone.
+   */
+  facts: (sessionID: string, route: string | undefined) => Promise<SessionFacts | undefined>
+  delay: (seconds: number, fn: () => void) => { cancel(): void }
+  now: () => number
 }
 
-interface Fetched {
-  readonly users: readonly UserInput[]
-  readonly compactions: readonly CompactionInput[]
+export interface Feed {
+  /**
+   * Follow this session (none for undefined) on the server `route`. Another id or route drops
+   * what is shown at once; every request until the next `open` goes to that `route`.
+   */
+  open(sessionID: string | undefined, route?: string): void
+  /** The session may have changed: fetch it again soon. */
+  refresh(): void
+  state(): FeedState
+  onChange(listener: () => void): () => void
+  /** Stop for good: timers cancelled, answers ignored, listeners dropped. */
+  close(): void
 }
 
-interface State {
-  readonly key: string | undefined
-  readonly status: "idle" | "loading" | "ready" | "error"
-  /** The complete lists from the server; absent when the app has the whole transcript loaded. */
-  readonly fetched?: Fetched
-  /** The list was confirmed by a load that finished after the session was shown or reconnected. */
-  readonly verified?: boolean
-}
+const IDLE: FeedState = { status: "idle" }
 
-const REMEMBERED = 8
-const RETRY_FIRST = 2_000
-const RETRY_MAX = 60_000
-
-const defined = <T>(value: T | undefined): value is T => value !== undefined
-/** What the app exposes is not a stable API: a failure gives nothing rather than an exception in the app. */
-function attempt<T>(probe: () => T): T | undefined {
-  try {
-    return probe()
-  } catch {
-    return undefined
-  }
-}
-const stringOrUndefined = (value: unknown) => (typeof value === "string" ? value : undefined)
-
-function sameModel(left: Model | undefined, right: Model | undefined): boolean {
-  if (left === right) return true
-  if (!left || !right || left.items.length !== right.items.length) return false
-  return left.items.every((item, index) => {
-    const other = right.items[index]!
-    if (item.kind !== other.kind || item.id !== other.id) return false
-    if (item.kind === "waypoint" && other.kind === "waypoint") return item.number === other.number && item.preview === other.preview && item.files === other.files && item.created === other.created
-    if (item.kind === "compaction" && other.kind === "compaction") return item.status === other.status && item.reason === other.reason && item.created === other.created
-    if (item.kind === "pending" && other.kind === "pending") return item.delivery === other.delivery && item.preview === other.preview
-    return false
-  })
-}
+/** The fixed word for a failure: its own when it has one, else `fallback`. */
+const causeOf = (error: unknown, fallback: FailureCause): FailureCause => (error instanceof SourceFailure ? error.kind : fallback)
 
 /**
- * Keeps the numbered list of the routed session. The app only loads the newest part of a
- * long transcript, so the complete list of the user's messages comes from the server and
- * is joined with what the app has loaded. No number is offered before that list is whole.
+ * Keeps the complete list of one session current, without any framework.
+ *
+ * Every `open` starts a generation; an answer of an older generation never changes the state.
+ * Only one fetch runs at a time: a refresh asked for while one runs fetches once more after it.
+ * While a refresh runs a ready state stays shown; a failure hides it and retries with backoff
+ * (a refresh while failed waits for that retry), except a session of too many pages, which only
+ * a refresh or another `open` reads again; a session that is gone is not asked again.
  */
-export function createSessionFeed(session: () => FeedSession | undefined): SessionFeed {
-  const [state, setState] = createSignal<State>({ key: undefined, status: "idle" })
-  const remembered = new Map<string, Fetched>()
-  let run = 0
-  let controller: AbortController | undefined
-  let timer: ReturnType<typeof setTimeout> | undefined
+export function createFeed(deps: FeedDeps): Feed {
+  let state: FeedState = IDLE
+  let generation = 0
+  /** The server of the current generation, fixed when it opened. */
+  let route: string | undefined
+  let closed = false
+  let running = false
+  let again = false
   let failures = 0
+  let coalesce: { cancel(): void } | undefined
+  let retry: { cancel(): void } | undefined
+  const listeners = new Set<() => void>()
 
-  const stop = () => {
-    run++
-    controller?.abort()
-    controller = undefined
-    clearTimeout(timer)
-  }
-  onCleanup(stop)
-
-  const remember = (key: string, value: Fetched | undefined) => {
-    remembered.delete(key)
-    if (!value) return
-    remembered.set(key, value)
-    if (remembered.size > REMEMBERED) remembered.delete(remembered.keys().next().value!)
-  }
-
-  /** A remembered list is exact only while its newest message is still among the loaded ones. */
-  const trusted = (value: Fetched, current: FeedSession) => {
-    const newest = value.users.at(-1)?.id
-    return newest !== undefined && current.server.data.session.message.list(current.id).some((message) => (message as { id?: unknown } | null)?.id === newest)
-  }
-
-  /** `quiet` keeps what is shown while it loads; otherwise the list is hidden until it is whole again. */
-  function load(current: FeedSession, quiet: boolean) {
-    stop()
-    const mine = run
-    const signal = (controller = new AbortController()).signal
-    const { key, id } = current
-    if (!quiet) setState({ key, status: "loading" })
-    const work = async () => {
-      const messages = current.server.data.session.message
-      await messages.sync(id)
-      if (mine !== run) return
-      let fetched: Fetched | undefined
-      if (messages.more(id)) {
-        const lister = current.server.client.message
-        const [users, compactions] = await Promise.all([fetchAll(lister, id, "user", signal), fetchAll(lister, id, "compaction", signal)])
-        if (mine !== run) return
-        fetched = { users: users.map(toUserInput).filter(defined), compactions: compactions.map(toCompactionInput).filter(defined) }
+  const set = (next: FeedState) => {
+    state = next
+    for (const listener of [...listeners]) {
+      try {
+        listener()
+      } catch {
+        // A listener's failure is its own; the others still hear the change.
       }
-      failures = 0
-      remember(key, fetched)
-      setState({ key, status: "ready", fetched, verified: true })
     }
-    work().catch(() => {
-      if (mine !== run) return
-      if (!quiet) setState({ key, status: "error" })
-      timer = setTimeout(() => {
-        const now = untrack(session)
-        if (now?.key === key) load(now, quiet)
-      }, Math.min(RETRY_MAX, RETRY_FIRST * 2 ** failures++))
-    })
   }
-
-  createEffect(
-    on(
-      () => session()?.key,
-      (key) => {
-        const current = untrack(session)
-        failures = 0
-        if (!current || key === undefined) {
-          stop()
-          setState({ key: undefined, status: "idle" })
-          return
-        }
-        const known = remembered.get(key)
-        if (known && attempt(() => trusted(known, current))) {
-          setState({ key, status: "ready", fetched: known })
-          load(current, true)
-        } else load(current, false)
-        // Committing a revert deletes messages for good: every number after it may change.
-        const off = attempt(() =>
-          current.server.data.on("session.revert.committed", (event) => {
-            if (event.data.sessionID !== current.id) return
-            remembered.delete(key)
-            load(current, false)
-          }),
-        )
-        if (off) onCleanup(off)
-      },
-    ),
-  )
-
-  // Messages may have come and gone while the server was unreachable.
-  createEffect(
-    on(
-      () => attempt(() => session()?.server.connected),
-      (connected, before) => {
-        const current = untrack(session)
-        if (!current || !connected || before !== false) return
-        // What was known may be out of date. Keep showing it only if it still fits what the app has loaded.
-        const now = untrack(state)
-        const keep = now.key === current.key && now.status === "ready" && (!now.fetched || !!attempt(() => trusted(now.fetched!, current)))
-        if (keep) setState({ ...now, verified: false })
-        load(current, keep)
-      },
-    ),
-  )
-
-  // The app can drop a loaded transcript and read its newest part again; the live list is then no longer whole.
-  createEffect(() => {
-    const current = session()
-    const now = state()
-    if (current && now.key === current.key && now.status === "ready" && !now.fetched && attempt(() => current.server.data.session.message.more(current.id))) load(current, false)
-  })
-
-  // What the app exposes here is not a stable API. If a release changes it, there is no list
-  // rather than an exception in the app.
-  const view = createMemo(() => {
+  const later = (seconds: number, fn: () => void) => {
     try {
-      const current = session()
-      const now = state()
-      if (!current || now.key !== current.key || now.status !== "ready") return undefined
-      const data = current.server.data.session
-      const live = data.message.list(current.id)
-      const whole = !data.message.more(current.id)
-      if (!whole && !now.fetched) return undefined
-      const liveUsers = live.map(toUserInput).filter(defined)
-      const liveCompactions = live.map(toCompactionInput).filter(defined)
-      const users = whole || !now.fetched ? liveUsers : mergeOrder(now.fetched.users, liveUsers)
-      const pending = data.pending.list(current.id).map(toPendingInput).filter(defined)
-      const info = data.get(current.id)
-      const model = buildModel({
-        users,
-        compactions: whole || !now.fetched ? liveCompactions : mergeOrder(now.fetched.compactions, liveCompactions),
-        pending,
-        revertMessageID: stringOrUndefined(info?.revert?.messageID),
-        child: typeof info?.parentID === "string",
-      })
-      return { model, existing: new Set([...users.map((user) => user.id), ...pending.map((item) => item.id)]) }
+      return deps.delay(seconds, fn)
     } catch {
       return undefined
     }
-  })
-  // The app's list changes with every streamed token; the same list must stay the same object.
-  const model = createMemo(() => view()?.model, undefined, { equals: sameModel })
-  // Only a list a finished load has confirmed says which messages exist: marks are deleted on its word.
-  const existing = createMemo(() => (state().verified ? view()?.existing : undefined), undefined, {
-    equals: (left, right) => left === right || (!!left && !!right && left.size === right.size && [...left].every((id) => right.has(id))),
-  })
-
-  const loadedOrder = createMemo(() => {
+  }
+  const stop = (timer: { cancel(): void } | undefined) => {
     try {
-      const current = session()
-      if (!current) return []
-      return current.server.data.session.message
-        .list(current.id)
-        .map((message) => stringOrUndefined((message as { id?: unknown } | null)?.id))
-        .filter(defined)
+      timer?.cancel()
     } catch {
-      return []
+      // Nothing to do: the generation check below ignores a timer that still fires.
     }
-  })
+  }
+  const stopTimers = () => {
+    stop(coalesce)
+    stop(retry)
+    coalesce = retry = undefined
+  }
+  /** The session a refresh fetches again: not one that waits for its retry, nor one that is gone. */
+  const fetching = (): string | undefined =>
+    state.status === "loading" || state.status === "ready" || (state.status === "failed" && state.retryIn === undefined) ? state.sessionID : undefined
+
+  function reset() {
+    generation++
+    stopTimers()
+    running = again = false
+    failures = 0
+  }
+
+  function load(sessionID: string) {
+    stop(retry)
+    retry = undefined
+    running = true
+    again = false
+    void attempt(sessionID, generation, route)
+  }
+
+  async function attempt(sessionID: string, gen: number, via: string | undefined) {
+    const live = () => !closed && gen === generation
+    try {
+      const request: Request = (path) => deps.request(path, via)
+      const facts = Promise.resolve().then(() => deps.facts(sessionID, via))
+      const [list, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live()), facts])
+      // A newer `open` or `close` owns the state now; `Cancelled` only ever comes from that.
+      if (!live()) return
+      running = false
+      // Only the session's details may say it is gone; the list failing proves nothing.
+      if (read.status === "rejected" && read.reason instanceof SessionGone) {
+        stopTimers()
+        again = false
+        return set({ status: "gone", sessionID })
+      }
+      if (list.status === "rejected") return fail(sessionID, gen, causeOf(list.reason, "list"))
+      if (read.status === "rejected" || read.value === undefined) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts")
+      const model = buildModel(modelInput(list.value, read.value))
+      const answers = answerNumbers(list.value, model.numbers)
+      // The inbox's prompts are not in the list yet; a mark on one must not be pruned.
+      const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== undefined))
+      failures = 0
+      set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() })
+      if (again && live()) load(sessionID)
+    } catch {
+      if (live()) fail(sessionID, gen, "other")
+    }
+  }
+
+  function fail(sessionID: string, gen: number, cause: FailureCause) {
+    running = again = false
+    // Walking every page again every 30 s would not make the session any shorter.
+    if (cause === "too-many") return set({ status: "failed", sessionID, cause })
+    const retryIn = BACKOFF_SECONDS[Math.min(failures, BACKOFF_SECONDS.length - 1)]!
+    failures++
+    set({ status: "failed", sessionID, cause, retryIn })
+    if (closed || gen !== generation) return
+    retry = later(retryIn, () => {
+      if (closed || gen !== generation) return
+      retry = undefined
+      load(sessionID)
+    })
+  }
 
   return {
-    status: () => state().status,
-    model,
-    existing,
-    loadedOrder,
-    retry() {
-      const current = untrack(session)
-      if (!current) return
-      failures = 0
-      load(current, untrack(state).status === "ready")
+    open(sessionID, server) {
+      if (closed) return
+      const id = sessionID === "" ? undefined : sessionID
+      const current = state.status === "idle" ? undefined : state.sessionID
+      if (id === current && (id === undefined || server === route)) return
+      reset()
+      route = id === undefined ? undefined : server
+      if (id === undefined) return set(IDLE)
+      const gen = generation
+      set({ status: "loading", sessionID: id })
+      // A listener may already have opened another session or closed the feed.
+      if (!closed && gen === generation) load(id)
+    },
+    refresh() {
+      if (closed || coalesce !== undefined || fetching() === undefined) return
+      const gen = generation
+      coalesce = later(COALESCE_SECONDS, () => {
+        if (closed || gen !== generation) return
+        coalesce = undefined
+        const sessionID = fetching()
+        if (sessionID === undefined) return
+        if (running) again = true
+        else load(sessionID)
+      })
+    },
+    state: () => state,
+    onChange(listener) {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    close() {
+      if (closed) return
+      closed = true
+      reset()
+      listeners.clear()
+      state = IDLE
     },
   }
 }

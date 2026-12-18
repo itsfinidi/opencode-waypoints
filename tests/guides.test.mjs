@@ -8,17 +8,18 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 // Guide → the interface dictionary its reader sees. OpenCode has no European Portuguese
 // interface, so that guide quotes the Brazilian labels.
 const guides = { "": "en", es: "es", fr: "fr", de: "de", it: "it", pt: "br", br: "br", zh: "zh", ja: "ja", ko: "ko" }
-// The app's own names for the places the guides point to, from OpenCode Desktop 2.5.1.
+// The app's own names for the places the guides point to, read in OpenCode Desktop 2.6.1 with
+// `node dev/screenshots.mjs --labels` (the app in each language through LANG).
 const app = {
-  en: { settings: "Settings", preferences: "Preferences", shortcuts: "Shortcuts", newTimeline: "New timeline" },
-  es: { settings: "Ajustes", preferences: "Preferencias", shortcuts: "Atajos", newTimeline: "Nueva cronología" },
-  fr: { settings: "Paramètres", preferences: "Préférences", shortcuts: "Raccourcis", newTimeline: "Nouvelle chronologie" },
-  de: { settings: "Einstellungen", preferences: "Präferenzen", shortcuts: "Tastenkombinationen", newTimeline: "Neue Timeline" },
-  it: { settings: "Impostazioni", preferences: "Preferenze", shortcuts: "Scorciatoie", newTimeline: "Nuova sequenza temporale" },
-  br: { settings: "Configurações", preferences: "Preferências", shortcuts: "Atalhos", newTimeline: "Nova linha do tempo" },
-  zh: { settings: "设置", preferences: "偏好设置", shortcuts: "快捷键", newTimeline: "新版时间线" },
-  ja: { settings: "設定", preferences: "環境設定", shortcuts: "ショートカット", newTimeline: "新しいタイムライン" },
-  ko: { settings: "설정", preferences: "환경 설정", shortcuts: "단축키", newTimeline: "새 타임라인" },
+  en: { settings: "Settings", shortcuts: "Shortcuts" },
+  es: { settings: "Ajustes", shortcuts: "Atajos" },
+  fr: { settings: "Paramètres", shortcuts: "Raccourcis" },
+  de: { settings: "Einstellungen", shortcuts: "Tastenkombinationen" },
+  it: { settings: "Impostazioni", shortcuts: "Scorciatoie" },
+  br: { settings: "Configurações", shortcuts: "Atalhos" },
+  zh: { settings: "设置", shortcuts: "快捷键" },
+  ja: { settings: "設定", shortcuts: "ショートカット" },
+  ko: { settings: "설정", shortcuts: "단축키" },
 }
 const file = (code) => (code ? `README.${code}.md` : "README.md")
 const text = (code) => readFileSync(join(root, file(code)), "utf8")
@@ -55,11 +56,17 @@ test("every relative link of the guides leads to a file in the repository", () =
 test.each(Object.entries(guides))("guide %s quotes the interface as its reader sees it (%s)", (code, locale) => {
   const guide = text(code)
   const ui = messages[locale]
-  for (const key of ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.diagnose", "mark.remove"]) expect(guide, key).toContain(`**${ui[key]}**`)
-  expect(guide).toContain(`**${app[locale].settings} → ${app[locale].preferences}**`)
-  expect(guide).toContain(`**${app[locale].settings} → ${app[locale].shortcuts}**`)
-  expect(guide).toContain(`**${app[locale].newTimeline}**`)
+  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "menu.mark.red"]
+  for (const key of keys) expect(guide, key).toContain(`**${ui[key]}**`)
+  // "↑ #7" under a reply and "Message #7" in the menu of the message it answers, as the app shows them.
+  expect(guide, "footer.answer").toContain(`**${ui["footer.answer"].replace("{{number}}", "7")}**`)
+  expect(guide, "menu.number").toContain(`**${ui["menu.number"].replace("{{number}}", "7")}**`)
+  // Where the switches are, and where a command gets a shortcut.
+  expect(guide).toContain(`**${app[locale].settings} › ${ui["settings.title"]}**`)
+  expect(guide).toContain(`**${app[locale].settings} › ${app[locale].shortcuts}**`)
 })
+
+const pins = ["opencode plugin add opencode-waypoints@0.2.1", "opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1"]
 
 test("every versioned item of the guides names the version of the package", () => {
   const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"))
@@ -72,8 +79,11 @@ test("every versioned item of the guides names the version of the package", () =
     expect(guide, name).toContain(`git clone --branch v${version} https://github.com/itsfinidi/opencode-waypoints.git`)
     expect(guide, name).toMatch(/^opencode plugin add opencode-waypoints$/m)
     expect(guide, name).toMatch(/^opencode plugin update opencode-waypoints$/m)
-    // No other version, and nothing that installs an unpinned branch.
-    expect([...new Set(guide.match(/\bv\d+\.\d+\.\d+\b/g))], name).toEqual([`v${version}`])
+    // OpenCode Desktop 2.5.1 keeps 0.2.1: the only other version, and only on the two lines that pin it.
+    const lines = guide.split("\n")
+    for (const pin of pins) expect(lines, name).toContain(pin)
+    const rest = lines.filter((line) => !pins.includes(line)).join("\n")
+    expect([...new Set(rest.match(/\bv\d+\.\d+\.\d+\b|@\d+\.\d+\.\d+\b/g))], name).toEqual([`v${version}`])
     expect(guide, name).not.toMatch(/refs\/heads|opencode-waypoints\n```\n\n.*main/)
   }
 })

@@ -11,7 +11,7 @@
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/itsfinidi/opencode-waypoints/ci.yml?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/itsfinidi/opencode-waypoints?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-2f5bd3?style=flat-square"></a>
-  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.5.1-46576b?style=flat-square"></a>
+  <a href="https://opencode.ai"><img alt="OpenCode" src="https://img.shields.io/badge/OpenCode_Desktop-2.6.1-46576b?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="Node.js" src="https://img.shields.io/badge/dev-Node.js_24-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/actions"><img alt="CI platforms" src="https://img.shields.io/badge/CI-Linux_·_macOS_·_Windows-46576b?style=flat-square"></a>
   <a href="https://github.com/itsfinidi/opencode-waypoints/commits/main/"><img alt="Last commit" src="https://img.shields.io/github/last-commit/itsfinidi/opencode-waypoints?style=flat-square"></a>
@@ -24,15 +24,15 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.2.1 and earlier versions do not work in OpenCode Desktop 2.6.** That version of the app no longer loads plugins built the way Waypoints is, so the strip does not appear. They still work in OpenCode Desktop 2.5.1. A version for 2.6 is being written.
+> **Waypoints 0.3 needs OpenCode Desktop 2.6.1 or later.** OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions. If you stay on OpenCode Desktop 2.5.1, stay on Waypoints 0.2.1: the last part of the installation below says how.
 
-Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop puts a strip of numbered squares beside the conversation, one for each message you sent. Click a square and the conversation jumps to that message. The same number sits next to the message itself, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything.
+Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop adds a column of numbered squares at the right edge of the window, one for each message you sent. Click a square and the conversation jumps to that message. Under each reply, **↑ #7** gives the number of the message it answers, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything.
 
-![A session with the strip of numbered squares on the left, cut with an ellipsis, two squares marked, and the preview of a message](docs/screenshots/en.png)
+![A sample session in the dark theme with the strip of numbered squares at the right edge of the window: the ↩ square at the top, three marked squares, an ellipsis in place of two messages, the ★ square, and ↑ #4 under a reply](docs/screenshots/en.png)
 
 *Sample session. The highlighted square is the message being read; the coloured squares are marks.*
 
-## Install · v0.2.1
+## Install · v0.3.0
 
 ### Desktop
 
@@ -45,8 +45,10 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (pinned to this release)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
 ```
+
+OpenCode Desktop asks whether to enable the plugin when it first loads it, and may ask again after an update. Waypoints requests no capability: the dialog lists only the interface and read-only access every plugin has.
 
 To uninstall, replace `add` with `remove` in the command you used. The npm entry stays on the version it installed until you update it:
 
@@ -58,10 +60,10 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### Local alternative
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.2.1.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.2.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -84,64 +86,78 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
    | --- | --- | --- |
    | `/home/alex/tools/opencode-waypoints` | `/Users/alex/tools/opencode-waypoints` | `C:/tools/opencode-waypoints` |
 
-3. Restart OpenCode Desktop if the strip does not appear. To upgrade, replace the old path instead of loading two copies. The plugin ID is `opencode-waypoints`.
+3. Restart OpenCode Desktop if the strip does not appear, and enable the plugin when asked. A second folder with the same files loaded without asking again; after the files change, OpenCode Desktop may ask again. To upgrade, replace the old path instead of loading two copies. The plugin ID is `opencode-waypoints`.
+
+### OpenCode Desktop 2.5.1
+
+Waypoints 0.3 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
+
+```sh
+opencode plugin add opencode-waypoints@0.2.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
+```
 
 ## Use
 
 ### The strip
 
-Open a session where you sent at least two messages. The strip appears on the left of the conversation, centred, oldest message at the top. The square of the message you are reading is highlighted. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…**, or turn the wheel over the strip, to see the messages it hides; the strip follows your reading again when you scroll the conversation. A mark or a compaction line inside a **…** is hidden with it.
+Open a session where you sent at least two messages. The strip is a narrow column at the right edge of the window, oldest message at the top. It has a column of its own, so it never covers the conversation, the side panel or Settings. The square of the message you are reading is highlighted. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…** to see the messages it hides; the mouse wheel does not move the strip. The strip follows your reading again when you scroll the conversation. A **…** shows what it hides: its dots take the colours of the marks, a solid line means a compaction and a dotted one a new day. Rest the pointer on it to see how many marked messages and compactions are inside and, in a session of several days, the dates it covers.
 
-- **Jump:** Click a square. The message goes to the top of the conversation, even when it is far back in history that was not loaded yet. Click the square again, or press **Esc**, to cancel a jump that is still looking for the message. Turning the wheel cancels it too.
-- **Go back:** After a jump, a **↩** square appears at the top of the strip. It returns you to the place where you were reading, at the same height. It remembers the last 20 jumps of each session until you close the window.
-- **Preview:** Rest the pointer on a square to see the message number, its time, your text and, when that part of the session is loaded, the start of the reply.
-- **Keyboard:** The strip is one stop in the tab order. Use the arrow keys, **Home** and **End** to move between squares and **Enter** to jump.
+- **Jump:** Click a square. The conversation goes to that message, even when it is far back in history that was not loaded yet. The square blinks while Waypoints looks for the message; if it cannot be reached within a few seconds, a short notice says so.
+- **Go back:** After a jump, a **↩** square appears at the top of the strip. It takes you back to the start of the message you were reading, not to the exact place on the screen. It remembers the last 20 jumps of each session until you close the window.
+- **Preview:** Rest the pointer on a square to see, as plain text, the message number, its time and the start of your message, with its attachments on a second line.
+- **Keyboard:** Run **Waypoints: go to the strip** from the command palette. Then use the arrow keys, **Home** and **End** to move between squares and **Enter** to jump. Waypoints draws its own ring around the square the keyboard is on.
 
 ### Numbers
 
 The number is the position of the message among yours in that session, starting at 1. It does not change when older history loads or when the context is compacted. If you rewind and send something else, the rewound messages are deleted and their numbers are used again.
 
-Messages with only attachments and messages that came from a `/` command count. Shell commands (`!`), messages still waiting in the queue and anything the app wrote itself do not. A queued message shows as a dashed square without a number until it is delivered.
+Under each reply, **↑ #7** says which of your messages it answers. Right-click one of your messages and its menu shows its number, **Message #7**. A message with only attachments counts. A message still waiting in the queue does not: it shows as a dimmed square without a number until it is delivered.
 
 ### Marks
 
-Right-click a square, or focus it and press the context-menu key or **Shift+F10**, and choose one of five colours. The square and the number on the message take that colour. Choose **Remove mark** in the same menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them.
+Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them.
 
-Marks are kept for each session and follow the message, not its number. They are stored with OpenCode Desktop's own settings on this computer and are not copied to a forked session.
+Marks are kept for each session and follow the message, not its number. OpenCode Desktop stores them on this computer for every window, and they are not copied to a forked session. Marks made with Waypoints 0.2 do not carry over to 0.3.
 
 ### Compaction
 
-A short line between two squares shows where the context was compacted. Rest the pointer on it to see whether it was automatic or manual, and when. Compaction never changes a number.
+A short line between two squares shows where the context was compacted. Rest the pointer on it to see whether it was automatic or manual, and when. While a compaction is running, its line is dimmed. Compaction never changes a number.
+
+### Days
+
+A dotted line between two squares shows where a new day starts, by this computer's clock. Rest the pointer on it to see the day. A session that fits in one day has none.
 
 ## Settings and commands
 
-In **Settings → Preferences**, under **Waypoints**:
+Open **Settings › Waypoints**: the gear in the window's top bar opens Settings (**Ctrl+,** on Linux), and **Waypoints** is a page in its left column. It has two switches:
 
 - **Show the message strip**
-- **Show the number on each message**
+- **Show the number on each message** turns **↑ #7** under the replies on and off.
 
-In the command palette:
+In the command palette (**Ctrl+K** on Linux):
 
 - **Waypoints: show or hide the strip**
 - **Waypoints: go back**
+- **Waypoints: go to the strip** puts the keyboard on the strip.
 - **Waypoints: diagnostics** shows which parts of the app the plugin found. Include its text in a bug report.
 
-No command has a shortcut. Assign one in **Settings → Shortcuts**.
+No command has a shortcut. Assign one in **Settings › Shortcuts**.
 
 ## What Waypoints does not do
 
 - It never changes a session. It does not send, rewind, fork or delete anything.
 - It makes no network requests of its own. It reads messages from the OpenCode server the session belongs to and nothing else.
-- It shows no strip in subagent sessions, in windows narrower than 768 px or in sessions with fewer than two messages of yours.
+- It shows no strip and no numbers in subagent sessions, and no strip in sessions with fewer than two messages of yours.
 - It does not work in the terminal.
 
 ## Compatibility and limits
 
-Checked on Linux with OpenCode Desktop 2.5.1 and a disposable profile: a helper plugin ran a set of checks inside the real app, with sample sessions answered by a fake model. They cover jumping to loaded and unloaded messages, jumping twice to the same message, going back, marks surviving a reload, compaction, rewinding and sending again, queued messages, subagent sessions, the side panel, a narrow window, both settings, the **New timeline** experiment and turning the plugin off. The gestures were simulated events, not a person's hand. Automated tests simulate the app for everything else.
+Checked on Linux with OpenCode Desktop 2.6.1 and a disposable profile, with sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
 
-Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, light themes, right-to-left languages, remote servers, forked sessions and any OpenCode version other than 2.5.1. On Windows and macOS only the automated tests run.
+Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, forked sessions, the install from GitHub, the app running an updated copy, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
 
-OpenCode has no public way to scroll to a message or to draw beside the conversation. Waypoints relies on the app's internal structure for the strip, the numbers and the jump. After an OpenCode update a part may stop working: that part hides, the rest keeps working, and **Waypoints: diagnostics** says which one. The plugin's interface is in English, Spanish, French, German, Italian, Portuguese (Brazil), Simplified Chinese, Japanese and Korean, and follows the language of the app.
+OpenCode Desktop's plugin interface is still experimental, and Waypoints reads the messages through the server's own API, which is not part of it. After an OpenCode update a part may stop working: that part hides, the rest keeps working, and **Waypoints: diagnostics** says which one. The plugin's interface is in English, Spanish, French, German, Italian, Portuguese (Brazil), Simplified Chinese, Japanese and Korean, and follows the language of the app.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
 

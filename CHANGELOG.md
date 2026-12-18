@@ -1,5 +1,58 @@
 # Changelog
 
+## [0.3.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.3.0) — Rebuilt for OpenCode Desktop 2.6, with day lines
+
+OpenCode Desktop 2.6 no longer loads 0.2.1 and earlier versions. This version is
+the same strip rebuilt for the plugin system of OpenCode Desktop 2.6.1 or later.
+It does not load in OpenCode Desktop 2.5.1, which stays on 0.2.1.
+
+- The strip is a column of its own at the right edge of the window. It never
+  covers the conversation, the side panel or Settings.
+- The number of a message is no longer drawn next to it. Under each reply,
+  "↑ #7" says which of your messages it answers, and the menu of one of your
+  messages shows "Message #7".
+- Mark a message from its own menu in the conversation, with one row per colour
+  and "Remove mark", or from the menu of its square as before.
+- A dotted line between two squares marks a new day. A "…" shows what it hides:
+  dots in the colours of the marks, a line for a compaction or a new day, and on
+  hover the dates it covers.
+- The preview is plain text: the number, the time, the start of your message and
+  its attachments. It no longer shows the start of the reply.
+- "↩" goes back to the start of the message you were reading, not to the exact
+  place on the screen.
+- The mouse wheel no longer moves the strip: click a "…", or use the keyboard
+  after the new command "Waypoints: go to the strip".
+- The two switches are on their own page, Settings › Waypoints.
+- Marks have no limit of sessions. Marks made with 0.2 do not carry over.
+- OpenCode Desktop asks for consent when the plugin is installed, and may ask
+  again after an update. Waypoints requests no capability.
+
+To update an npm entry:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+A GitHub entry pinned to `#v0.2.1` stays on that version: remove it and add the
+new tag. To stay on OpenCode Desktop 2.5.1, pin 0.2.1 instead:
+
+```sh
+opencode plugin add opencode-waypoints@0.2.1
+```
+
+### Compatibility
+
+Linux, OpenCode Desktop 2.6.1, disposable profile and sample sessions answered
+by a fake model: `node dev/check.mjs` ran its checks inside the real app, with
+simulated gestures, found the four commands in the command palette, and
+installed the packed archive from a throwaway local registry. In the same kind
+of profile, `opencode plugin update` and `remove` worked against that registry
+from the command line, and a local folder in `opencode.json` loaded, added by
+hand and with `scripts/install.mjs`. Not checked: everyday use in a real
+profile, sessions answered by a real model, Windows, macOS, several servers,
+right-to-left languages, forked sessions, the install from GitHub, and the app
+running an updated copy. Windows and macOS run the automated tests only.
+
 ## [0.2.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.2.1) — Readable marks and steady keyboard focus
 
 - The number on a marked square, and next to a marked message, is easy to read

@@ -20,4 +20,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm test
-      - run: git diff --exit-code -- dist/gui-experimental.cjs
+      - run: git diff --exit-code -- gui/
+      - name: No untracked file in gui/
+        shell: bash
+        run: test -z "$(git status --porcelain -- gui/)"
