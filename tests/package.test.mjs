@@ -31,7 +31,7 @@ test("a Git install needs no preparation", () => {
   expect(entry).toBe("./gui/plugin.toml")
   // The built plugin and the installer are in the repository, so a clone or a ZIP works as it is.
   const wanted = ["gui/init.js", "gui/plugin.toml", "scripts/install.mjs"]
-  const tracked = execFileSync("git", ["ls-files", ...wanted], { cwd: root, encoding: "utf8" }).trim().split("\n")
+  const tracked = execFileSync("git", ["ls-files", ...wanted], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/)
   expect(tracked.sort()).toEqual(wanted)
   expect([...pkg.files].sort()).toEqual(["LICENSE", "README.es.md", "README.md", "gui"])
 })
@@ -39,7 +39,7 @@ test("a Git install needs no preparation", () => {
 test("every dictionary's locale file is in the repository", () => {
   // The build writes gui/locales/<id>.json; an untracked one would be missing from a clone, a ZIP and a Git install.
   const wanted = Object.keys(messages).map((id) => `gui/locales/${id}.json`).sort()
-  const tracked = execFileSync("git", ["ls-files", "--", "gui/locales"], { cwd: root, encoding: "utf8" }).trim().split("\n").sort()
+  const tracked = execFileSync("git", ["ls-files", "--", "gui/locales"], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/).sort()
   expect(tracked).toEqual(wanted)
 })
 
@@ -49,7 +49,7 @@ test("the npm archive ships only the built plugin and public docs", () => {
   expect(pkg.scripts["pack:plugin"]).toBe("node scripts/build.mjs && node scripts/pack.mjs")
   execFileSync(process.execPath, [join(root, "scripts/pack.mjs")], { cwd: dir, stdio: "pipe" })
   const archive = `opencode-waypoints-${pkg.version}.tgz`
-  const listed = execFileSync("tar", ["-tzf", archive], { cwd: dir, encoding: "utf8" }).trim().split("\n").map((path) => path.replace(/^package\//, ""))
+  const listed = execFileSync("tar", ["-tzf", archive], { cwd: dir, encoding: "utf8" }).trim().split(/\r?\n/).map((path) => path.replace(/^package\//, ""))
   const locales = readdirSync(join(root, "gui/locales")).sort().map((file) => `gui/locales/${file}`)
   expect(locales.length).toBeGreaterThan(0)
   expect(listed.sort()).toEqual(["LICENSE", "README.md", "gui/init.js", "gui/plugin.toml", ...locales, "package.json"].sort())
