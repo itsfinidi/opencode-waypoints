@@ -547,7 +547,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.3.0" : "dev";
+var VERSION = true ? "0.3.1" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {

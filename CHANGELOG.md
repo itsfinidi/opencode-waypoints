@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.3.1) — More room around the lines, and new messages arrive
+
+- The dotted line of a new day and the line of a compaction have room of their
+  own between two squares, and the compaction line is easier to see.
+- The square of a message you just sent comes into the strip with a short
+  effect, and the squares above make room smoothly. Opening a session, paging
+  with "…" and the ★ filter show no effect, and neither does anything with
+  reduced motion turned on.
+- In a short window the strip shows fewer squares, so the lines, ↩ and ★
+  always fit.
+- The guides say that Ctrl+, opens Settings: OpenCode Desktop 2.6.4 has no gear
+  in the top bar.
+
+### Compatibility
+
+Linux, OpenCode Desktop 2.6.4, disposable profile and sample sessions answered
+by a fake model: `node dev/check.mjs` ran its checks inside the real app. The
+entrance effect itself was not observed frame by frame. Not checked: everything
+listed for 0.3.0.
+
 ## [0.3.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.3.0) — Rebuilt for OpenCode Desktop 2.6, with day lines
 
 OpenCode Desktop 2.6 no longer loads 0.2.1 and earlier versions. This version is

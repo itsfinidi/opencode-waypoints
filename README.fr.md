@@ -32,7 +32,7 @@ Longue session, et ce que vous avez demandé il y a une heure se trouve quelque 
 
 *Session d’exemple. Le carré mis en évidence est le message en cours de lecture ; les carrés colorés sont des marques.*
 
-## Installation · v0.3.0
+## Installation · v0.3.1
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (figé sur cette version)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.1
 ```
 
 OpenCode Desktop demande s’il faut activer l’extension la première fois qu’il la charge, et peut le redemander après une mise à jour. Waypoints ne demande aucune autorisation particulière : la fenêtre ne mentionne que l’interface et l’accès en lecture seule dont dispose toute extension.
@@ -60,10 +60,10 @@ Pour passer une entrée GitHub à une version plus récente, retirez-la puis ajo
 
 ### Alternative locale
 
-1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip) dans un dossier permanent ou clonez le dépôt. Le plugin compilé est inclus ; aucune installation avec npm n’est nécessaire.
+1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.1.zip) dans un dossier permanent ou clonez le dépôt. Le plugin compilé est inclus ; aucune installation avec npm n’est nécessaire.
 
    ```sh
-   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Dans ce dossier, lancez l’installateur (Node.js 24 ou plus récent). Vérifiez l’aperçu et confirmez.
@@ -153,7 +153,7 @@ Aucune commande n’a de raccourci. Attribuez-en un dans **Paramètres › Racco
 
 ## Compatibilité et limites
 
-Vérifié sous Linux avec OpenCode Desktop 2.6.1 et un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : un plugin auxiliaire et l’interface d’inspection de l’application elle-même ont exécuté une série de vérifications dans la vraie application. Elles couvrent la bande à côté du panneau latéral et des paramètres, le saut vers des messages chargés et non chargés, deux sauts vers le même message, le retour en arrière, le clavier, les marques depuis les deux menus et après un redémarrage, le filtre **★**, **↑ #7** sous les réponses, le compactage, l’annulation suivie d’un nouvel envoi, les messages en file d’attente, un message ne contenant qu’une pièce jointe, les sessions de sous-agents, deux jours dans une même session, les changements rapides de session, les deux interrupteurs, les quatre commandes, toutes présentes dans la palette de commandes, dont une choisie depuis celle-ci, les thèmes clair et sombre, la fluidité du défilement dans des sessions de 230 et 3000 messages, l’installation du paquet depuis un registre npm local jetable avec sa fenêtre de consentement, et le chargement d’un dossier local indiqué dans `opencode.json`, ajouté à la main et avec l’installateur. En ligne de commande, `opencode plugin update` et `opencode plugin remove` ont aussi été essayés avec ce registre. Les gestes étaient simulés, pas la main d’une personne. Des tests automatisés simulent l’application pour tout le reste.
+Vérifié sous Linux avec OpenCode Desktop 2.6.1 et un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : un plugin auxiliaire et l’interface d’inspection de l’application elle-même ont exécuté une série de vérifications dans la vraie application. Elles couvrent la bande à côté du panneau latéral et des paramètres, le saut vers des messages chargés et non chargés, deux sauts vers le même message, le retour en arrière, le clavier, les marques depuis les deux menus et après un redémarrage, le filtre **★**, **↑ #7** sous les réponses, le compactage, l’annulation suivie d’un nouvel envoi, les messages en file d’attente, un message ne contenant qu’une pièce jointe, les sessions de sous-agents, deux jours dans une même session, les changements rapides de session, les deux interrupteurs, les quatre commandes, toutes présentes dans la palette de commandes, dont une choisie depuis celle-ci, les thèmes clair et sombre, la fluidité du défilement dans des sessions de 230 et 3000 messages, l’installation du paquet depuis un registre npm local jetable avec sa fenêtre de consentement, et le chargement d’un dossier local indiqué dans `opencode.json`, ajouté à la main et avec l’installateur. En ligne de commande, `opencode plugin update` et `opencode plugin remove` ont aussi été essayés avec ce registre. Les gestes étaient simulés, pas la main d’une personne. Des tests automatisés simulent l’application pour tout le reste. Les vérifications dans l’application ont été relancées avec OpenCode Desktop 2.6.4.
 
 Non vérifié : l’usage quotidien dans un vrai profil, les sessions auxquelles répond un vrai modèle, Windows, macOS, plusieurs serveurs, les langues écrites de droite à gauche, les sessions créées par bifurcation, l’installation depuis GitHub, l’application exécutant une copie mise à jour, et les thèmes autres que le clair et le sombre de l’application. Sous Windows et macOS, seuls les tests automatisés s’exécutent.
 

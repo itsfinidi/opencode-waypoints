@@ -1,6 +1,6 @@
 {
   "name": "opencode-waypoints",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "repository": "github:itsfinidi/opencode-waypoints",
   "description": "OpenCode Waypoints — a numbered square for every message you sent in OpenCode Desktop. Click one to jump back to it.",
   "license": "MIT",

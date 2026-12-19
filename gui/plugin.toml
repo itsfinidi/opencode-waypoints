@@ -1,6 +1,6 @@
 id = "opencode-waypoints"
 name = "OpenCode Waypoints"
-version = "0.3.0"
+version = "0.3.1"
 contract = "1.21"
 description = "A numbered square beside the conversation for every message you sent; click one to jump back to it."
 
