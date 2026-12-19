@@ -4,7 +4,7 @@ import { startWindow } from "../src/app/window"
 import * as build from "../src/model/build"
 import * as window from "../src/model/window"
 import * as messages from "../src/source/messages"
-import { assistant, childSession, msgID, rootSession, transcript, user } from "./fixtures/api"
+import { assistant, childSession, compaction, idle, msgID, rootSession, transcript, user } from "./fixtures/api"
 import { fakeCtx, session } from "./fixtures/ctx"
 import { byKey, node, walk, type FakeNode } from "./fixtures/ui"
 
@@ -251,4 +251,64 @@ test("a render that throws hides the strip and is reported", async () => {
   expect(draw(fake)).toBeNull()
   expect(problems().get("rail.render")).toBe("Error: failed")
   expect(walk(draw(fake)!).length).toBeGreaterThan(1)
+})
+
+/** Does any node of the drawing come in animated, or slide to its place? */
+const moving = (root: FakeNode | null) => (root ? walk(root).some((each) => each.props.enter !== undefined || each.props.layout !== undefined) : false)
+
+test("a message sent now arrives animated, for a moment; switching sessions brings no arrival", async () => {
+  const fake = await shown(3)
+  expect(moving(draw(fake))).toBe(false)
+  fake.server.sessions.get(`local/${SESSION}`)!.messages.push(user(msgID(4), 1797521900000), assistant(msgID(4, "a"), 1797521900010))
+  fake.events.emit({ type: "session.execution.succeeded", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+  const root = draw(fake)!
+  expect(byKey(root, square(4))!.props.enter).toBe("fade slide-up spring:0.4")
+  expect(byKey(root, square(3))!.props.enter).toBeUndefined()
+  expect(byKey(root, square(3))!.props.layout).toBe(true)
+  await fake.clock.advance(1.5)
+  expect(moving(draw(fake))).toBe(false)
+  fake.route(session(OTHER))
+  await fake.clock.flush()
+  expect(shownKeys(draw(fake, { ...PROPS, sessionId: OTHER }))).toHaveLength(5)
+  expect(moving(draw(fake, { ...PROPS, sessionId: OTHER }))).toBe(false)
+})
+
+test("a refresh with no new message, and reduced motion, bring no arrival", async () => {
+  const fake = await shown(3)
+  fake.events.emit({ type: "session.compaction.ended", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+  expect(moving(draw(fake))).toBe(false)
+  fake.view.reducedMotion = true
+  fake.server.sessions.get(`local/${SESSION}`)!.messages.push(user(msgID(4), 1797521900000), assistant(msgID(4, "a"), 1797521900010))
+  fake.events.emit({ type: "session.execution.succeeded", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+  expect(shownKeys(draw(fake))).toHaveLength(4)
+  expect(moving(draw(fake))).toBe(false)
+})
+
+test("a short column drops slots until ↩, squares, lines and ★ fit", async () => {
+  const DAY = 86_400_000
+  const from = 1797521844324
+  const turns = Array.from({ length: 10 }, (_, index) => {
+    const at = from + index * 1000 + (index >= 5 ? 2 * DAY : 0)
+    return [user(msgID(index + 1), at), assistant(msgID(index + 1, "a"), at + 10), idle(msgID(index + 1, "i"), at + 20)]
+  })
+  // A compaction between the third and the fourth question, a new day between the fifth and the sixth.
+  const messages = [...turns.slice(0, 3).flat(), compaction(msgID(3, "c"), from + 2500), ...turns.slice(3).flat()]
+  const fake = fakeCtx()
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages, inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  fake.read(msgID(5, "a"))
+  const tall = byKey(draw(fake)!, "list")!.children.map((child) => child.props.key as string)
+  expect(tall.some((key) => key.startsWith("cmp:")) && tall.some((key) => key.startsWith("day:"))).toBe(true)
+  for (const height of [160, 220, 260, 300, 823]) {
+    const list = byKey(draw(fake, { ...PROPS, height })!, "list")!
+    const used = 52 + list.children.reduce((sum, child) => sum + ((child.props.mt as number | undefined) ?? 0) + (child.props.h as number), 0)
+    const slots = list.children.filter((child) => /^(sq|gap):/.test(child.props.key as string)).length
+    expect(used <= height || slots === 5, `height ${height}: ${used} pt in ${slots} slots`).toBe(true)
+    if (height === 823) expect(slots).toBe(9)
+  }
 })

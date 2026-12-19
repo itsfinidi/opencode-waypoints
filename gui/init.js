@@ -1110,6 +1110,21 @@ function strip(ui2, x, m, a) {
   const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter()) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE });
   return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
+function stripHeight(entries) {
+  let height = SQUARE + SPACE + SPACE + SQUARE;
+  let afterSquare = false;
+  for (const value of Array.isArray(entries) ? entries : []) {
+    const kind = typeof value === "object" && value !== null ? value.kind : void 0;
+    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
+      height += (afterSquare ? SPACE : 0) + SQUARE;
+      afterSquare = true;
+    } else if (kind === "day" || kind === "compaction") {
+      height += LINE;
+      afterSquare = false;
+    }
+  }
+  return height;
+}
 function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
@@ -1280,6 +1295,7 @@ function createJumper(deps) {
 // src/app/rail.ts
 var WIDTH = 34;
 var PITCH = 26;
+var ARRIVAL_SECONDS = 1.5;
 function addRail(ctx, deps) {
   const { ui: ui2, feed, session, marks, store } = deps;
   const timeline = ctx.GetService("Timeline");
@@ -1315,6 +1331,14 @@ function addRail(ctx, deps) {
   let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map() };
   let visible = false;
   const stacks = /* @__PURE__ */ new Map();
+  let known;
+  let arriving = [];
+  let forget;
+  const stopArrival = () => {
+    arriving = [];
+    guard("rail.arrival", () => forget?.cancel(), void 0);
+    forget = void 0;
+  };
   const userOf = (id) => id === void 0 || lookup === void 0 ? void 0 : lookup.model.numbers.has(id) ? id : lookup.owner.get(id);
   const shownSession = () => {
     const current = session.current();
@@ -1335,6 +1359,14 @@ function addRail(ctx, deps) {
             if (id !== void 0) owner.set(reply, id);
           }
           lookup = { sessionID: state.sessionID, model: state.model, ids, owner };
+          const before = known?.sessionID === state.sessionID ? known.ids : void 0;
+          const brought = before ? ids.filter((id) => id !== void 0 && !before.has(id)) : [];
+          known = { sessionID: state.sessionID, ids: new Set(ids) };
+          if (brought.length > 0) {
+            stopArrival();
+            arriving = brought;
+            forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => (arriving = [], forget = void 0, fire()), void 0)), void 0);
+          }
         } else lookup = void 0;
         activeUser = userOf(rawActive);
         fire();
@@ -1344,6 +1376,8 @@ function addRail(ctx, deps) {
   );
   session.onChange(() => {
     jumper.cancel();
+    stopArrival();
+    known = void 0;
     lookup = activeUser = pinned = cursor = void 0;
     onlyMarked = false;
     fire();
@@ -1437,7 +1471,7 @@ function addRail(ctx, deps) {
     }, void 0),
     key: (name) => guard("rail.key", () => key(name), void 0)
   };
-  function draw(shown, model, slots) {
+  function draw(shown, model, slots, height, motion) {
     const book = marks.of(shown.key);
     const hasMarks = Object.keys(book.marks).length > 0;
     if (!hasMarks) onlyMarked = false;
@@ -1446,11 +1480,17 @@ function addRail(ctx, deps) {
     const times = [];
     for (const item of items) if (item.kind === "waypoint") order.push(item.id), times.push(item.created);
     const reading = activeUser === void 0 ? -1 : order.indexOf(activeUser);
-    const focus = clampFocus(order.length, slots, pinned ?? (reading >= 0 ? reading : order.length - 1));
-    const entries = windowItems(withDays(items, dayOf), focus, slots, book.marks);
+    const rows = withDays(items, dayOf);
+    const cut = (n) => {
+      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1));
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) };
+    };
+    let fitted = cut(slots);
+    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries) > height) fitted = cut(fitted.n - 1);
+    const { focus, entries } = fitted;
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
-    drawn = { key: shown.key, focus, slots, order, shown: keys };
+    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
@@ -1464,7 +1504,8 @@ function addRail(ctx, deps) {
         hasMarks,
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,
         severalDays,
-        ...jumper.seeking() !== void 0 ? { seeking: jumper.seeking() } : {}
+        ...jumper.seeking() !== void 0 ? { seeking: jumper.seeking() } : {},
+        ...motion && arriving.length > 0 ? { arriving } : {}
       },
       actions
     );
@@ -1481,8 +1522,10 @@ function addRail(ctx, deps) {
         const shown = shownSession();
         if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
         const model = lookup.model;
-        const slots = slotsFor(typeof props.height === "number" ? props.height : 0, PITCH);
-        const node = view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots));
+        const height = typeof props.height === "number" && Number.isFinite(props.height) ? props.height : 0;
+        const slots = slotsFor(height, PITCH);
+        const motion = view?.reducedMotion !== true;
+        const node = view.Memo("strip", `${redraw.Version()}:${height}:${motion}:${shown.key}`, () => draw(shown, model, slots, height, motion));
         visible = node !== null && node !== void 0;
         return node;
       },
@@ -1501,7 +1544,10 @@ function addRail(ctx, deps) {
       fire();
       layout.Focus(key2);
     },
-    dispose: () => jumper.cancel()
+    dispose: () => {
+      jumper.cancel();
+      stopArrival();
+    }
   };
 }
 
