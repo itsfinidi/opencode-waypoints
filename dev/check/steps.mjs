@@ -1044,6 +1044,36 @@ export const STEPS = [
     },
   },
   {
+    id: "R25",
+    title: "a message sent from the composer is the square selected",
+    run: async (c) => {
+      // The app reads the message at the top of the screen; right after a send that is the reply before.
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · sent", location: { directory: sandbox } })).id
+      for (const text of ["sent 1, long reply please", "sent 2, long reply please", "sent 3"]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      await open(c, id)
+      await sleep(1500)
+      const all = await elements(c)
+      const box = all.find((each) => each.role === "textbox" && each.rect[1] > 600) ?? all.find((each) => each.role === "textbox")
+      expect(box, "no composer")
+      await pointer(c, "click", box.rect)
+      await sleep(300)
+      await type(c, "sent 4")
+      await c.tool("input.py", "key", "ff0d")
+      const selected = async () => (await strip(c)).squares.find((entry) => entry.selected)?.number
+      const landed = await until(async () => ((await selected()) === 4 ? 4 : null), 8000)
+      const read = (await c.helper.order("state")).active
+      await sleep(2000)
+      const after = await selected()
+      await shot(c, "r25-sent")
+      expect(landed === 4 && after === 4, `selected ${landed ?? "none"} then ${after ?? "none"} after sending message 4 (the app reads ${read}): ${describeStrip(await strip(c))}`)
+      return pass(`message 4 selected at once and 2 s later; the app reads ${read}`)
+    },
+  },
+  {
     id: "R23",
     title: "a session deleted on its server: its marks are never dropped before the server says it is gone",
     run: async (c) => {
