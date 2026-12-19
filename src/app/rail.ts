@@ -105,6 +105,25 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   }
 
   const userOf = (id: string | undefined) => (id === undefined || lookup === undefined ? undefined : lookup.model.numbers.has(id) ? id : lookup.owner.get(id))
+  /**
+   * The message just sent, and what the app read when it came. The app reads the message at the top
+   * of the screen, and right after a send that is still the reply before: the new message stays
+   * selected until the reader scrolls back past the message before it.
+   */
+  let sent: { id: MessageID; number: number; raw: string | undefined } | undefined
+  /** The user message to show as being read. */
+  const reading = (): MessageID | undefined => {
+    // No list for a moment (a failed refresh): nothing is shown, and the message just sent is kept.
+    if (lookup === undefined) return undefined
+    const base = userOf(rawActive)
+    if (sent !== undefined && lookup?.model.numbers.get(sent.id) === sent.number) {
+      if (rawActive === sent.raw) return sent.id
+      const at = base === undefined ? undefined : lookup.model.numbers.get(base)
+      if (at === undefined || at === sent.number || at === sent.number - 1) return sent.id
+    }
+    sent = undefined
+    return base
+  }
   const shownSession = (): (Routed & { key: string }) | undefined => {
     const current = session.current()
     return current && lookup?.sessionID === current.id ? { ...current, key: markKey(current.server, current.id) } : undefined
@@ -132,10 +151,13 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
           if (brought.length > 0) {
             stopArrival()
             arriving = brought
+            const newest = brought.reduce((last, id) => ((state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last) ?? 0) ? id : last))
+            const number = state.model.numbers.get(newest)
+            if (number !== undefined) sent = { id: newest, number, raw: rawActive }
             forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => ((arriving = []), (forget = undefined), fire()), undefined)), undefined)
           }
         } else lookup = undefined
-        activeUser = userOf(rawActive)
+        activeUser = reading()
         fire()
       },
       undefined,
@@ -145,6 +167,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     jumper.cancel()
     stopArrival()
     known = undefined
+    sent = undefined
     lookup = activeUser = pinned = cursor = undefined
     onlyMarked = false
     fire()
@@ -155,7 +178,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       "rail.active",
       () => {
         rawActive = typeof id === "string" ? id : undefined
-        const next = userOf(rawActive)
+        const next = reading()
         if (next === activeUser) return
         if (!hovering) pinned = undefined
         else if (pinned === undefined) pinned = drawn.focus

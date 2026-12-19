@@ -312,3 +312,29 @@ test("a short column drops slots until ↩, squares, lines and ★ fit", async (
     if (height === 823) expect(slots).toBe(9)
   }
 })
+
+test("a message just sent is the one selected, until the reader scrolls back past the one before it", async () => {
+  const fake = await shown(3)
+  // The app reads the message at the top of the screen: after a send, the reply before still fills it.
+  fake.read(msgID(2, "a"))
+  const selected = () => [1, 2, 3, 4].filter((n) => byKey(draw(fake)!, square(n))?.props.selected === true)
+  expect(selected()).toEqual([2])
+  fake.server.sessions.get(`local/${SESSION}`)!.messages.push(user(msgID(4), 1797521900000))
+  fake.events.emit({ type: "session.inbox.delivered", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+  expect(selected()).toEqual([4])
+  // The app following the end: the reply before, then the new message at the top.
+  fake.read(msgID(3, "a"))
+  expect(selected()).toEqual([4])
+  fake.read(msgID(4))
+  expect(selected()).toEqual([4])
+  // A reload of the list keeps it.
+  fake.events.emit({ type: "session.execution.succeeded", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+  expect(selected()).toEqual([4])
+  // Scrolling back further: the strip follows the reading again.
+  fake.read(msgID(1, "a"))
+  expect(selected()).toEqual([1])
+  fake.read(msgID(3))
+  expect(selected()).toEqual([3])
+})

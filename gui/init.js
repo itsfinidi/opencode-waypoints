@@ -1346,6 +1346,18 @@ function addRail(ctx, deps) {
     forget = void 0;
   };
   const userOf = (id) => id === void 0 || lookup === void 0 ? void 0 : lookup.model.numbers.has(id) ? id : lookup.owner.get(id);
+  let sent;
+  const reading = () => {
+    if (lookup === void 0) return void 0;
+    const base = userOf(rawActive);
+    if (sent !== void 0 && lookup?.model.numbers.get(sent.id) === sent.number) {
+      if (rawActive === sent.raw) return sent.id;
+      const at = base === void 0 ? void 0 : lookup.model.numbers.get(base);
+      if (at === void 0 || at === sent.number || at === sent.number - 1) return sent.id;
+    }
+    sent = void 0;
+    return base;
+  };
   const shownSession = () => {
     const current = session.current();
     return current && lookup?.sessionID === current.id ? { ...current, key: markKey(current.server, current.id) } : void 0;
@@ -1371,10 +1383,13 @@ function addRail(ctx, deps) {
           if (brought.length > 0) {
             stopArrival();
             arriving = brought;
+            const newest = brought.reduce((last, id) => (state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last) ?? 0) ? id : last);
+            const number = state.model.numbers.get(newest);
+            if (number !== void 0) sent = { id: newest, number, raw: rawActive };
             forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => (arriving = [], forget = void 0, fire()), void 0)), void 0);
           }
         } else lookup = void 0;
-        activeUser = userOf(rawActive);
+        activeUser = reading();
         fire();
       },
       void 0
@@ -1384,6 +1399,7 @@ function addRail(ctx, deps) {
     jumper.cancel();
     stopArrival();
     known = void 0;
+    sent = void 0;
     lookup = activeUser = pinned = cursor = void 0;
     onlyMarked = false;
     fire();
@@ -1393,7 +1409,7 @@ function addRail(ctx, deps) {
       "rail.active",
       () => {
         rawActive = typeof id === "string" ? id : void 0;
-        const next = userOf(rawActive);
+        const next = reading();
         if (next === activeUser) return;
         if (!hovering) pinned = void 0;
         else if (pinned === void 0) pinned = drawn.focus;
@@ -1485,10 +1501,10 @@ function addRail(ctx, deps) {
     const order = [];
     const times = [];
     for (const item of items) if (item.kind === "waypoint") order.push(item.id), times.push(item.created);
-    const reading = activeUser === void 0 ? -1 : order.indexOf(activeUser);
+    const reading2 = activeUser === void 0 ? -1 : order.indexOf(activeUser);
     const rows = withDays(items, dayOf);
     const cut = (n) => {
-      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1));
+      const at = clampFocus(order.length, n, pinned ?? (reading2 >= 0 ? reading2 : order.length - 1));
       return { n, focus: at, entries: windowItems(rows, at, n, book.marks) };
     };
     let fitted = cut(slots);

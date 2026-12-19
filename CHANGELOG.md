@@ -10,6 +10,9 @@
   reduced motion turned on.
 - In a short window the strip shows fewer squares, so the lines, ↩ and ★
   always fit.
+- The message you just sent is the square selected. Before, the square of the
+  message before it stayed selected while its reply still filled the top of the
+  screen. The strip follows your reading again once you scroll back.
 - A new conversation shows its strip as soon as it has two messages. Before, the
   strip of a new conversation only appeared after leaving it and coming back.
 - The guides say that Ctrl+, opens Settings: OpenCode Desktop 2.6.4 has no gear
