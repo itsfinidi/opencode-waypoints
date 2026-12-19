@@ -61,13 +61,21 @@ export const shot = async (c, name) => {
 /** A real pointer click at the centre of a rect of the window (the screen is 32 points lower: gnome-shell's top bar). */
 const pointer = (c, verb, rect) => c.tool("input.py", verb, Math.round(rect[0] + rect[2] / 2), Math.round(rect[1] + rect[3] / 2 + 32))
 const escape = (c) => c.app.ins.key("Escape")
+/**
+ * Opens Settings as a user does with the keyboard: Ctrl+, (mod+comma). OpenCode Desktop 2.6.1 also
+ * had a gear in the top bar (`nav-settings`); 2.6.4 has none, so the shortcut serves both.
+ */
+async function openSettings(c) {
+  await c.tool("input.py", "key", "ffe3", "2c")
+  return until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+}
 
 /**
  * Settings › Appearance › Color scheme, as a user picks it ("Light", "Dark" or "System"). The
  * inspector's window.appearance does not do it: the app keeps its own setting (System).
  */
 export async function colorScheme(c, name) {
-  await c.app.ins.action("nav-settings", "click")
+  await openSettings(c)
   await until(async () => (await elements(c)).find((each) => each.key === "settings-nav-appearance"), 5000)
   await c.app.ins.action("settings-nav-appearance", "click")
   await until(async () => (await elements(c)).find((each) => each.key === "settings-color-scheme-select-trigger"), 5000)
@@ -451,8 +459,7 @@ export const STEPS = [
       await c.app.ins.action("side-toggle", "click")
       await sleep(1000)
       expect(!hits.length, `strip ${s.column} overlaps ${hits.join("; ")}`)
-      await c.app.ins.action("nav-settings", "click")
-      const settings = await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+      const settings = await openSettings(c)
       expect(settings, "Settings did not open")
       all = await elements(c)
       const mine = all.filter((each) => each.path.includes("js:opencode-waypoints:") && each.rect[2] > 0 && each.rect[3] > 0 && each.opacity > 0)
@@ -478,8 +485,7 @@ export const STEPS = [
       expect(await until(async () => (await strip(c)).drawn, 4000), "the strip did not come back after toggle")
       notes.push("toggle hid and showed the strip")
       // Settings › Waypoints, as a user gets there.
-      await c.app.ins.action("nav-settings", "click")
-      await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+      await openSettings(c)
       let all = await elements(c)
       const navs = all.filter((each) => (each.key ?? "").startsWith("settings-nav-") && each.role === "tab").sort((a, b) => a.rect[1] - b.rect[1])
       const tab = navs.find((each) => each.key === "settings-nav-opencode-waypoints.waypoints")
@@ -504,8 +510,7 @@ export const STEPS = [
         await sleep(500)
       }
       const page = async () => {
-        await c.app.ins.action("nav-settings", "click")
-        await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+        await openSettings(c)
         await c.app.ins.action("settings-nav-opencode-waypoints.waypoints", "click")
         await until(async () => (await elements(c)).find((each) => each.role === "switch" && each.path.endsWith("/control/strip")), 5000)
         await sleep(300)
@@ -1011,30 +1016,61 @@ export const STEPS = [
     title: "the command palette lists the four commands, and picking one runs it",
     run: async (c) => {
       await open(c, c.sessions.long)
-      // OpenCode Desktop 2.6.1: mod+K (Ctrl+K on Linux) opens "Search files, commands, and sessions".
+      // OpenCode Desktop 2.6.1 and 2.6.4: mod+K (Ctrl+K on Linux) opens "Search files, commands, and sessions".
       await c.tool("input.py", "key", "ffe3", "6b")
       const input = await until(async () => (await elements(c)).find((each) => each.key === "switcher-input"), 5000)
       expect(input, "Ctrl+K opened no palette")
       await type(c, "Waypoints")
-      const ids = ["toggle", "back", "focus", "diagnose"].map((id) => `palette-row-command:opencode-waypoints.${id}`)
+      // The rows are `palette-row-command:<id>` in 2.6.1 and `sw-command:<id>` in 2.6.4.
+      const ids = ["toggle", "back", "focus", "diagnose"].map((id) => `command:opencode-waypoints.${id}`)
       const rows = await until(async () => {
         const all = await elements(c)
-        const found = ids.map((key) => all.find((each) => each.key === key))
+        const found = ids.map((id) => all.find((each) => each.key === `palette-row-${id}` || each.key === `sw-${id}`))
         return found.every(Boolean) ? found : null
       }, 5000)
       await shot(c, "r24-palette")
       if (!rows) {
-        const seen = (await elements(c)).filter((each) => (each.key ?? "").startsWith("palette-row-")).map((each) => each.label)
+        const seen = (await elements(c)).filter((each) => /^(palette-row-|sw-command:)/.test(each.key ?? "")).map((each) => each.label)
         await escape(c)
         return fail(`not all four commands are listed for "Waypoints": ${seen.join(" | ")}`)
       }
-      await c.app.ins.action(ids[3], "click")
+      await c.app.ins.action(rows[3].key, "click")
       const text = await until(async () => (await elements(c)).find((each) => /Problems:/.test(each.text ?? ""))?.text, 5000)
       const ok = (await elements(c)).find((each) => each.role === "button" && each.label === "OK")
       if (ok) await c.app.ins.action(ok.key ?? "", "click").catch(() => escape(c))
       else await escape(c)
       expect(text, "picking Waypoints: diagnostics in the palette showed no report")
       return pass(`Ctrl+K, "Waypoints": ${rows.map((row) => row.label).join(" | ")}; picking "${rows[3].label}" showed the report`)
+    },
+  },
+  {
+    id: "R25",
+    title: "a message sent from the composer is the square selected",
+    run: async (c) => {
+      // The app reads the message at the top of the screen; right after a send that is the reply before.
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · sent", location: { directory: sandbox } })).id
+      for (const text of ["sent 1, long reply please", "sent 2, long reply please", "sent 3"]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      await open(c, id)
+      await sleep(1500)
+      const all = await elements(c)
+      const box = all.find((each) => each.role === "textbox" && each.rect[1] > 600) ?? all.find((each) => each.role === "textbox")
+      expect(box, "no composer")
+      await pointer(c, "click", box.rect)
+      await sleep(300)
+      await type(c, "sent 4")
+      await c.tool("input.py", "key", "ff0d")
+      const selected = async () => (await strip(c)).squares.find((entry) => entry.selected)?.number
+      const landed = await until(async () => ((await selected()) === 4 ? 4 : null), 8000)
+      const read = (await c.helper.order("state")).active
+      await sleep(2000)
+      const after = await selected()
+      await shot(c, "r25-sent")
+      expect(landed === 4 && after === 4, `selected ${landed ?? "none"} then ${after ?? "none"} after sending message 4 (the app reads ${read}): ${describeStrip(await strip(c))}`)
+      return pass(`message 4 selected at once and 2 s later; the app reads ${read}`)
     },
   },
   {
@@ -1164,8 +1200,7 @@ export const STEPS = [
     title: "where Settings shows Waypoints (Spanish)",
     run: async (c) => {
       await c.app.launch({ LANG: "es_ES.UTF-8" })
-      await c.app.ins.action("nav-settings", "click")
-      await until(async () => (await elements(c)).find((each) => each.key === "settings-page"), 5000)
+      await openSettings(c)
       let all = await elements(c)
       const navs = all.filter((each) => (each.key ?? "").startsWith("settings-nav-") && each.role === "tab").sort((a, b) => a.rect[1] - b.rect[1])
       const tab = navs.find((each) => each.key === "settings-nav-opencode-waypoints.waypoints")
@@ -1176,7 +1211,7 @@ export const STEPS = [
       const at = navs.indexOf(tab)
       const switches = all.filter((each) => each.role === "switch" && each.path.includes("settings")).map((each) => each.label)
       const heading = all.filter((each) => typeof each.text === "string" && each.text.trim() && each.rect[0] > 470 && each.rect[1] < 200 && each.rect[1] > 50).sort((x, y) => x.rect[1] - y.rect[1]).map((each) => each.text)
-      const settingsLabel = all.find((each) => each.key === "nav-settings")?.label
+      const settingsLabel = all.find((each) => each.key === "settings" && each.role === "region")?.label ?? all.find((each) => each.key === "nav-settings")?.label
       c.r18es = { settingsLabel, before: navs[at - 1]?.label, label: tab.label, after: navs[at + 1]?.label, heading, switches }
       await shot(c, "r18-settings-es")
       await escape(c)

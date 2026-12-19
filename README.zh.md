@@ -32,7 +32,7 @@
 
 *示例会话。高亮的方块是正在阅读的消息；带颜色的方块是标记。*
 
-## 安装 · v0.3.0
+## 安装 · v0.3.1
 
 ### 桌面端
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (固定为此版本)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.1
 ```
 
 OpenCode Desktop 第一次加载插件时会询问是否启用它，更新之后可能会再问一次。Waypoints 不请求任何特殊权限：对话框中只列出每个插件都有的界面和只读访问。
@@ -60,10 +60,10 @@ opencode plugin update opencode-waypoints
 
 ### 本地安装
 
-1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需用 npm 安装。
+1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.1.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需用 npm 安装。
 
    ```sh
-   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 在该文件夹中运行安装程序（需要 Node.js 24 或更高版本）。检查预览后确认。
@@ -130,7 +130,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 ## 设置和命令
 
-打开 **设置 › Waypoints**：窗口顶栏中的齿轮会打开设置（在 Linux 上也可按 **Ctrl+,**），**Waypoints** 是左侧栏中的一页。它有两个开关：
+打开 **设置 › Waypoints**：在 Linux 上按 **Ctrl+,** 打开设置（在 OpenCode Desktop 2.6.1 中，窗口顶栏中的齿轮也可以），**Waypoints** 是左侧栏中的一页。它有两个开关：
 
 - **显示消息条**
 - **在每条消息上显示编号** 用于打开或关闭回复下方的 **↑ #7**。
@@ -153,7 +153,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 ## 兼容性与限制
 
-已在 Linux 上用 OpenCode Desktop 2.6.1 和一次性配置文件验证，示例会话由一个假模型回答：一个辅助插件和应用自带的检查接口在真实应用内运行了一组检查。检查涵盖：消息条与侧边面板和设置并排、跳转到已加载和未加载的消息、两次跳转到同一条消息、返回、键盘、通过两个菜单添加标记以及重启后标记仍在、**★** 筛选、回复下方的 **↑ #7**、压缩、撤销后再次发送、排队中的消息、只有一个附件的消息、子智能体会话、一个会话跨两天、快速切换会话、两个开关、四个命令（都出现在命令面板中，其中一个从面板中选择运行）、浅色和深色主题、230 条和 3000 条消息的会话中滚动是否流畅，从一次性的本地 npm 仓库安装软件包和它的授权对话框，以及加载 `opencode.json` 中列出的本地文件夹（手动添加和用安装程序添加）。另外还用命令行对该仓库试过 `opencode plugin update` 和 `opencode plugin remove`。这些操作是模拟的，不是真人动手完成的。其余部分全部由模拟应用的自动化测试覆盖。
+已在 Linux 上用 OpenCode Desktop 2.6.1 和一次性配置文件验证，示例会话由一个假模型回答：一个辅助插件和应用自带的检查接口在真实应用内运行了一组检查。检查涵盖：消息条与侧边面板和设置并排、跳转到已加载和未加载的消息、两次跳转到同一条消息、返回、键盘、通过两个菜单添加标记以及重启后标记仍在、**★** 筛选、回复下方的 **↑ #7**、压缩、撤销后再次发送、排队中的消息、只有一个附件的消息、子智能体会话、一个会话跨两天、快速切换会话、两个开关、四个命令（都出现在命令面板中，其中一个从面板中选择运行）、浅色和深色主题、230 条和 3000 条消息的会话中滚动是否流畅，从一次性的本地 npm 仓库安装软件包和它的授权对话框，以及加载 `opencode.json` 中列出的本地文件夹（手动添加和用安装程序添加）。另外还用命令行对该仓库试过 `opencode plugin update` 和 `opencode plugin remove`。这些操作是模拟的，不是真人动手完成的。其余部分全部由模拟应用的自动化测试覆盖。应用内的检查也在 OpenCode Desktop 2.6.4 上重新运行过。
 
 未验证：在真实配置文件中的日常使用、由真实模型回答的会话、Windows、macOS、多个服务器、从右到左书写的语言、分叉出的会话、从 GitHub 安装、应用运行更新后的副本，以及应用自带的浅色和深色以外的主题。在 Windows 和 macOS 上只运行自动化测试。
 

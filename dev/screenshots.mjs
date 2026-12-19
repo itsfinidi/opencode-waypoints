@@ -74,13 +74,16 @@ async function seedDemo(api, profile, language) {
 async function readLabels(c) {
   const elements = () => c.app.ins.elements()
   let all = await elements()
-  const settings = all.find((each) => each.key === "nav-settings")
+  // OpenCode Desktop 2.6.1 has a gear in the top bar (`nav-settings`); 2.6.4 has none: Ctrl+, opens Settings in both.
+  let settings = all.find((each) => each.key === "nav-settings")
   // The app may come back with Settings open from the last launch, and the button then closes it: press again.
   for (let attempt = 0; attempt < 3; attempt++) {
-    await c.app.ins.action("nav-settings", "click")
+    if (settings) await c.app.ins.action("nav-settings", "click")
+    else await c.tool("input.py", "key", "ffe3", "2c")
     if (await until(async () => (await elements()).find((each) => each.key === "settings-page"), 5000)) break
   }
   all = await elements()
+  settings ??= all.find((each) => each.key === "settings" && each.role === "region")
   const tabs = all.filter((each) => (each.key ?? "").startsWith("settings-nav-") && each.role === "tab").sort((a, b) => a.rect[1] - b.rect[1])
   const heading = all
     .filter((each) => typeof each.text === "string" && each.text.trim() && each.path.includes("settings") && each.rect[1] > 40 && each.rect[1] < 120)

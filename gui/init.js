@@ -318,6 +318,7 @@ function createFeed(deps) {
   let running = false;
   let again = false;
   let failures = 0;
+  let shown = false;
   let coalesce;
   let retry;
   const listeners = /* @__PURE__ */ new Set();
@@ -348,12 +349,13 @@ function createFeed(deps) {
     stop(retry);
     coalesce = retry = void 0;
   };
-  const fetching = () => state.status === "loading" || state.status === "ready" || state.status === "failed" && state.retryIn === void 0 ? state.sessionID : void 0;
+  const fetching = () => state.status === "loading" || state.status === "ready" || state.status === "failed" && (state.retryIn === void 0 || state.cause === "missing") ? state.sessionID : void 0;
   function reset() {
     generation++;
     stopTimers();
     running = again = false;
     failures = 0;
+    shown = false;
   }
   function load(sessionID) {
     stop(retry);
@@ -371,6 +373,7 @@ function createFeed(deps) {
       if (!live()) return;
       running = false;
       if (read.status === "rejected" && read.reason instanceof SessionGone) {
+        if (!shown) return fail(sessionID, gen, "missing");
         stopTimers();
         again = false;
         return set({ status: "gone", sessionID });
@@ -381,6 +384,7 @@ function createFeed(deps) {
       const answers = answerNumbers(list.value, model.numbers);
       const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
       failures = 0;
+      shown = true;
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
     } catch {
@@ -547,7 +551,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.3.0" : "dev";
+var VERSION = true ? "0.3.1" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {
@@ -1060,6 +1064,8 @@ function compactionHelp(x, item) {
 var SQUARE = 22;
 var SPACE = 4;
 var RADIUS = 5;
+var LINE = 12;
+var ENTER = "fade slide-up spring:0.4";
 var DOTS = 3;
 var LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End", "Enter"];
 var SAFE = /^[A-Za-z0-9_-]+$/;
@@ -1073,17 +1079,19 @@ function strip(ui2, x, m, a) {
     const value = Object.prototype.hasOwnProperty.call(marks, id) ? marks[id] : void 0;
     return isColor2(value) ? value : void 0;
   };
+  const arriving = new Set(Array.isArray(m.arriving) ? m.arriving : []);
+  const move = arriving.size > 0 ? { layout: true } : {};
   const rows = [];
   let afterSquare = false;
   entries.forEach((value, index) => {
     if (typeof value !== "object" || value === null) return;
     const entry = value;
     const space = afterSquare ? SPACE : 0;
-    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space));
-    else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space));
-    else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space));
-    else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index)));
-    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, entry, keyID(entry.id, index)));
+    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
+    else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index), move));
+    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, entry, keyID(entry.id, index), move));
     else return;
     afterSquare = entry.kind !== "day" && entry.kind !== "compaction";
   });
@@ -1097,16 +1105,33 @@ function strip(ui2, x, m, a) {
       keys: LIST_KEYS,
       onKey: (event) => {
         if (typeof event?.keyName === "string") a.key(event.keyName);
-      }
+      },
+      // The strip is centred in its column and grows with a new square: the list, ↩ and ★ slide too.
+      ...move
     },
     rows
   );
-  const back = m.canGoBack ? button(ui2, "back:on", "\u21A9", x.t("back"), false, () => a.back()) : ui2.box({ key: "back:off", w: SQUARE, h: SQUARE });
+  const back = m.canGoBack ? button(ui2, "back:on", "\u21A9", x.t("back"), false, () => a.back(), move) : ui2.box({ key: "back:off", w: SQUARE, h: SQUARE, ...move });
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on");
-  const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter()) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE });
+  const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter(), move) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE, ...move });
   return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
-function square(ui2, x, m, a, item, mark, key, space) {
+function stripHeight(entries) {
+  let height = SQUARE + SPACE + SPACE + SQUARE;
+  let afterSquare = false;
+  for (const value of Array.isArray(entries) ? entries : []) {
+    const kind = typeof value === "object" && value !== null ? value.kind : void 0;
+    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
+      height += (afterSquare ? SPACE : 0) + SQUARE;
+      afterSquare = true;
+    } else if (kind === "day" || kind === "compaction") {
+      height += LINE;
+      afterSquare = false;
+    }
+  }
+  return height;
+}
+function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
@@ -1128,13 +1153,15 @@ function square(ui2, x, m, a, item, mark, key, space) {
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
       ...seeking ? { loop: "blink:0.9:0.4" } : {},
+      ...move,
+      ...arriving ? { enter: ENTER } : {},
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
     [ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })]
   );
 }
-function gap(ui2, x, m, a, item, id, space) {
+function gap(ui2, x, m, a, item, id, space, move) {
   const hides = item.hides;
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor2).slice(0, DOTS);
   const help = gapHelp(x, item, m.severalDays);
@@ -1156,38 +1183,39 @@ function gap(ui2, x, m, a, item, id, space) {
       label: help,
       help,
       helpSide: "left",
+      ...move,
       onPress: () => a.page(item.target)
     },
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, SQUARE - 10)])] : [],
-      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "border-strong" })] : []
+      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "text-muted" })] : []
     ]
   );
 }
-function pending(ui2, x, item, id, space) {
+function pending(ui2, x, item, id, space, move) {
   const help = x.t(item.delivery === "steer" ? "square.pending.steer" : "square.pending.queue");
   return ui2.box(
-    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left" },
+    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left", ...move },
     [ui2.text("\u2026", { size: 12, color: "text-weak" })]
   );
 }
-function dayLine(ui2, x, item, id) {
+function dayLine(ui2, x, item, id, move) {
   const help = dayHelp(x, item);
-  return ui2.box({ key: `day:${id}`, w: SQUARE, h: SPACE, center: true, label: help, help, helpSide: "left" }, [dotted(ui2, SQUARE)]);
+  return ui2.box({ key: `day:${id}`, w: SQUARE, h: LINE, center: true, label: help, help, helpSide: "left", ...move }, [dotted(ui2, SQUARE)]);
 }
-function compactionLine(ui2, x, item, id) {
+function compactionLine(ui2, x, item, id, move) {
   const help = compactionHelp(x, item);
   return ui2.box(
-    { key: `cmp:${id}`, w: SQUARE, h: SPACE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, label: help, help, helpSide: "left" },
-    [ui2.box({ w: SQUARE - 6, h: 2, radius: 1, fill: "border-strong" })]
+    { key: `cmp:${id}`, w: SQUARE, h: LINE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, label: help, help, helpSide: "left", ...move },
+    [ui2.box({ w: SQUARE - 4, h: 2, radius: 1, fill: "text-muted" })]
   );
 }
-function button(ui2, key, glyph, help, pressed, press) {
+function button(ui2, key, glyph, help, pressed, press, move) {
   const ink = pressed ? "text-strong" : "text-muted";
   return ui2.frame(
-    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", onPress: press },
+    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", ...move, onPress: press },
     [ui2.text(glyph, { size: 12, color: ink })]
   );
 }
@@ -1273,6 +1301,7 @@ function createJumper(deps) {
 // src/app/rail.ts
 var WIDTH = 34;
 var PITCH = 26;
+var ARRIVAL_SECONDS = 1.5;
 function addRail(ctx, deps) {
   const { ui: ui2, feed, session, marks, store } = deps;
   const timeline = ctx.GetService("Timeline");
@@ -1308,7 +1337,27 @@ function addRail(ctx, deps) {
   let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map() };
   let visible = false;
   const stacks = /* @__PURE__ */ new Map();
+  let known;
+  let arriving = [];
+  let forget;
+  const stopArrival = () => {
+    arriving = [];
+    guard("rail.arrival", () => forget?.cancel(), void 0);
+    forget = void 0;
+  };
   const userOf = (id) => id === void 0 || lookup === void 0 ? void 0 : lookup.model.numbers.has(id) ? id : lookup.owner.get(id);
+  let sent;
+  const reading = () => {
+    if (lookup === void 0) return void 0;
+    const base = userOf(rawActive);
+    if (sent !== void 0 && lookup?.model.numbers.get(sent.id) === sent.number) {
+      if (rawActive === sent.raw) return sent.id;
+      const at = base === void 0 ? void 0 : lookup.model.numbers.get(base);
+      if (at === void 0 || at === sent.number || at === sent.number - 1) return sent.id;
+    }
+    sent = void 0;
+    return base;
+  };
   const shownSession = () => {
     const current = session.current();
     return current && lookup?.sessionID === current.id ? { ...current, key: markKey(current.server, current.id) } : void 0;
@@ -1328,8 +1377,19 @@ function addRail(ctx, deps) {
             if (id !== void 0) owner.set(reply, id);
           }
           lookup = { sessionID: state.sessionID, model: state.model, ids, owner };
+          const before = known?.sessionID === state.sessionID ? known.ids : void 0;
+          const brought = before ? ids.filter((id) => id !== void 0 && !before.has(id)) : [];
+          known = { sessionID: state.sessionID, ids: new Set(ids) };
+          if (brought.length > 0) {
+            stopArrival();
+            arriving = brought;
+            const newest = brought.reduce((last, id) => (state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last) ?? 0) ? id : last);
+            const number = state.model.numbers.get(newest);
+            if (number !== void 0) sent = { id: newest, number, raw: rawActive };
+            forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => (arriving = [], forget = void 0, fire()), void 0)), void 0);
+          }
         } else lookup = void 0;
-        activeUser = userOf(rawActive);
+        activeUser = reading();
         fire();
       },
       void 0
@@ -1337,6 +1397,9 @@ function addRail(ctx, deps) {
   );
   session.onChange(() => {
     jumper.cancel();
+    stopArrival();
+    known = void 0;
+    sent = void 0;
     lookup = activeUser = pinned = cursor = void 0;
     onlyMarked = false;
     fire();
@@ -1346,7 +1409,7 @@ function addRail(ctx, deps) {
       "rail.active",
       () => {
         rawActive = typeof id === "string" ? id : void 0;
-        const next = userOf(rawActive);
+        const next = reading();
         if (next === activeUser) return;
         if (!hovering) pinned = void 0;
         else if (pinned === void 0) pinned = drawn.focus;
@@ -1430,7 +1493,7 @@ function addRail(ctx, deps) {
     }, void 0),
     key: (name) => guard("rail.key", () => key(name), void 0)
   };
-  function draw(shown, model, slots) {
+  function draw(shown, model, slots, height, motion) {
     const book = marks.of(shown.key);
     const hasMarks = Object.keys(book.marks).length > 0;
     if (!hasMarks) onlyMarked = false;
@@ -1438,12 +1501,18 @@ function addRail(ctx, deps) {
     const order = [];
     const times = [];
     for (const item of items) if (item.kind === "waypoint") order.push(item.id), times.push(item.created);
-    const reading = activeUser === void 0 ? -1 : order.indexOf(activeUser);
-    const focus = clampFocus(order.length, slots, pinned ?? (reading >= 0 ? reading : order.length - 1));
-    const entries = windowItems(withDays(items, dayOf), focus, slots, book.marks);
+    const reading2 = activeUser === void 0 ? -1 : order.indexOf(activeUser);
+    const rows = withDays(items, dayOf);
+    const cut = (n) => {
+      const at = clampFocus(order.length, n, pinned ?? (reading2 >= 0 ? reading2 : order.length - 1));
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) };
+    };
+    let fitted = cut(slots);
+    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries) > height) fitted = cut(fitted.n - 1);
+    const { focus, entries } = fitted;
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
-    drawn = { key: shown.key, focus, slots, order, shown: keys };
+    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
@@ -1457,7 +1526,8 @@ function addRail(ctx, deps) {
         hasMarks,
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,
         severalDays,
-        ...jumper.seeking() !== void 0 ? { seeking: jumper.seeking() } : {}
+        ...jumper.seeking() !== void 0 ? { seeking: jumper.seeking() } : {},
+        ...motion && arriving.length > 0 ? { arriving } : {}
       },
       actions
     );
@@ -1474,8 +1544,10 @@ function addRail(ctx, deps) {
         const shown = shownSession();
         if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
         const model = lookup.model;
-        const slots = slotsFor(typeof props.height === "number" ? props.height : 0, PITCH);
-        const node = view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots));
+        const height = typeof props.height === "number" && Number.isFinite(props.height) ? props.height : 0;
+        const slots = slotsFor(height, PITCH);
+        const motion = view?.reducedMotion !== true;
+        const node = view.Memo("strip", `${redraw.Version()}:${height}:${motion}:${shown.key}`, () => draw(shown, model, slots, height, motion));
         visible = node !== null && node !== void 0;
         return node;
       },
@@ -1494,7 +1566,10 @@ function addRail(ctx, deps) {
       fire();
       layout.Focus(key2);
     },
-    dispose: () => jumper.cancel()
+    dispose: () => {
+      jumper.cancel();
+      stopArrival();
+    }
   };
 }
 

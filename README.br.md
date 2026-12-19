@@ -32,7 +32,7 @@ Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá
 
 *Sessão de exemplo. O quadrado destacado é a mensagem que está sendo lida; os quadrados coloridos são marcas.*
 
-## Instalação · v0.3.0
+## Instalação · v0.3.1
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (fixado nesta versão)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.1
 ```
 
 O OpenCode Desktop pergunta se você quer ativar o plugin na primeira vez que o carrega, e pode perguntar de novo depois de uma atualização. O Waypoints não pede nenhuma permissão especial: a janela lista só a interface e o acesso somente leitura que qualquer plugin tem.
@@ -60,10 +60,10 @@ Para mudar uma entrada do GitHub para uma versão mais nova, remova-a e adicione
 
 ### Alternativa local
 
-1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.0.zip) em uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não é preciso instalar nada com npm.
+1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.1.zip) em uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não é preciso instalar nada com npm.
 
    ```sh
-   git clone --branch v0.3.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Nessa pasta, execute o instalador (Node.js 24 ou mais recente). Revise a prévia e confirme.
@@ -130,7 +130,7 @@ Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, pelo 
 
 ## Configurações e comandos
 
-Abra **Configurações › Waypoints**: a engrenagem na barra superior da janela abre as configurações (**Ctrl+,** no Linux), e **Waypoints** é uma página da coluna da esquerda. Ela tem duas chaves:
+Abra **Configurações › Waypoints**: **Ctrl+,** abre as configurações no Linux (no OpenCode Desktop 2.6.1, a engrenagem na barra superior da janela também), e **Waypoints** é uma página da coluna da esquerda. Ela tem duas chaves:
 
 - **Mostrar a faixa de mensagens**
 - **Mostrar o número em cada mensagem** liga e desliga **↑ #7** embaixo das respostas.
@@ -153,7 +153,7 @@ Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 
 ## Compatibilidade e limites
 
-Verificado no Linux com o OpenCode Desktop 2.6.1 e um perfil descartável, com sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção do próprio app executaram um conjunto de verificações dentro do app real. Elas cobrem a faixa ao lado do painel lateral e das configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas pelos dois menus e depois de reiniciar, o filtro **★**, **↑ #7** embaixo das respostas, a compactação, desfazer e enviar de novo, mensagens na fila, uma mensagem só com um anexo, sessões de subagentes, dois dias em uma sessão, trocar de sessão rapidamente, as duas chaves, os quatro comandos, todos listados na paleta de comandos e um deles escolhido nela, os temas claro e escuro, a rolagem fluida em sessões de 230 e 3000 mensagens, instalar o pacote por um registro npm local descartável com a janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comando, também foram testados `opencode plugin update` e `opencode plugin remove` com esse registro. Os gestos foram simulados, não a mão de uma pessoa. Para todo o resto, testes automatizados simulam o app.
+Verificado no Linux com o OpenCode Desktop 2.6.1 e um perfil descartável, com sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção do próprio app executaram um conjunto de verificações dentro do app real. Elas cobrem a faixa ao lado do painel lateral e das configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas pelos dois menus e depois de reiniciar, o filtro **★**, **↑ #7** embaixo das respostas, a compactação, desfazer e enviar de novo, mensagens na fila, uma mensagem só com um anexo, sessões de subagentes, dois dias em uma sessão, trocar de sessão rapidamente, as duas chaves, os quatro comandos, todos listados na paleta de comandos e um deles escolhido nela, os temas claro e escuro, a rolagem fluida em sessões de 230 e 3000 mensagens, instalar o pacote por um registro npm local descartável com a janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comando, também foram testados `opencode plugin update` e `opencode plugin remove` com esse registro. Os gestos foram simulados, não a mão de uma pessoa. Para todo o resto, testes automatizados simulam o app. As verificações dentro do app foram executadas de novo com o OpenCode Desktop 2.6.4.
 
 Não verificado: o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, vários servidores, idiomas escritos da direita para a esquerda, sessões bifurcadas, a instalação pelo GitHub, o app rodando uma cópia atualizada, e temas diferentes do claro e do escuro do próprio app. No Windows e no macOS só rodam os testes automatizados.
 

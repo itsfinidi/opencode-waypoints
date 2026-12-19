@@ -56,15 +56,32 @@ test("marks pruned only on ready", async () => {
   expect(book(fake)!.sessions[HERE]).toEqual({ [msgID(1)]: "red", [msgID(2)]: "green" })
 })
 
-test("gone drops the session's marks", async () => {
+test("gone drops the session's marks, but only for a session that was shown", async () => {
   const fake = marked(2)
   const kept = markKey("local", OTHER)
   createMarkStore(storeOf(fake)).set(kept, msgID(1), "purple")
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(Object.keys(book(fake)!.sessions)).toHaveLength(2)
+  fake.server.sessions.clear()
+  fake.events.emit({ type: "session.execution.succeeded", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+  expect(book(fake)!.sessions).toEqual({ [kept]: { [msgID(1)]: "purple" } })
+})
+
+test("a session the server does not have yet keeps its marks and is read once it is there", async () => {
+  const fake = marked(2)
+  const here = fake.server.sessions.get(`local/${SESSION}`)!
   fake.server.sessions.clear()
   fake.route(session(SESSION))
   startWindow(fake.ctx, fake.host)
   await fake.clock.flush()
-  expect(book(fake)!.sessions).toEqual({ [kept]: { [msgID(1)]: "purple" } })
+  expect(Object.keys(book(fake)!.sessions)).toContain(markKey("local", SESSION))
+  fake.server.sessions.set(`local/${SESSION}`, here)
+  fake.events.emit({ type: "session.inbox.enqueued", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(0.5)
+  expect(fake.render("strip", { sessionId: SESSION, height: 823, width: 1400 })).not.toBeNull()
 })
 
 test("a 404 on the message list alone keeps the marks", async () => {

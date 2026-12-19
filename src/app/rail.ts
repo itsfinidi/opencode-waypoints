@@ -5,10 +5,10 @@ import { popBack, pushBack, type ReadingPoint } from "../model/back"
 import { withDays } from "../model/days"
 import { MARK_COLORS, markKey, visibleItems } from "../model/marks"
 import type { MessageID, Model } from "../model/types"
-import { clampFocus, slotsFor, windowItems } from "../model/window"
+import { clampFocus, MIN_SLOTS, slotsFor, windowItems } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
-import { squareKey, strip, type StripActions } from "../view/strip"
+import { squareKey, strip, stripHeight, type StripActions } from "../view/strip"
 import type { Texts } from "../view/texts"
 import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "./guard"
@@ -20,6 +20,8 @@ import type { Routed, SessionTracker } from "./session"
 /** Width of the strip's column, and the room each square takes with the space after it. */
 const WIDTH = 34
 const PITCH = 26
+/** How long the square of a message just sent keeps its entrance, in seconds. */
+const ARRIVAL_SECONDS = 1.5
 
 export interface RailDeps {
   ui: Ui
@@ -91,8 +93,37 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   /** The last render drew the strip. */
   let visible = false
   const stacks = new Map<string, readonly ReadingPoint[]>()
+  /** The numbered messages of the last complete list, to tell which messages a new list brings. */
+  let known: { sessionID: string; ids: ReadonlySet<MessageID> } | undefined
+  /** Messages a list of the same session brought just now: their squares come in animated. */
+  let arriving: readonly MessageID[] = []
+  let forget: { cancel(): void } | undefined
+  const stopArrival = () => {
+    arriving = []
+    guard("rail.arrival", () => forget?.cancel(), undefined)
+    forget = undefined
+  }
 
   const userOf = (id: string | undefined) => (id === undefined || lookup === undefined ? undefined : lookup.model.numbers.has(id) ? id : lookup.owner.get(id))
+  /**
+   * The message just sent, and what the app read when it came. The app reads the message at the top
+   * of the screen, and right after a send that is still the reply before: the new message stays
+   * selected until the reader scrolls back past the message before it.
+   */
+  let sent: { id: MessageID; number: number; raw: string | undefined } | undefined
+  /** The user message to show as being read. */
+  const reading = (): MessageID | undefined => {
+    // No list for a moment (a failed refresh): nothing is shown, and the message just sent is kept.
+    if (lookup === undefined) return undefined
+    const base = userOf(rawActive)
+    if (sent !== undefined && lookup?.model.numbers.get(sent.id) === sent.number) {
+      if (rawActive === sent.raw) return sent.id
+      const at = base === undefined ? undefined : lookup.model.numbers.get(base)
+      if (at === undefined || at === sent.number || at === sent.number - 1) return sent.id
+    }
+    sent = undefined
+    return base
+  }
   const shownSession = (): (Routed & { key: string }) | undefined => {
     const current = session.current()
     return current && lookup?.sessionID === current.id ? { ...current, key: markKey(current.server, current.id) } : undefined
@@ -113,8 +144,20 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
             if (id !== undefined) owner.set(reply, id)
           }
           lookup = { sessionID: state.sessionID, model: state.model, ids, owner }
+          // Only a later list of the same session brings arrivals: never the first one, another session's or a reload.
+          const before = known?.sessionID === state.sessionID ? known.ids : undefined
+          const brought = before ? ids.filter((id) => id !== undefined && !before.has(id)) : []
+          known = { sessionID: state.sessionID, ids: new Set(ids) }
+          if (brought.length > 0) {
+            stopArrival()
+            arriving = brought
+            const newest = brought.reduce((last, id) => ((state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last) ?? 0) ? id : last))
+            const number = state.model.numbers.get(newest)
+            if (number !== undefined) sent = { id: newest, number, raw: rawActive }
+            forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => ((arriving = []), (forget = undefined), fire()), undefined)), undefined)
+          }
         } else lookup = undefined
-        activeUser = userOf(rawActive)
+        activeUser = reading()
         fire()
       },
       undefined,
@@ -122,6 +165,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   )
   session.onChange(() => {
     jumper.cancel()
+    stopArrival()
+    known = undefined
+    sent = undefined
     lookup = activeUser = pinned = cursor = undefined
     onlyMarked = false
     fire()
@@ -132,7 +178,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       "rail.active",
       () => {
         rawActive = typeof id === "string" ? id : undefined
-        const next = userOf(rawActive)
+        const next = reading()
         if (next === activeUser) return
         if (!hovering) pinned = undefined
         else if (pinned === undefined) pinned = drawn.focus
@@ -228,7 +274,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     key: (name) => guard("rail.key", () => key(name), undefined),
   }
 
-  function draw(shown: Routed & { key: string }, model: Model, slots: number) {
+  function draw(shown: Routed & { key: string }, model: Model, slots: number, height: number, motion: boolean) {
     const book = marks.of(shown.key)
     const hasMarks = Object.keys(book.marks).length > 0
     if (!hasMarks) onlyMarked = false
@@ -237,11 +283,18 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const times: number[] = []
     for (const item of items) if (item.kind === "waypoint") order.push(item.id), times.push(item.created)
     const reading = activeUser === undefined ? -1 : order.indexOf(activeUser)
-    const focus = clampFocus(order.length, slots, pinned ?? (reading >= 0 ? reading : order.length - 1))
-    const entries = windowItems(withDays(items, dayOf), focus, slots, book.marks)
+    const rows = withDays(items, dayOf)
+    const cut = (n: number) => {
+      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1))
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) }
+    }
+    // Lines take room of their own: fewer slots until ↩, the list and ★ fit the column.
+    let fitted = cut(slots)
+    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries) > height) fitted = cut(fitted.n - 1)
+    const { focus, entries } = fitted
     const keys = new Map<MessageID, string>()
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
-    drawn = { key: shown.key, focus, slots, order, shown: keys }
+    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys }
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,
@@ -256,6 +309,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,
         severalDays,
         ...(jumper.seeking() !== undefined ? { seeking: jumper.seeking() } : {}),
+        ...(motion && arriving.length > 0 ? { arriving } : {}),
       },
       actions,
     )
@@ -275,8 +329,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
           const shown = shownSession()
           if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null
           const model = lookup.model
-          const slots = slotsFor(typeof props.height === "number" ? props.height : 0, PITCH)
-          const node = view.Memo("strip", `${redraw.Version()}:${slots}:${shown.key}`, () => draw(shown, model, slots))
+          const height = typeof props.height === "number" && Number.isFinite(props.height) ? props.height : 0
+          const slots = slotsFor(height, PITCH)
+          // Reduced motion, from the system, the app or a flag: no entrance and nothing slides.
+          const motion = view?.reducedMotion !== true
+          const node = view.Memo("strip", `${redraw.Version()}:${height}:${motion}:${shown.key}`, () => draw(shown, model, slots, height, motion))
           visible = node !== null && node !== undefined
           return node
         },
@@ -297,6 +354,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       fire()
       layout.Focus(key)
     },
-    dispose: () => jumper.cancel(),
+    dispose: () => {
+      jumper.cancel()
+      stopArrival()
+    },
   }
 }

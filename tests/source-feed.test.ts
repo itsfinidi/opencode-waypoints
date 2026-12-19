@@ -281,13 +281,38 @@ test("a 404 on the message list alone is a failure, not gone", async () => {
   expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
 })
 
-test("facts that say the session is gone give gone and no retry", async () => {
-  const { feed, time } = setup({ facts: async (sessionID) => Promise.reject(new SessionGone(sessionID)) })
+test("a session not found after it was shown is gone, with no retry", async () => {
+  let there = true
+  const { feed, time } = setup({ facts: async (sessionID) => (there ? PLAIN : Promise.reject(new SessionGone(sessionID))) })
   feed.open(A)
+  await settle()
+  expect(feed.state().status).toBe("ready")
+  there = false
+  feed.refresh()
+  time.fire()
   await settle()
   expect(feed.state()).toEqual({ status: "gone", sessionID: A })
   expect(time.pending()).toEqual([])
   feed.refresh()
+  expect(time.pending()).toEqual([])
+})
+
+test("a session not found before it was ever shown is not there yet: it retries, and a refresh reads it at once", async () => {
+  // OpenCode routes a new session before its server has it: "Session not found" until the first message.
+  let there = false
+  const { feed, time } = setup({ facts: async (sessionID) => (there ? PLAIN : Promise.reject(new SessionGone(sessionID))) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "missing", retryIn: 1 })
+  expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
+  there = true
+  // The first message's event: read now, not when the retry falls due.
+  feed.refresh()
+  const coalesce = time.pending().find((timer) => timer.seconds !== 1)!
+  coalesce.fired = true
+  coalesce.fn()
+  await settle()
+  expect(feed.state().status).toBe("ready")
   expect(time.pending()).toEqual([])
 })
 
