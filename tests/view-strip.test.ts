@@ -160,6 +160,13 @@ test("only arriving squares enter animated, and only then do rows animate their 
   expect(byKey(list, "sq:msg_3")!.props.enter).toBe("fade slide-up spring:0.4")
   expect(byKey(list, "sq:msg_2")!.props.enter).toBeUndefined()
   expect(list.children.every((child) => child.props.layout === true)).toBe(true)
+  // The strip is centred in its column and grows with the square: ↩, the list and ★ slide too.
+  const root = draw(model(entries, { arriving: ["msg_3"], canGoBack: true, hasMarks: true }))
+  expect(["back:on", "list", "star:on"].map((key) => byKey(root, key)!.props.layout)).toEqual([true, true, true])
+  const calm = draw(model(entries, { canGoBack: true, hasMarks: true }))
+  expect(["back:on", "list", "star:on"].map((key) => byKey(calm, key)!.props.layout)).toEqual([undefined, undefined, undefined])
+  const empty = draw(model(entries, { arriving: ["msg_3"] }))
+  expect(["back:off", "star:off"].map((key) => byKey(empty, key)!.props.layout)).toEqual([true, true])
   // Anything but an array of ids animates nothing.
   const odd = byKey(draw(model(entries, { arriving: "msg_3" as unknown as string[] })), "list")!
   expect(odd.children.every((child) => child.props.enter === undefined && child.props.layout === undefined)).toBe(true)

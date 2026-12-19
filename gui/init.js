@@ -1101,13 +1101,15 @@ function strip(ui2, x, m, a) {
       keys: LIST_KEYS,
       onKey: (event) => {
         if (typeof event?.keyName === "string") a.key(event.keyName);
-      }
+      },
+      // The strip is centred in its column and grows with a new square: the list, ↩ and ★ slide too.
+      ...move
     },
     rows
   );
-  const back = m.canGoBack ? button(ui2, "back:on", "\u21A9", x.t("back"), false, () => a.back()) : ui2.box({ key: "back:off", w: SQUARE, h: SQUARE });
+  const back = m.canGoBack ? button(ui2, "back:on", "\u21A9", x.t("back"), false, () => a.back(), move) : ui2.box({ key: "back:off", w: SQUARE, h: SQUARE, ...move });
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on");
-  const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter()) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE });
+  const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter(), move) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE, ...move });
   return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
 function stripHeight(entries) {
@@ -1206,10 +1208,10 @@ function compactionLine(ui2, x, item, id, move) {
     [ui2.box({ w: SQUARE - 4, h: 2, radius: 1, fill: "text-muted" })]
   );
 }
-function button(ui2, key, glyph, help, pressed, press) {
+function button(ui2, key, glyph, help, pressed, press, move) {
   const ink = pressed ? "text-strong" : "text-muted";
   return ui2.frame(
-    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", onPress: press },
+    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", ...move, onPress: press },
     [ui2.text(glyph, { size: 12, color: ink })]
   );
 }

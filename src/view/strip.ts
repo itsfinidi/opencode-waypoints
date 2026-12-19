@@ -112,12 +112,14 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
       onKey: (event) => {
         if (typeof event?.keyName === "string") a.key(event.keyName)
       },
+      // The strip is centred in its column and grows with a new square: the list, ↩ and ★ slide too.
+      ...move,
     },
     rows,
   )
-  const back = m.canGoBack ? button(ui, "back:on", "↩", x.t("back"), false, () => a.back()) : ui.box({ key: "back:off", w: SQUARE, h: SQUARE })
+  const back = m.canGoBack ? button(ui, "back:on", "↩", x.t("back"), false, () => a.back(), move) : ui.box({ key: "back:off", w: SQUARE, h: SQUARE, ...move })
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on")
-  const star = m.hasMarks ? button(ui, "star:on", "★", filter, m.onlyMarked, () => a.filter()) : ui.box({ key: "star:off", w: SQUARE, h: SQUARE })
+  const star = m.hasMarks ? button(ui, "star:on", "★", filter, m.onlyMarked, () => a.filter(), move) : ui.box({ key: "star:off", w: SQUARE, h: SQUARE, ...move })
   return ui.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star])
 }
 
@@ -239,10 +241,10 @@ function compactionLine(ui: Ui, x: Texts, item: Compaction, id: string, move: Mo
 }
 
 /** `↩` or `★`: a square of its own that is not a message. */
-function button(ui: Ui, key: string, glyph: string, help: string, pressed: boolean, press: () => void): Node {
+function button(ui: Ui, key: string, glyph: string, help: string, pressed: boolean, press: () => void, move: Move): Node {
   const ink = pressed ? ("text-strong" as const) : ("text-muted" as const)
   return ui.frame(
-    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", onPress: press },
+    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", ...move, onPress: press },
     [ui.text(glyph, { size: 12, color: ink })],
   )
 }
