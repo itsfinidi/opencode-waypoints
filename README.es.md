@@ -130,7 +130,7 @@ Una línea punteada entre dos cuadrados indica dónde empieza un día nuevo, seg
 
 ## Ajustes y comandos
 
-Abre **Ajustes › Waypoints**: el engranaje de la barra superior de la ventana abre los ajustes (**Ctrl+,** en Linux), y **Waypoints** es una página de su columna izquierda. Tiene dos interruptores:
+Abre **Ajustes › Waypoints**: **Ctrl+,** abre los ajustes en Linux (en OpenCode Desktop 2.6.1 también el engranaje de la barra superior de la ventana), y **Waypoints** es una página de su columna izquierda. Tiene dos interruptores:
 
 - **Mostrar la tira de mensajes**
 - **Mostrar el número en cada mensaje** enciende y apaga **↑ #7** bajo las respuestas.

@@ -130,7 +130,7 @@ A dotted line between two squares shows where a new day starts, by this computer
 
 ## Settings and commands
 
-Open **Settings › Waypoints**: the gear in the window's top bar opens Settings (**Ctrl+,** on Linux), and **Waypoints** is a page in its left column. It has two switches:
+Open **Settings › Waypoints**: **Ctrl+,** opens Settings on Linux (in OpenCode Desktop 2.6.1 the gear in the window’s top bar does too), and **Waypoints** is a page in its left column. It has two switches:
 
 - **Show the message strip**
 - **Show the number on each message** turns **↑ #7** under the replies on and off.

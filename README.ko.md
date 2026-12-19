@@ -130,7 +130,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 ## 설정과 명령
 
-**설정 › Waypoints**를 여세요. 창 위쪽 막대의 톱니바퀴로 설정이 열리고(Linux에서는 **Ctrl+,**), **Waypoints**는 왼쪽 열에 있는 페이지입니다. 스위치가 두 개 있습니다.
+**설정 › Waypoints**를 여세요. Linux에서는 **Ctrl+,**로 설정이 열리고(OpenCode Desktop 2.6.1에서는 창 위쪽 막대의 톱니바퀴로도 열립니다), **Waypoints**는 왼쪽 열에 있는 페이지입니다. 스위치가 두 개 있습니다.
 
 - **메시지 스트립 표시**
 - **각 메시지에 번호 표시** 는 응답 아래의 **↑ #7**을 켜고 끕니다.

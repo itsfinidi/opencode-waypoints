@@ -130,7 +130,7 @@ Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, pelo 
 
 ## Configurações e comandos
 
-Abra **Configurações › Waypoints**: a engrenagem na barra superior da janela abre as configurações (**Ctrl+,** no Linux), e **Waypoints** é uma página da coluna da esquerda. Ela tem duas chaves:
+Abra **Configurações › Waypoints**: **Ctrl+,** abre as configurações no Linux (no OpenCode Desktop 2.6.1, a engrenagem na barra superior da janela também), e **Waypoints** é uma página da coluna da esquerda. Ela tem duas chaves:
 
 - **Mostrar a faixa de mensagens**
 - **Mostrar o número em cada mensagem** liga e desliga **↑ #7** embaixo das respostas.

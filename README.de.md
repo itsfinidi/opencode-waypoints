@@ -130,7 +130,7 @@ Eine gepunktete Linie zwischen zwei Quadraten zeigt, wo ein neuer Tag beginnt, n
 
 ## Einstellungen und Befehle
 
-Öffne **Einstellungen › Waypoints**: Das Zahnrad in der oberen Leiste des Fensters öffnet die Einstellungen (**Strg+,** unter Linux), und **Waypoints** ist eine Seite in ihrer linken Spalte. Sie hat zwei Schalter:
+Öffne **Einstellungen › Waypoints**: **Strg+,** öffnet unter Linux die Einstellungen (in OpenCode Desktop 2.6.1 auch das Zahnrad in der oberen Leiste des Fensters), und **Waypoints** ist eine Seite in ihrer linken Spalte. Sie hat zwei Schalter:
 
 - **Nachrichtenleiste anzeigen**
 - **Nummer an jeder Nachricht anzeigen** schaltet **↑ #7** unter den Antworten ein und aus.

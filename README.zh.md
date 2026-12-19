@@ -130,7 +130,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 ## 设置和命令
 
-打开 **设置 › Waypoints**：窗口顶栏中的齿轮会打开设置（在 Linux 上也可按 **Ctrl+,**），**Waypoints** 是左侧栏中的一页。它有两个开关：
+打开 **设置 › Waypoints**：在 Linux 上按 **Ctrl+,** 打开设置（在 OpenCode Desktop 2.6.1 中，窗口顶栏中的齿轮也可以），**Waypoints** 是左侧栏中的一页。它有两个开关：
 
 - **显示消息条**
 - **在每条消息上显示编号** 用于打开或关闭回复下方的 **↑ #7**。

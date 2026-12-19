@@ -130,7 +130,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 ## 設定とコマンド
 
-**設定 › Waypoints** を開きます。ウィンドウ上部のバーにある歯車で設定が開き（Linux では **Ctrl+,**）、**Waypoints** はその左の列にあるページです。スイッチが 2 つあります。
+**設定 › Waypoints** を開きます。Linux では **Ctrl+,** で設定が開き（OpenCode Desktop 2.6.1 ではウィンドウ上部のバーにある歯車でも開きます）、**Waypoints** はその左の列にあるページです。スイッチが 2 つあります。
 
 - **メッセージバーを表示**
 - **各メッセージに番号を表示** で、応答の下の **↑ #7** をオン・オフします。

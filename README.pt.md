@@ -130,7 +130,7 @@ Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, segun
 
 ## Definições e comandos
 
-Abra **Configurações › Waypoints**: a roda dentada na barra superior da janela abre as configurações (**Ctrl+,** em Linux), e **Waypoints** é uma página da coluna da esquerda. Tem dois interruptores:
+Abra **Configurações › Waypoints**: **Ctrl+,** abre as configurações em Linux (no OpenCode Desktop 2.6.1, a roda dentada na barra superior da janela também), e **Waypoints** é uma página da coluna da esquerda. Tem dois interruptores:
 
 - **Mostrar a faixa de mensagens**
 - **Mostrar o número em cada mensagem** liga e desliga **↑ #7** por baixo das respostas.

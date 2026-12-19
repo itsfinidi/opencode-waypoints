@@ -130,7 +130,7 @@ Un trait en pointillé entre deux carrés indique où commence un nouveau jour, 
 
 ## Paramètres et commandes
 
-Ouvrez **Paramètres › Waypoints** : l’engrenage de la barre supérieure de la fenêtre ouvre les paramètres (**Ctrl+,** sous Linux), et **Waypoints** est une page de leur colonne de gauche. Elle contient deux interrupteurs :
+Ouvrez **Paramètres › Waypoints** : **Ctrl+,** ouvre les paramètres sous Linux (dans OpenCode Desktop 2.6.1, l’engrenage de la barre supérieure de la fenêtre aussi), et **Waypoints** est une page de leur colonne de gauche. Elle contient deux interrupteurs :
 
 - **Afficher la bande des messages**
 - **Afficher le numéro sur chaque message** active ou désactive **↑ #7** sous les réponses.
