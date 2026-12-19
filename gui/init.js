@@ -318,6 +318,7 @@ function createFeed(deps) {
   let running = false;
   let again = false;
   let failures = 0;
+  let shown = false;
   let coalesce;
   let retry;
   const listeners = /* @__PURE__ */ new Set();
@@ -348,12 +349,13 @@ function createFeed(deps) {
     stop(retry);
     coalesce = retry = void 0;
   };
-  const fetching = () => state.status === "loading" || state.status === "ready" || state.status === "failed" && state.retryIn === void 0 ? state.sessionID : void 0;
+  const fetching = () => state.status === "loading" || state.status === "ready" || state.status === "failed" && (state.retryIn === void 0 || state.cause === "missing") ? state.sessionID : void 0;
   function reset() {
     generation++;
     stopTimers();
     running = again = false;
     failures = 0;
+    shown = false;
   }
   function load(sessionID) {
     stop(retry);
@@ -371,6 +373,7 @@ function createFeed(deps) {
       if (!live()) return;
       running = false;
       if (read.status === "rejected" && read.reason instanceof SessionGone) {
+        if (!shown) return fail(sessionID, gen, "missing");
         stopTimers();
         again = false;
         return set({ status: "gone", sessionID });
@@ -381,6 +384,7 @@ function createFeed(deps) {
       const answers = answerNumbers(list.value, model.numbers);
       const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
       failures = 0;
+      shown = true;
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
     } catch {

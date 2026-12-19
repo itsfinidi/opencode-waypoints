@@ -66,7 +66,8 @@ const causeOf = (error: unknown, fallback: FailureCause): FailureCause => (error
  * Only one fetch runs at a time: a refresh asked for while one runs fetches once more after it.
  * While a refresh runs a ready state stays shown; a failure hides it and retries with backoff
  * (a refresh while failed waits for that retry), except a session of too many pages, which only
- * a refresh or another `open` reads again; a session that is gone is not asked again.
+ * a refresh or another `open` reads again, and a session its server does not have yet, which a
+ * refresh reads at once. A session that is gone is not asked again.
  */
 export function createFeed(deps: FeedDeps): Feed {
   let state: FeedState = IDLE
@@ -77,6 +78,8 @@ export function createFeed(deps: FeedDeps): Feed {
   let running = false
   let again = false
   let failures = 0
+  /** This generation has shown the session: only then does "not found" mean it is gone. */
+  let shown = false
   let coalesce: { cancel(): void } | undefined
   let retry: { cancel(): void } | undefined
   const listeners = new Set<() => void>()
@@ -112,13 +115,14 @@ export function createFeed(deps: FeedDeps): Feed {
   }
   /** The session a refresh fetches again: not one that waits for its retry, nor one that is gone. */
   const fetching = (): string | undefined =>
-    state.status === "loading" || state.status === "ready" || (state.status === "failed" && state.retryIn === undefined) ? state.sessionID : undefined
+    state.status === "loading" || state.status === "ready" || (state.status === "failed" && (state.retryIn === undefined || state.cause === "missing")) ? state.sessionID : undefined
 
   function reset() {
     generation++
     stopTimers()
     running = again = false
     failures = 0
+    shown = false
   }
 
   function load(sessionID: string) {
@@ -140,6 +144,9 @@ export function createFeed(deps: FeedDeps): Feed {
       running = false
       // Only the session's details may say it is gone; the list failing proves nothing.
       if (read.status === "rejected" && read.reason instanceof SessionGone) {
+        // OpenCode routes a new session before its server has it: until the session has been shown,
+        // "not found" means "not there yet", and the first message's event reads it again.
+        if (!shown) return fail(sessionID, gen, "missing")
         stopTimers()
         again = false
         return set({ status: "gone", sessionID })
@@ -151,6 +158,7 @@ export function createFeed(deps: FeedDeps): Feed {
       // The inbox's prompts are not in the list yet; a mark on one must not be pruned.
       const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== undefined))
       failures = 0
+      shown = true
       set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() })
       if (again && live()) load(sessionID)
     } catch {

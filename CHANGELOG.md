@@ -10,6 +10,8 @@
   reduced motion turned on.
 - In a short window the strip shows fewer squares, so the lines, ↩ and ★
   always fit.
+- A new conversation shows its strip as soon as it has two messages. Before, the
+  strip of a new conversation only appeared after leaving it and coming back.
 - The guides say that Ctrl+, opens Settings: OpenCode Desktop 2.6.4 has no gear
   in the top bar.
 

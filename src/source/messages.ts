@@ -24,7 +24,7 @@ export class SessionGone extends Error {
  * what the server sends. `facts`: the session's details or its inbox failed. `too-many`: more
  * than `MAX_PAGES` pages. `other`: anything else.
  */
-export type FailureCause = "list" | "pages" | "shape" | "facts" | "too-many" | "other"
+export type FailureCause = "list" | "pages" | "shape" | "facts" | "too-many" | "missing" | "other"
 
 /** Reading a session failed for `kind`. */
 export class SourceFailure extends Error {
