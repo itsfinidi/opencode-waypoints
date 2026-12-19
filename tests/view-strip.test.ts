@@ -3,7 +3,7 @@ import type { MarkColor, Marks } from "../src/model/marks"
 import type { Item } from "../src/model/types"
 import { windowItems, type Entry, type Gap } from "../src/model/window"
 import { MARK_HEX } from "../src/view/colors"
-import { strip, type StripActions, type StripModel } from "../src/view/strip"
+import { strip, stripHeight, type StripActions, type StripModel } from "../src/view/strip"
 import { byKey, fakeTexts, fakeUi, node, NOW, walk, type FakeNode } from "./fixtures/ui"
 
 type Waypoint = Extract<Item, { kind: "waypoint" }>
@@ -125,16 +125,44 @@ test("day lines and compaction lines sit between squares with their help", () =>
   expect(byKey(root, "cmp:cmp_2")!.props.help).toBe("Compacting the context…")
 })
 
-test("a line takes the space between two squares, so no square moves for it", () => {
+test("a line has room of its own between two squares", () => {
   const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
   const list = byKey(draw(model(entries)), "list")!
   expect(list.children.map((child) => [child.props.key, child.props.mt ?? 0, child.props.h])).toEqual([
     ["sq:msg_1", 0, 22],
     ["sq:msg_2", 4, 22],
-    ["day:msg_3", 0, 4],
+    ["day:msg_3", 0, 12],
     ["sq:msg_3", 0, 22],
     ["gap:head", 4, 22],
   ])
+})
+
+test("the compaction line is as visible as the day line's dots", () => {
+  const root = draw(model([waypoint(1), { kind: "compaction", id: "cmp_1", created: NOW, status: "completed", reason: "manual" }, waypoint(2)]))
+  const bar = walk(byKey(root, "cmp:cmp_1")!).find(isSolid)!
+  expect(bar.props.fill).toBe("text-muted")
+  expect(bar.props.w).toBe(18)
+})
+
+test("stripHeight counts ↩, ★, squares, spaces and lines", () => {
+  const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
+  // ↩ 22 + 4 + (22 + 4+22 + 12 + 22 + 4+22) + 4 + ★ 22
+  expect(stripHeight(entries)).toBe(160)
+  expect(stripHeight([])).toBe(52)
+  expect(stripHeight([null, 7, { kind: "other" }])).toBe(52)
+})
+
+test("only arriving squares enter animated, and only then do rows animate their place", () => {
+  const entries: Entry[] = [waypoint(1), { kind: "day", id: "msg_2", created: NOW }, waypoint(2), waypoint(3)]
+  const still = byKey(draw(model(entries)), "list")!
+  expect(still.children.every((child) => child.props.enter === undefined && child.props.layout === undefined)).toBe(true)
+  const list = byKey(draw(model(entries, { arriving: ["msg_3"] })), "list")!
+  expect(byKey(list, "sq:msg_3")!.props.enter).toBe("fade slide-up spring:0.4")
+  expect(byKey(list, "sq:msg_2")!.props.enter).toBeUndefined()
+  expect(list.children.every((child) => child.props.layout === true)).toBe(true)
+  // Anything but an array of ids animates nothing.
+  const odd = byKey(draw(model(entries, { arriving: "msg_3" as unknown as string[] })), "list")!
+  expect(odd.children.every((child) => child.props.enter === undefined && child.props.layout === undefined)).toBe(true)
 })
 
 test("back square only after a jump", () => {

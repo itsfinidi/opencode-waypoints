@@ -13,6 +13,10 @@ import type { Ui } from "./ui"
 const SQUARE = 22
 const SPACE = 4
 const RADIUS = 5
+/** Height of a day or compaction line, with room above and below it. */
+export const LINE = 12
+/** How the square of a message just sent comes in. */
+const ENTER = "fade slide-up spring:0.4"
 /** The dots a gap paints for the colours of the marks it hides. */
 const DOTS = 3
 /** The keys the strip's list takes while it has the keyboard. */
@@ -35,6 +39,8 @@ export interface StripModel {
   severalDays: boolean
   /** The number of the message a jump is looking for. */
   seeking?: number
+  /** Messages just sent: their squares come in animated, and the rest make room smoothly. */
+  arriving?: readonly MessageID[]
 }
 
 export interface StripActions {
@@ -54,6 +60,8 @@ export interface StripActions {
 type Node = ReturnType<Ui["box"]>
 type Compaction = Extract<Item, { kind: "compaction" }>
 type Pending = Extract<Item, { kind: "pending" }>
+/** `{ layout: true }` while a square comes in, so every row slides to its place; nothing otherwise. */
+type Move = { layout?: true }
 
 const keyID = (id: unknown, index: number) => (typeof id === "string" && SAFE.test(id) ? id : `-${index}`)
 
@@ -74,6 +82,9 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
     return isColor(value) ? value : undefined
   }
 
+  const arriving = new Set<unknown>(Array.isArray(m.arriving) ? m.arriving : [])
+  // While a square comes in, the others slide to their new places instead of jumping.
+  const move: Move = arriving.size > 0 ? { layout: true } : {}
   const rows: Node[] = []
   // A line takes the space between two squares; two squares in a row keep that space between them.
   let afterSquare = false
@@ -81,11 +92,11 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
     if (typeof value !== "object" || value === null) return
     const entry = value as Entry
     const space = afterSquare ? SPACE : 0
-    if (entry.kind === "waypoint") rows.push(square(ui, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space))
-    else if (entry.kind === "gap") rows.push(gap(ui, x, m, a, entry, keyID(entry.id, index), space))
-    else if (entry.kind === "pending") rows.push(pending(ui, x, entry, keyID(entry.id, index), space))
-    else if (entry.kind === "day") rows.push(dayLine(ui, x, entry, keyID(entry.id, index)))
-    else if (entry.kind === "compaction") rows.push(compactionLine(ui, x, entry, keyID(entry.id, index)))
+    if (entry.kind === "waypoint") rows.push(square(ui, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)))
+    else if (entry.kind === "gap") rows.push(gap(ui, x, m, a, entry, keyID(entry.id, index), space, move))
+    else if (entry.kind === "pending") rows.push(pending(ui, x, entry, keyID(entry.id, index), space, move))
+    else if (entry.kind === "day") rows.push(dayLine(ui, x, entry, keyID(entry.id, index), move))
+    else if (entry.kind === "compaction") rows.push(compactionLine(ui, x, entry, keyID(entry.id, index), move))
     else return
     afterSquare = entry.kind !== "day" && entry.kind !== "compaction"
   })
@@ -110,8 +121,28 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
   return ui.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star])
 }
 
+/**
+ * The height in points the strip takes for these entries: `↩` and `★` with the space around the
+ * list, each square, gap or pending prompt with the space after the one before it, and each line.
+ */
+export function stripHeight(entries: readonly unknown[]): number {
+  let height = SQUARE + SPACE + SPACE + SQUARE
+  let afterSquare = false
+  for (const value of Array.isArray(entries) ? entries : []) {
+    const kind = typeof value === "object" && value !== null ? (value as { kind?: unknown }).kind : undefined
+    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
+      height += (afterSquare ? SPACE : 0) + SQUARE
+      afterSquare = true
+    } else if (kind === "day" || kind === "compaction") {
+      height += LINE
+      afterSquare = false
+    }
+  }
+  return height
+}
+
 /** A message the user sent: its number, filled with its mark's colour if it has one. */
-function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, key: string, space: number): Node {
+function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, key: string, space: number, move: Move, arriving: boolean): Node {
   const active = m.activeID === item.id
   const seeking = m.seeking === item.number
   // The fills: a mark's colour, the selected fill for the message being read, or the quiet one.
@@ -138,6 +169,8 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...(m.cursorID === item.id ? { outline: "border-focus" as const, outlineWidth: 2 } : {}),
       ...(seeking ? { loop: "blink:0.9:0.4" } : {}),
+      ...move,
+      ...(arriving ? { enter: ENTER } : {}),
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0),
     },
@@ -146,7 +179,7 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
 }
 
 /** A run of hidden messages: "…", or a dot for each colour marked in it, with a line for a day or a compaction it hides. */
-function gap(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Gap, id: string, space: number): Node {
+function gap(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Gap, id: string, space: number, move: Move): Node {
   const hides = item.hides
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor).slice(0, DOTS)
   const help = gapHelp(x, item, m.severalDays)
@@ -169,38 +202,39 @@ function gap(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Gap, id: st
       label: help,
       help,
       helpSide: "left",
+      ...move,
       onPress: () => a.page(item.target),
     },
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...(hides.days > 0 ? [ui.box({ pin: { top: 2, left: 5 } }, [dotted(ui, SQUARE - 10)])] : []),
-      ...(hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "border-strong" })] : []),
+      ...(hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "text-muted" })] : []),
     ],
   )
 }
 
 /** A prompt still in the inbox: a quiet square with no number that does nothing. */
-function pending(ui: Ui, x: Texts, item: Pending, id: string, space: number): Node {
+function pending(ui: Ui, x: Texts, item: Pending, id: string, space: number, move: Move): Node {
   const help = x.t(item.delivery === "steer" ? "square.pending.steer" : "square.pending.queue")
   return ui.box(
-    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...(space ? { mt: space } : {}), radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left" },
+    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...(space ? { mt: space } : {}), radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left", ...move },
     [ui.text("…", { size: 12, color: "text-weak" })],
   )
 }
 
 /** The start of a new day, in the space between two squares, with its date in the help. */
-function dayLine(ui: Ui, x: Texts, item: Day, id: string): Node {
+function dayLine(ui: Ui, x: Texts, item: Day, id: string, move: Move): Node {
   const help = dayHelp(x, item)
-  return ui.box({ key: `day:${id}`, w: SQUARE, h: SPACE, center: true, label: help, help, helpSide: "left" }, [dotted(ui, SQUARE)])
+  return ui.box({ key: `day:${id}`, w: SQUARE, h: LINE, center: true, label: help, help, helpSide: "left", ...move }, [dotted(ui, SQUARE)])
 }
 
 /** A compaction between the two squares where it happened; dimmed while it runs. */
-function compactionLine(ui: Ui, x: Texts, item: Compaction, id: string): Node {
+function compactionLine(ui: Ui, x: Texts, item: Compaction, id: string, move: Move): Node {
   const help = compactionHelp(x, item)
   return ui.box(
-    { key: `cmp:${id}`, w: SQUARE, h: SPACE, center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), label: help, help, helpSide: "left" },
-    [ui.box({ w: SQUARE - 6, h: 2, radius: 1, fill: "border-strong" })],
+    { key: `cmp:${id}`, w: SQUARE, h: LINE, center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), label: help, help, helpSide: "left", ...move },
+    [ui.box({ w: SQUARE - 4, h: 2, radius: 1, fill: "text-muted" })],
   )
 }
 

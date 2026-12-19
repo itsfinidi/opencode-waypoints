@@ -1060,6 +1060,8 @@ function compactionHelp(x, item) {
 var SQUARE = 22;
 var SPACE = 4;
 var RADIUS = 5;
+var LINE = 12;
+var ENTER = "fade slide-up spring:0.4";
 var DOTS = 3;
 var LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End", "Enter"];
 var SAFE = /^[A-Za-z0-9_-]+$/;
@@ -1073,17 +1075,19 @@ function strip(ui2, x, m, a) {
     const value = Object.prototype.hasOwnProperty.call(marks, id) ? marks[id] : void 0;
     return isColor2(value) ? value : void 0;
   };
+  const arriving = new Set(Array.isArray(m.arriving) ? m.arriving : []);
+  const move = arriving.size > 0 ? { layout: true } : {};
   const rows = [];
   let afterSquare = false;
   entries.forEach((value, index) => {
     if (typeof value !== "object" || value === null) return;
     const entry = value;
     const space = afterSquare ? SPACE : 0;
-    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space));
-    else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space));
-    else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space));
-    else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index)));
-    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, entry, keyID(entry.id, index)));
+    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
+    else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index), move));
+    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, entry, keyID(entry.id, index), move));
     else return;
     afterSquare = entry.kind !== "day" && entry.kind !== "compaction";
   });
@@ -1106,7 +1110,7 @@ function strip(ui2, x, m, a) {
   const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter()) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE });
   return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
-function square(ui2, x, m, a, item, mark, key, space) {
+function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
@@ -1128,13 +1132,15 @@ function square(ui2, x, m, a, item, mark, key, space) {
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
       ...seeking ? { loop: "blink:0.9:0.4" } : {},
+      ...move,
+      ...arriving ? { enter: ENTER } : {},
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
     [ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })]
   );
 }
-function gap(ui2, x, m, a, item, id, space) {
+function gap(ui2, x, m, a, item, id, space, move) {
   const hides = item.hides;
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor2).slice(0, DOTS);
   const help = gapHelp(x, item, m.severalDays);
@@ -1156,32 +1162,33 @@ function gap(ui2, x, m, a, item, id, space) {
       label: help,
       help,
       helpSide: "left",
+      ...move,
       onPress: () => a.page(item.target)
     },
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, SQUARE - 10)])] : [],
-      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "border-strong" })] : []
+      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "text-muted" })] : []
     ]
   );
 }
-function pending(ui2, x, item, id, space) {
+function pending(ui2, x, item, id, space, move) {
   const help = x.t(item.delivery === "steer" ? "square.pending.steer" : "square.pending.queue");
   return ui2.box(
-    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left" },
+    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left", ...move },
     [ui2.text("\u2026", { size: 12, color: "text-weak" })]
   );
 }
-function dayLine(ui2, x, item, id) {
+function dayLine(ui2, x, item, id, move) {
   const help = dayHelp(x, item);
-  return ui2.box({ key: `day:${id}`, w: SQUARE, h: SPACE, center: true, label: help, help, helpSide: "left" }, [dotted(ui2, SQUARE)]);
+  return ui2.box({ key: `day:${id}`, w: SQUARE, h: LINE, center: true, label: help, help, helpSide: "left", ...move }, [dotted(ui2, SQUARE)]);
 }
-function compactionLine(ui2, x, item, id) {
+function compactionLine(ui2, x, item, id, move) {
   const help = compactionHelp(x, item);
   return ui2.box(
-    { key: `cmp:${id}`, w: SQUARE, h: SPACE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, label: help, help, helpSide: "left" },
-    [ui2.box({ w: SQUARE - 6, h: 2, radius: 1, fill: "border-strong" })]
+    { key: `cmp:${id}`, w: SQUARE, h: LINE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, label: help, help, helpSide: "left", ...move },
+    [ui2.box({ w: SQUARE - 4, h: 2, radius: 1, fill: "text-muted" })]
   );
 }
 function button(ui2, key, glyph, help, pressed, press) {
