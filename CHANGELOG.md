@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.2](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.3.2) — Works in sessions with long replies
+
+- Waypoints no longer disappears in a session whose replies are very large, such
+  as many long tool outputs. It read every reply of the session and went past
+  the memory OpenCode Desktop gives each plugin. Once that happened, the strip,
+  "↑ #7" and the menu rows were gone in every session until the app restarted.
+  It now reads only your messages and the compactions, a few at a time, and
+  keeps only what the strip shows. Your messages with pasted images no longer
+  weigh on it either.
+- "↑ #7" under a reply and the square of the message being read come from the
+  part of the conversation the app has loaded. A reply whose message is not
+  loaded yet shows no number until it is.
+- The mark colours in a message's menu appear once the session's list is
+  complete, and only on your messages and queued prompts. "Remove mark" is
+  always there for a message that has a mark.
+
+### Compatibility
+
+Linux, OpenCode Desktop 2.6.6, disposable profile and sample sessions answered
+by a fake model: `node dev/check.mjs` ran its checks inside the real app, and a
+session of 250 replies of 150 KB each, which made 0.3.1 run out of memory, shows
+its strip. Not checked: everything listed for 0.3.0.
+
 ## [0.3.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.3.1) — More room around the lines, and new messages arrive
 
 - The dotted line of a new day and the line of a compaction have room of their

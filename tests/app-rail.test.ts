@@ -32,14 +32,15 @@ beforeEach(() => {
   vi.mocked(messages.fetchAll).mockClear()
 })
 
-/** A window showing `SESSION` with `count` exchanges, loaded. */
-async function shown(count: number, data: unknown = rootSession(SESSION)) {
+/** A window showing `SESSION` with `count` exchanges, its list and (unless `loaded` is false) its whole conversation loaded. */
+async function shown(count: number, data: unknown = rootSession(SESSION), loaded = true) {
   const fake = fakeCtx()
   fake.server.put("local", SESSION, { data, messages: transcript(count), inbox: [] })
   fake.server.put("local", OTHER, { data: rootSession(OTHER), messages: transcript(5), inbox: [] })
   fake.route(session(SESSION))
   startWindow(fake.ctx, fake.host)
   await fake.clock.flush()
+  if (loaded) fake.loadTranscript(SESSION, transcript(count))
   return fake
 }
 
@@ -168,6 +169,20 @@ test("active message is a map lookup", async () => {
   fake.read(msgID(2999, "a"))
   expect(fake.server.paths.length).toBe(before)
   expect(byKey(draw(fake)!, square(2999))!.props.selected).toBe(true)
+})
+
+test("reading a reply selects its question once the app has loaded both", async () => {
+  const fake = await shown(30, rootSession(SESSION), false)
+  const selected = () => walk(draw(fake)!).filter((each) => each.props.selected === true).map((each) => each.props.key)
+  fake.read(msgID(15, "a"))
+  // Which question reply 15 answers is not known yet: nothing is selected rather than a guess.
+  expect(selected()).toEqual([])
+  // The app loads the conversation from question 15 on: the strip follows without another read.
+  fake.loadTranscript(SESSION, transcript(30).slice(3 * 14))
+  expect(selected()).toEqual([square(15)])
+  // The app drops what is far from the screen: reply 15 has no known question again.
+  fake.loadTranscript(SESSION, transcript(30).slice(3 * 14 + 1))
+  expect(selected()).toEqual([])
 })
 
 test("focus does not follow while hovering", async () => {
@@ -301,6 +316,7 @@ test("a short column drops slots until ↩, squares, lines and ★ fit", async (
   fake.route(session(SESSION))
   startWindow(fake.ctx, fake.host)
   await fake.clock.flush()
+  fake.loadTranscript(SESSION, messages)
   fake.read(msgID(5, "a"))
   const tall = byKey(draw(fake)!, "list")!.children.map((child) => child.props.key as string)
   expect(tall.some((key) => key.startsWith("cmp:")) && tall.some((key) => key.startsWith("day:"))).toBe(true)

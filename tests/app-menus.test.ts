@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { problems } from "../src/app/guard"
 import { startWindow } from "../src/app/window"
 import { markKey } from "../src/model/marks"
-import { childSession, msgID, rootSession, transcript } from "./fixtures/api"
+import { childSession, inboxItem, msgID, rootSession, transcript } from "./fixtures/api"
 import { fakeCtx, session } from "./fixtures/ctx"
 import { node } from "./fixtures/ui"
 
@@ -66,13 +66,39 @@ test("menu absent on a reply", async () => {
   expect(numberRow(fake, msgID(2), "user", OTHER)).toBeNull()
 })
 
-test("menu shows no number before the list is complete", async () => {
+test("menu shows no number and no colour before the list is complete", async () => {
   const fake = opened()
   expect(numberRow(fake, msgID(2))).toBeNull()
-  // Marking needs no number.
-  expect(rows(fake, msgID(2))).toHaveLength(5)
+  // A mark the complete list would not keep would be pruned without a word: none is offered yet.
+  expect(rows(fake, msgID(2))).toEqual([])
   await fake.clock.flush()
   expect(numberRow(fake, msgID(2))!.content).toBe("Message #2")
+  expect(rows(fake, msgID(2))).toHaveLength(5)
+})
+
+test("menu offers no colour on a message the list does not keep, but a mark on it can still be removed", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  // The app may show a shell command or a note as the user's: it is not a question of the list.
+  const note = msgID(2, "s")
+  expect(rows(fake, note)).toEqual([])
+  row(fake, "Mark red").run(note, context(note))
+  expect(book(fake)[HERE]).toBeUndefined()
+  // A mark already there (an older version placed it) can always be taken off.
+  fake.store.Value("marks", {}).Set({ version: 1, sessions: { [HERE]: { [note]: "red" } } })
+  expect(rows(fake, note)).toEqual([["Remove mark", true]])
+  row(fake, "Remove mark").run(note, context(note))
+  expect(book(fake)[HERE]).toBeUndefined()
+})
+
+test("menu offers colours on a queued prompt", async () => {
+  const fake = fakeCtx()
+  const queued = msgID(9, "q")
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [inboxItem(queued, SESSION)] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(rows(fake, queued)).toHaveLength(5)
 })
 
 test("menu marks without a number in a child session", async () => {

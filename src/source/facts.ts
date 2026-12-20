@@ -1,5 +1,5 @@
-import type { MessageID, ModelInput, PendingInput } from "../model/types"
-import { safeID, shape, toCompactionInput, toPendingInput, toUserInput } from "./messages"
+import type { CompactionInput, MessageID, ModelInput, PendingInput, UserInput } from "../model/types"
+import { safeID, shape, toPendingInput } from "./messages"
 
 /** What numbering depends on besides the message list. */
 export interface SessionFacts {
@@ -34,11 +34,11 @@ export function readFacts(session: unknown, inbox: unknown): SessionFacts | unde
   return facts
 }
 
-/** What the model needs, from the complete list (oldest first) and the session's facts. */
-export function modelInput(messages: readonly unknown[], facts: SessionFacts): ModelInput {
+/** What the model needs, from the complete lists of questions and compactions (oldest first) and the session's facts. */
+export function modelInput(users: readonly UserInput[], compactions: readonly CompactionInput[], facts: SessionFacts): ModelInput {
   const input: ModelInput = {
-    users: messages.map(toUserInput).filter((user) => user !== undefined),
-    compactions: messages.map(toCompactionInput).filter((compaction) => compaction !== undefined),
+    users: [...users],
+    compactions: [...compactions],
     pending: facts.pending,
     child: facts.child,
   }

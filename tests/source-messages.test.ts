@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { answerNumbers, Cancelled, fetchAll, isGone, MAX_PAGES, PAGE_LIMIT, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
+import { Cancelled, fetchAll, isGone, maxPages, PAGE_LIMITS, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
 import { assistant, compaction, gone, idle, inboxItem, messageServer, msgID, system, transcript, unreachable, user } from "./fixtures/api"
 
 const SESSION = "ses_sample0000000000000000"
@@ -8,46 +8,85 @@ const ids = (list: readonly unknown[]) => list.map((message) => (message as { id
 const page = (data: readonly unknown[], next?: string) => ({ ok: true, status: 200, json: { data, cursor: next === undefined ? { previous: "p" } : { next, previous: "p" } } })
 
 test("fetchAll walks every page oldest first", async () => {
-  const all = transcript(150)
+  // 45 questions: 3 pages.
+  const all = transcript(45)
   const server = messageServer(SESSION, () => all)
-  const list = await fetchAll(server.request, SESSION, running)
+  const list = await fetchAll(server.request, SESSION, running, "user")
   expect(server.paths).toHaveLength(3)
-  expect(server.paths[0]).toBe(`/api/session/${SESSION}/message?limit=${PAGE_LIMIT}`)
-  expect(ids(list)).toEqual(ids(all))
+  expect(server.paths[0]).toBe(`/api/session/${SESSION}/message?limit=${PAGE_LIMITS.user}&type=user`)
+  expect(ids(list)).toEqual(ids(all.filter((message) => message.type === "user")))
+})
+
+test("fetchAll asks for one type of message on every page, and gets only that type", async () => {
+  // 45 exchanges: 135 messages, 45 of them questions, in 3 pages of questions.
+  const all = transcript(45)
+  const server = messageServer(SESSION, () => all)
+  const list = await fetchAll(server.request, SESSION, running, "user")
+  expect(server.paths).toHaveLength(3)
+  for (const path of server.paths) expect(path).toMatch(new RegExp(`^/api/session/${SESSION}/message\\?limit=${PAGE_LIMITS.user}&type=user(&cursor=[^&]+)?$`))
+  expect(ids(list)).toEqual(ids(all.filter((message) => message.type === "user")))
+  const compactions = await fetchAll(messageServer(SESSION, () => [...all, compaction(msgID(46, "c"), 1797999999999)]).request, SESSION, running, "compaction")
+  expect(ids(compactions)).toEqual([msgID(46, "c")])
+})
+
+test("fetchAll keeps of each page only what the model reads", async () => {
+  // A question can carry a pasted image inline: hundreds of kilobytes the strip never needs.
+  const heavy = user(msgID(1), 5, "Sample question", { files: [{ type: "file", mime: "image/png", source: { type: "inline" }, data: "x".repeat(1_000_000) }] })
+  const list = await fetchAll(async () => page([heavy]), SESSION, running, "user")
+  expect(list).toEqual([{ id: msgID(1), created: 5, text: "Sample question", files: 1 }])
+  // What the model cannot read is not kept.
+  expect(await fetchAll(async () => page([user("bad id!", 1), user(msgID(2), 2)]), SESSION, running, "user")).toEqual([{ id: msgID(2), created: 2, text: "Sample question", files: 0 }])
+  expect(await fetchAll(async () => page([compaction(msgID(3, "c"), 3, "completed", "auto")]), SESSION, running, "compaction")).toEqual([{ id: msgID(3, "c"), created: 3, status: "completed", reason: "auto" }])
+})
+
+test("questions come in small pages, compactions in large ones", async () => {
+  // 20 questions with an image each stay far below what the app lets a plugin hold.
+  expect(PAGE_LIMITS).toEqual({ user: 20, compaction: 200 })
+  const server = messageServer(SESSION, () => transcript(45))
+  await fetchAll(server.request, SESSION, running, "user")
+  expect(server.paths).toHaveLength(3)
+  for (const path of server.paths) expect(path).toContain("?limit=20&type=user")
+  await fetchAll(server.request, SESSION, running, "compaction")
+  expect(server.paths.at(-1)).toBe(`/api/session/${SESSION}/message?limit=200&type=compaction`)
+})
+
+test("a session may have 20000 questions before it is too long", async () => {
+  expect(maxPages("user")).toBe(1000)
+  expect(maxPages("compaction")).toBe(100)
 })
 
 test("fetchAll rejects a repeated cursor", async () => {
   let call = 0
   const request: Request = async () => page([user(msgID(++call), call)], "same")
-  await expect(fetchAll(request, SESSION, running)).rejects.toThrow(/cursor/i)
+  await expect(fetchAll(request, SESSION, running, "user")).rejects.toThrow(/cursor/i)
 })
 
 test("fetchAll rejects a failed page", async () => {
-  const all = transcript(150)
+  const all = transcript(450)
   const server = messageServer(SESSION, () => all)
   const request: Request = async (path) => (path.includes("cursor=") ? unreachable(path) : server.request(path))
-  const failure = fetchAll(request, SESSION, running)
+  const failure = fetchAll(request, SESSION, running, "user")
   await expect(failure).rejects.toThrow(/lookup address/)
   await expect(failure).rejects.not.toBeInstanceOf(SessionGone)
 })
 
 test("fetchAll rejects a first page that fails without being a 404", async () => {
   const request: Request = async (path) => unreachable(path)
-  await expect(fetchAll(request, SESSION, running)).rejects.not.toBeInstanceOf(SessionGone)
-  await expect(fetchAll(async () => ({ ok: false, status: 500, error: "boom" }), SESSION, running)).rejects.not.toBeInstanceOf(SessionGone)
+  await expect(fetchAll(request, SESSION, running, "user")).rejects.not.toBeInstanceOf(SessionGone)
+  await expect(fetchAll(async () => ({ ok: false, status: 500, error: "boom" }), SESSION, running, "user")).rejects.not.toBeInstanceOf(SessionGone)
 })
 
 test("fetchAll rejects a page that is not a list", async () => {
-  await expect(fetchAll(async () => ({ ok: true, status: 200, json: { data: "x" } }), SESSION, running)).rejects.toThrow()
-  await expect(fetchAll(async () => ({ ok: true, status: 200 }), SESSION, running)).rejects.toThrow()
-  await expect(fetchAll(async () => page([user(msgID(1), 1)], 7 as unknown as string), SESSION, running)).rejects.toThrow(/cursor/i)
+  await expect(fetchAll(async () => ({ ok: true, status: 200, json: { data: "x" } }), SESSION, running, "user")).rejects.toThrow()
+  await expect(fetchAll(async () => ({ ok: true, status: 200 }), SESSION, running, "user")).rejects.toThrow()
+  await expect(fetchAll(async () => page([user(msgID(1), 1)], 7 as unknown as string), SESSION, running, "user")).rejects.toThrow(/cursor/i)
 })
 
-test("fetchAll rejects more than MAX_PAGES pages", async () => {
+test("fetchAll rejects more pages than maxPages", async () => {
   let call = 0
   const request: Request = async () => (call++, page([user(msgID(call), call)], `c${call}`))
-  await expect(fetchAll(request, SESSION, running)).rejects.toThrow(/pages/)
-  expect(call).toBe(MAX_PAGES)
+  await expect(fetchAll(request, SESSION, running, "user")).rejects.toThrow(/pages/)
+  expect(call).toBe(maxPages("user"))
 })
 
 test("fetchAll stops when cancelled", async () => {
@@ -59,9 +98,9 @@ test("fetchAll stops when cancelled", async () => {
     cancelled = true
     return answer
   }
-  await expect(fetchAll(request, SESSION, () => cancelled)).rejects.toBeInstanceOf(Cancelled)
+  await expect(fetchAll(request, SESSION, () => cancelled, "user")).rejects.toBeInstanceOf(Cancelled)
   expect(server.paths).toHaveLength(1)
-  await expect(fetchAll(server.request, SESSION, () => true)).rejects.toBeInstanceOf(Cancelled)
+  await expect(fetchAll(server.request, SESSION, () => true, "user")).rejects.toBeInstanceOf(Cancelled)
   expect(server.paths).toHaveLength(1)
 })
 
@@ -69,17 +108,17 @@ test("fetchAll never decides that a session is gone: a 404 on the list is a plai
   // Only the session's own details may say it is gone; a missing or renamed list route must not.
   const server = messageServer(SESSION, () => transcript(3))
   for (const request of [server.request, async () => ({ ok: false, status: 404 }), async (path: string) => ({ ok: false, status: 0, error: `GET ${path}: Not Found: http status: 404` })] as Request[]) {
-    const failure = fetchAll(request, request === server.request ? "ses_other00000000000000000" : SESSION, running)
+    const failure = fetchAll(request, request === server.request ? "ses_other00000000000000000" : SESSION, running, "user")
     await expect(failure).rejects.toThrow()
     await expect(failure).rejects.not.toBeInstanceOf(SessionGone)
   }
 })
 
 test("fetchAll treats a 404 after the first page as a failure, not as a gone session", async () => {
-  const all = transcript(150)
+  const all = transcript(450)
   const server = messageServer(SESSION, () => all)
   const request: Request = async (path) => (path.includes("cursor=") ? gone(path, SESSION) : server.request(path))
-  const failure = fetchAll(request, SESSION, running)
+  const failure = fetchAll(request, SESSION, running, "user")
   await expect(failure).rejects.toThrow()
   await expect(failure).rejects.not.toBeInstanceOf(SessionGone)
 })
@@ -87,15 +126,15 @@ test("fetchAll treats a 404 after the first page as a failure, not as a gone ses
 test("fetchAll encodes the id and cursor", async () => {
   const paths: string[] = []
   const request: Request = async (path) => (paths.push(path), paths.length === 1 ? page([user(msgID(2), 2)], "a+b/c=") : page([user(msgID(1), 1)]))
-  const list = await fetchAll(request, "ses odd/id", running)
-  expect(paths).toEqual([`/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMIT}`, `/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMIT}&cursor=a%2Bb%2Fc%3D`])
+  const list = await fetchAll(request, "ses odd/id", running, "user")
+  expect(paths).toEqual([`/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMITS.user}&type=user`, `/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMITS.user}&type=user&cursor=a%2Bb%2Fc%3D`])
   expect(ids(list)).toEqual([msgID(1), msgID(2)])
 })
 
 test("fetchAll ends on an empty page without a cursor", async () => {
   let call = 0
   const pages = [page([user(msgID(2), 2), user(msgID(1), 1)], "a"), page([])]
-  const list = await fetchAll(async () => pages[call++]!, SESSION, running)
+  const list = await fetchAll(async () => pages[call++]!, SESSION, running, "user")
   expect(ids(list)).toEqual([msgID(1), msgID(2)])
   expect(call).toBe(2)
 })
@@ -103,14 +142,14 @@ test("fetchAll ends on an empty page without a cursor", async () => {
 test("fetchAll rejects an empty page that carries a cursor: the list would be partial", async () => {
   let call = 0
   const pages = [page([user(msgID(3), 3), user(msgID(2), 2)], "a"), page([], "b"), page([user(msgID(1), 1)])]
-  await expect(fetchAll(async () => pages[call++]!, SESSION, running)).rejects.toThrow(/empty/i)
+  await expect(fetchAll(async () => pages[call++]!, SESSION, running, "user")).rejects.toThrow(/empty/i)
   expect(call).toBe(2)
 })
 
 test("fetchAll drops duplicate ids across pages", async () => {
   let call = 0
   const pages = [page([user(msgID(3), 3), user(msgID(2), 2)], "a"), page([user(msgID(2), 2), user(msgID(1), 1)])]
-  const list = await fetchAll(async () => pages[call++]!, SESSION, running)
+  const list = await fetchAll(async () => pages[call++]!, SESSION, running, "user")
   expect(ids(list)).toEqual([msgID(1), msgID(2), msgID(3)])
 })
 
@@ -168,18 +207,4 @@ test("toCompactionInput reads a compaction and ignores anything else", () => {
 test("toPendingInput reads a queued inbox prompt", () => {
   expect(toPendingInput(inboxItem(msgID(1), SESSION, "Sample queued"))).toEqual({ id: msgID(1), delivery: "queue", text: "Sample queued" })
   expect(toPendingInput({ ...inboxItem(msgID(2), SESSION), type: "compaction" })).toBeUndefined()
-})
-
-test("answerNumbers maps each reply to the question before it", () => {
-  const list = [assistant("a0", 0), user("u1", 1), assistant("a1", 2), idle("i1", 3), assistant("a2", 4), compaction("c1", 5), user("u2", 6), assistant("a3", 7)]
-  const numbers = new Map([["u1", 1], ["u2", 2]])
-  expect(answerNumbers(list, numbers)).toEqual(new Map([["a1", 1], ["a2", 1], ["a3", 2]]))
-})
-
-test("answerNumbers never carries a number past a question without one", () => {
-  const list = [user("u1", 1), assistant("a1", 2), user("u2", 3), assistant("a2", 4)]
-  expect(answerNumbers(list, new Map([["u1", 1]]))).toEqual(new Map([["a1", 1]]))
-  const unsafe = [user("u1", 1), assistant("a1", 2), user('x"]{}', 3), assistant("a2", 4)]
-  expect(answerNumbers(unsafe, new Map([["u1", 1]]))).toEqual(new Map([["a1", 1]]))
-  expect(answerNumbers([null, 7, assistant("a1", 1)], new Map())).toEqual(new Map())
 })

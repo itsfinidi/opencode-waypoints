@@ -325,6 +325,23 @@ export function fakeCtx(options: FakeOptions = {}) {
         messageIDs.map((messageId) => ({ id: messageId, messageId, role: "user", text: "", timestamp: 0, steps: 0, completed: true })),
       )
     },
+    /**
+     * The app loads these messages of a session (oldest first, as the server lists them) and says
+     * so with `Timeline.Changed`. As OpenCode Desktop 2.6.6 does: a turn per question, and a turn per
+     * reply under the id of the reply's first message; the other messages make no turn.
+     */
+    loadTranscript(sessionID: string, list: readonly { id: string; type: string }[]) {
+      const loaded: { id: string; messageId: string; role: string; text: string; timestamp: number; steps: number; completed: boolean }[] = []
+      let replying = false
+      for (const message of list) {
+        if (message.type === "user") replying = false
+        if (message.type !== "user" && (message.type !== "assistant" || replying)) continue
+        if (message.type === "assistant") replying = true
+        loaded.push({ id: message.id, messageId: message.id, role: message.type, text: "", timestamp: 0, steps: 1, completed: true })
+      }
+      turns.set(sessionID, loaded)
+      ;(services.Timeline as { Changed: ReturnType<typeof fakeSignal> }).Changed.emit()
+    },
     /** What the slot `id` draws now. */
     render(id: string, props: Record<string, unknown>) {
       const slot = slots.find((each) => each.id === id)

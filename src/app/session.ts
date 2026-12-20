@@ -26,8 +26,6 @@ export interface Shown {
   /** The session's key in the marks book. */
   key: string
   model: Model
-  /** The number each reply answers, by the reply's id. */
-  answers: ReadonlyMap<MessageID, number>
 }
 
 /** The routed session's complete list; undefined while it is loading, failing, or another session's. */
@@ -35,7 +33,7 @@ export function shownList(feed: Feed, session: SessionTracker): Shown | undefine
   const state = feed.state()
   const current = session.current()
   if (state.status !== "ready" || current === undefined || state.sessionID !== current.id) return undefined
-  return { sessionID: state.sessionID, key: markKey(current.server, current.id), model: state.model, answers: state.answers }
+  return { sessionID: state.sessionID, key: markKey(current.server, current.id), model: state.model }
 }
 
 /** The server events after which the list may have changed. The text and step stream is not among them. */

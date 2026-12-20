@@ -96,8 +96,8 @@ const cursorID = (cursor: string) => (JSON.parse(Buffer.from(cursor, "base64url"
 
 /**
  * Serves `GET /api/session/<sessionID>/message` the way the server does: newest first, pages of
- * at most `limit` (more than 200 is refused), an opaque cursor, no `next` on the last page.
- * Any other path answers as a missing session.
+ * at most `limit` (more than 200 is refused), only the messages of `type` when it is given, an
+ * opaque cursor, no `next` on the last page. Any other path answers as a missing session.
  */
 export function messageServer(sessionID: string, messages: () => readonly Message[]) {
   const paths: string[] = []
@@ -108,7 +108,10 @@ export function messageServer(sessionID: string, messages: () => readonly Messag
     const query = new URLSearchParams(match[2])
     const limit = Number(query.get("limit") ?? 50)
     if (limit > 200) return { ok: false, status: 0, error: `GET ${path}: Expected a value less than or equal to 200: http status: 400` }
-    const newestFirst = messages().toReversed()
+    const type = query.get("type")
+    const newestFirst = messages()
+      .filter((message) => type === null || message.type === type)
+      .toReversed()
     const cursor = query.get("cursor")
     const start = cursor === null ? 0 : newestFirst.findIndex((message) => message.id === cursorID(cursor)) + 1
     const data = newestFirst.slice(start, start + limit)

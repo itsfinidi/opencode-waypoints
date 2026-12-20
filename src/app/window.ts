@@ -11,6 +11,7 @@ import { guard } from "./guard"
 import { createMarkStore, keepMarks } from "./marks"
 import { addMenus } from "./menus"
 import { addRail, type Rail } from "./rail"
+import { trackReplies } from "./replies"
 import { serverRequest, sessionFacts, trackSession } from "./session"
 import { addSettingsPage } from "./settings"
 
@@ -57,6 +58,7 @@ export function startWindow(ctx: WindowContext, host: Host): void {
         now: () => Date.now(),
       })
       const session = trackSession(ctx, feed)
+      const replies = trackReplies(ctx, session)
       const marks = createMarkStore(store)
       // Marks are pruned against the list of the session shown, under its own server's key.
       keepMarks(feed, marks, (sessionID) => {
@@ -66,8 +68,8 @@ export function startWindow(ctx: WindowContext, host: Host): void {
       // Each part on its own: one that fails is left out and `diagnose` names it.
       const parts = createParts()
       let rail: Rail | undefined
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay })))
-      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store }))
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })))
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies }))
       addMenus(ctx, { ui: host.ui, feed, session, marks, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }))

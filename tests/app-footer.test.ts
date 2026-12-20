@@ -1,18 +1,19 @@
 import { expect, test } from "vitest"
 import { startWindow } from "../src/app/window"
-import { childSession, msgID, rootSession, transcript, unreachable } from "./fixtures/api"
+import { assistant, childSession, msgID, rootSession, transcript, unreachable } from "./fixtures/api"
 import { fakeCtx, session } from "./fixtures/ctx"
 import { node } from "./fixtures/ui"
 
 const SESSION = "ses_sampleA000000000000000"
 const OTHER = "ses_sampleB000000000000000"
 
-/** A window showing `SESSION`, started; `flush` lets its list arrive. */
-function opened(data: unknown = rootSession(SESSION)) {
+/** A window showing `SESSION`, started, with the whole conversation loaded; `flush` lets its list arrive. */
+function opened(data: unknown = rootSession(SESSION), loaded = true, messages = transcript(3)) {
   const fake = fakeCtx()
-  fake.server.put("local", SESSION, { data, messages: transcript(3), inbox: [] })
+  fake.server.put("local", SESSION, { data, messages, inbox: [] })
   fake.route(session(SESSION))
   startWindow(fake.ctx, fake.host)
+  if (loaded) fake.loadTranscript(SESSION, messages)
   return fake
 }
 
@@ -30,6 +31,34 @@ test("footer shows the question's number under a reply", async () => {
   expect(footer(fake, msgID(2))).toBeNull()
   expect(footer(fake, "msg_not_in_the_list")).toBeNull()
   expect(footer(fake, msgID(2, "a"), OTHER)).toBeNull()
+})
+
+test("footer reads the question from the conversation the app has loaded, and follows it", async () => {
+  const fake = opened(rootSession(SESSION), false)
+  await fake.clock.flush()
+  // The list is complete, but the app has not loaded the conversation: no number is guessed.
+  expect(footer(fake, msgID(2, "a"))).toBeNull()
+  fake.loadTranscript(SESSION, transcript(3))
+  expect(footer(fake, msgID(2, "a"))!.content).toBe("↑ #2")
+})
+
+test("footer gives no number to a reply whose question is not loaded", async () => {
+  const fake = opened(rootSession(SESSION), false)
+  await fake.clock.flush()
+  // The app loaded the end of the session first: it starts with reply 2.
+  fake.loadTranscript(SESSION, transcript(3).slice(4))
+  expect(footer(fake, msgID(2, "a"))).toBeNull()
+  expect(footer(fake, msgID(3, "a"))!.content).toBe("↑ #3")
+})
+
+test("footer has no number for a later step of a reply: the app shows the footer under the first", async () => {
+  const list = transcript(3)
+  // Reply 2 took two steps: a tool call, then its text.
+  list.splice(5, 0, assistant(msgID(2, "b"), 1797521845340))
+  const fake = opened(rootSession(SESSION), true, list)
+  await fake.clock.flush()
+  expect(footer(fake, msgID(2, "a"))!.content).toBe("↑ #2")
+  expect(footer(fake, msgID(2, "b"))).toBeNull()
 })
 
 test("footer hidden when numbers are off", async () => {
@@ -65,6 +94,7 @@ test("footer hidden after a switch until the new session's list arrives", async 
   fake.server.put("local", OTHER, { data: rootSession(OTHER), messages: transcript(3), inbox: [] })
   await fake.clock.flush()
   fake.route(session(OTHER))
+  fake.loadTranscript(OTHER, transcript(3))
   expect(footer(fake, msgID(2, "a"))).toBeNull()
   expect(footer(fake, msgID(2, "a"), OTHER)).toBeNull()
   await fake.clock.flush()
