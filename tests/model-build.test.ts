@@ -107,6 +107,12 @@ test("displayText wins over text in the preview", () => {
   expect(model.items[0]).toMatchObject({ preview: "/review" })
 })
 
+test("the reply limit keeps regional indicators in pairs, including consecutive flags", () => {
+  expect(preview("x".repeat(198) + "🇪🇸more", 199)).toBe("x".repeat(198) + "…")
+  expect(preview("x".repeat(197) + "🇪🇸🇯🇵more", 199)).toBe("x".repeat(197) + "🇪🇸…")
+  expect(preview("x".repeat(196) + "🇪🇸🇯🇵more", 199)).toBe("x".repeat(196) + "🇪🇸…")
+})
+
 test("shorter previews keep a joined emoji intact at the cut", () => {
   expect(preview("abc👩‍👧def", 4)).toBe("abc…")
   expect(preview("abc👩‍👧", 6)).toBe("abc👩‍👧")

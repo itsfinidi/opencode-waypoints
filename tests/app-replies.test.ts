@@ -50,6 +50,18 @@ test("loaded text wins, notifies on a text-only change and never caches unfinish
   expect(replies.previewOf(msgID(1))).toBe("Done")
 })
 
+test("a reply reassigned to another question invalidates the historical association", () => {
+  const { load, replies } = setup()
+  load(pair(1))
+  load([])
+  load([pair(2)[0], pair(1, "Reassigned")[1]])
+  expect(replies.questionOf(msgID(1, "a"))).toBe(msgID(2))
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+  expect(replies.previewOf(msgID(2))).toBe("Reassigned")
+  load([])
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+})
+
 test("a missing or malformed reply cannot reuse an old preview", () => {
   const { load, replies } = setup()
   load(pair(1))
@@ -69,6 +81,49 @@ test.each(["session.revert.staged", "session.revert.cleared", "session.revert.co
   fake.events.emit({ type, data: { sessionID: "one" } })
   expect(replies.previewOf(msgID(1))).toBeUndefined()
   expect(replies.previewOf(msgID(2))).toBeUndefined()
+  // Changed can fire again while the old transcript is still being displayed.
+  load(pair(2))
+  expect(replies.previewOf(msgID(2))).toBeUndefined()
+  load([])
+  expect(replies.previewOf(msgID(2))).toBeUndefined()
+  load(pair(2))
+  expect(replies.previewOf(msgID(2))).toBeUndefined()
+  load([pair(2)[0], { ...pair(2, "New reply")[1], messageId: msgID(2, "b") }])
+  expect(replies.previewOf(msgID(2))).toBe("New reply")
+  load([])
+  expect(replies.previewOf(msgID(2))).toBe("New reply")
+})
+
+test("a late snapshot of an unloaded reply cannot repopulate history after undo", () => {
+  const { fake, load, replies } = setup()
+  load(pair(1))
+  load([])
+  fake.events.emit({ type: "session.revert.staged", data: { sessionID: "one" } })
+  load(pair(1))
+  load([])
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+})
+
+test("paging the start of the old timeline is not evidence that undo has reached the end", () => {
+  const { fake, load, replies } = setup()
+  load(pair(2))
+  fake.events.emit({ type: "session.revert.staged", data: { sessionID: "one" } })
+  load([...pair(1), ...pair(2)])
+  load([])
+  expect(replies.previewOf(msgID(2))).toBeUndefined()
+})
+
+test("undo and redo can show the surviving and restored replies once the timeline changes", () => {
+  const { fake, load, replies } = setup()
+  const both = [...pair(1), ...pair(2)]
+  load(both)
+  fake.events.emit({ type: "session.revert.staged", data: { sessionID: "one" } })
+  load(pair(1))
+  expect(replies.previewOf(msgID(1))).toBe("Answer 1")
+  expect(replies.previewOf(msgID(2))).toBeUndefined()
+  fake.events.emit({ type: "session.revert.cleared", data: { sessionID: "one" } })
+  load(both)
+  expect(replies.previewOf(msgID(2))).toBe("Answer 2")
 })
 
 test.each([session("two"), session("one", "remote")])("routing to %o forgets historical previews", (next) => {
@@ -77,5 +132,25 @@ test.each([session("two"), session("one", "remote")])("routing to %o forgets his
   load([])
   expect(replies.previewOf(msgID(1))).toBe("Answer 1")
   fake.route(next)
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+})
+
+test("a server switch cannot adopt the previous server's still loaded timeline", () => {
+  const { fake, load, replies } = setup()
+  load(pair(1, "Local"))
+  fake.route(session("one", "remote"))
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+  expect(replies.questionOf(msgID(1, "a"))).toBeUndefined()
+  load(pair(1, "Local"))
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+  fake.route(null)
+  fake.route(session("one", "remote"))
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+  load([])
+  expect(replies.previewOf(msgID(1))).toBeUndefined()
+  load(pair(1, "Remote"))
+  expect(replies.previewOf(msgID(1))).toBe("Remote")
+  fake.route(null)
+  fake.route(session("one"))
   expect(replies.previewOf(msgID(1))).toBeUndefined()
 })

@@ -14,6 +14,12 @@ test("only the first nonblank assistant text is used and the ellipsis fits insid
   expect(previews.get("q")?.text).toBe("Hi " + "😀".repeat(196) + "…")
 })
 
+test("a reply assigned to two questions in one snapshot gives neither a preview nor a number", () => {
+  const { previews, questions } = readTurns([turn("one", "user"), turn("a", "assistant"), turn("two", "user"), turn("a", "assistant")])
+  expect(previews.size).toBe(0)
+  expect(questions.size).toBe(0)
+})
+
 test("questionsOfReplies maps each reply to the question before it", () => {
   const turns = [turn(msgID(1), "user"), turn(msgID(1, "a"), "assistant"), turn(msgID(2), "user"), turn(msgID(2, "a"), "assistant")]
   expect(questionsOfReplies(turns)).toEqual(

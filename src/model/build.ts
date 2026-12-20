@@ -10,8 +10,8 @@ const EMPTY: Model = { items: [], count: 0, numbers: new Map() }
  * points and then stepped back to a place between two characters. The engine has no
  * segmenter, so the cut follows a few rules: it counts code points (never half of a
  * surrogate pair) and never falls before a combining mark, a variation selector or a skin
- * tone, nor on either side of a zero-width joiner. When no such place is left, it cuts at
- * the limit.
+ * tone, between the two indicators of a flag, or on either side of a zero-width joiner.
+ * When no such place is left, it cuts at the limit.
  */
 export function preview(text: string, limit = PREVIEW_MAX): string {
   // Stop as soon as the cut is known. A loaded reply can be much longer than its preview.
@@ -29,14 +29,26 @@ export function preview(text: string, limit = PREVIEW_MAX): string {
   }
   if (points.length <= limit) return points.join("")
   let cut = limit
-  while (cut > 0 && !cutsCleanly(points[cut - 1], points[cut])) cut--
+  while (cut > 0 && !cutsCleanly(points, cut)) cut--
   return `${points.slice(0, cut || limit).join("").trimEnd()}…`
 }
 
 const ZWJ = "\u200D"
 
+const regional = (point: string | undefined) => {
+  const code = point?.codePointAt(0) ?? 0
+  return code >= 0x1f1e6 && code <= 0x1f1ff
+}
+
 /** Whether a cut between two code points leaves both characters whole. */
-const cutsCleanly = (before: string | undefined, after: string | undefined) => !joins(after) && before !== ZWJ
+function cutsCleanly(points: readonly string[], cut: number) {
+  if (joins(points[cut]) || points[cut - 1] === ZWJ) return false
+  if (!regional(points[cut])) return true
+  // Consecutive regional indicators pair from the start of the run.
+  let start = cut
+  while (regional(points[start - 1])) start--
+  return (cut - start) % 2 === 0
+}
 
 /** Whether a code point belongs to the character before it. */
 const joins = (point: string | undefined) => {

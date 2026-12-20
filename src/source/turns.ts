@@ -14,8 +14,9 @@ import { safeID, shape } from "./messages"
 export function readTurns(turns: unknown) {
   const questions = new Map<MessageID, MessageID>()
   const loaded = new Set<MessageID>()
-  const previews = new Map<MessageID, { text: string; completed: boolean }>()
-  const result = { questions, loaded, previews }
+  const conflicts = new Set<MessageID>()
+  const previews = new Map<MessageID, { reply: MessageID; text: string; completed: boolean }>()
+  const result = { questions, loaded, previews, conflicts }
   if (!Array.isArray(turns)) return result
   let question: MessageID | undefined
   for (const item of turns) {
@@ -25,12 +26,19 @@ export function readTurns(turns: unknown) {
       if (question !== undefined) loaded.add(question)
     } else if (value?.role === "assistant") {
       const reply = safeID(value.messageId)
-      if (reply === undefined || question === undefined) continue
+      if (reply === undefined || question === undefined || conflicts.has(reply)) continue
+      const previous = questions.get(reply)
+      if (previous !== undefined && previous !== question) {
+        conflicts.add(reply)
+        questions.delete(reply)
+        if (previews.get(previous)?.reply === reply) previews.delete(previous)
+        continue
+      }
       questions.set(reply, question)
       if (previews.has(question) || typeof value.text !== "string") continue
       // Leave room for the ellipsis within the 200-character budget.
       const text = preview(value.text, 199)
-      if (text) previews.set(question, { text, completed: value.completed === true })
+      if (text) previews.set(question, { reply, text, completed: value.completed === true })
     }
   }
   return result

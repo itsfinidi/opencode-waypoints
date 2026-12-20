@@ -241,11 +241,21 @@ function preview(text, limit = PREVIEW_MAX) {
   }
   if (points.length <= limit) return points.join("");
   let cut = limit;
-  while (cut > 0 && !cutsCleanly(points[cut - 1], points[cut])) cut--;
+  while (cut > 0 && !cutsCleanly(points, cut)) cut--;
   return `${points.slice(0, cut || limit).join("").trimEnd()}\u2026`;
 }
 var ZWJ = "\u200D";
-var cutsCleanly = (before, after) => !joins(after) && before !== ZWJ;
+var regional = (point) => {
+  const code = point?.codePointAt(0) ?? 0;
+  return code >= 127462 && code <= 127487;
+};
+function cutsCleanly(points, cut) {
+  if (joins(points[cut]) || points[cut - 1] === ZWJ) return false;
+  if (!regional(points[cut])) return true;
+  let start = cut;
+  while (regional(points[start - 1])) start--;
+  return (cut - start) % 2 === 0;
+}
 var joins = (point) => {
   const code = point?.codePointAt(0) ?? 0;
   return code >= 768 && code <= 879 || code >= 6832 && code <= 6911 || code >= 8400 && code <= 8447 || code >= 65056 && code <= 65071 || code === 8205 || code === 65038 || code === 65039 || code >= 127995 && code <= 127999;
@@ -1639,8 +1649,9 @@ function addRail(ctx, deps) {
 function readTurns(turns) {
   const questions = /* @__PURE__ */ new Map();
   const loaded = /* @__PURE__ */ new Set();
+  const conflicts = /* @__PURE__ */ new Set();
   const previews = /* @__PURE__ */ new Map();
-  const result = { questions, loaded, previews };
+  const result = { questions, loaded, previews, conflicts };
   if (!Array.isArray(turns)) return result;
   let question;
   for (const item of turns) {
@@ -1650,11 +1661,18 @@ function readTurns(turns) {
       if (question !== void 0) loaded.add(question);
     } else if (value?.role === "assistant") {
       const reply = safeID(value.messageId);
-      if (reply === void 0 || question === void 0) continue;
+      if (reply === void 0 || question === void 0 || conflicts.has(reply)) continue;
+      const previous = questions.get(reply);
+      if (previous !== void 0 && previous !== question) {
+        conflicts.add(reply);
+        questions.delete(reply);
+        if (previews.get(previous)?.reply === reply) previews.delete(previous);
+        continue;
+      }
       questions.set(reply, question);
       if (previews.has(question) || typeof value.text !== "string") continue;
       const text = preview(value.text, 199);
-      if (text) previews.set(question, { text, completed: value.completed === true });
+      if (text) previews.set(question, { reply, text, completed: value.completed === true });
     }
   }
   return result;
@@ -1666,24 +1684,39 @@ function trackReplies(ctx, session) {
   let pairs = /* @__PURE__ */ new Map();
   let visible = /* @__PURE__ */ new Map();
   const history = /* @__PURE__ */ new Map();
+  const owners = /* @__PURE__ */ new Map();
+  let lastReply;
+  let beforeRevert;
   const listeners = [];
   const timeline = guard("replies.timeline", () => ctx.GetService("Timeline"), void 0);
   function notify() {
     for (const listener of listeners) guard("replies.listener", listener, void 0);
   }
   function read() {
-    const sessionID = session.current()?.id;
-    const turns = sessionID && timeline ? guard("replies.turns", () => timeline.Turns(sessionID), void 0) : void 0;
-    const { questions, loaded, previews } = readTurns(turns);
-    for (const id of loaded) history.delete(id);
+    const route = session.current();
+    let turns = route && timeline ? guard("replies.turns", () => timeline.Turns(route.id), void 0) : void 0;
+    if (route) {
+      const owner = owners.get(route.id);
+      if (owner !== void 0 && owner !== route.server && !(Array.isArray(turns) && turns.length === 0)) {
+        owners.set(route.id, null);
+        turns = void 0;
+      } else owners.set(route.id, route.server);
+    }
+    const { questions, loaded, previews, conflicts } = readTurns(turns);
+    for (const id of questions.keys()) lastReply = id;
+    if (beforeRevert !== void 0 && lastReply === beforeRevert) previews.clear();
+    else beforeRevert = void 0;
+    for (const [id, { reply }] of history) {
+      if (loaded.has(id) || questions.has(reply) || conflicts.has(reply)) history.delete(id);
+    }
     const next = /* @__PURE__ */ new Map();
     for (const [id, entry] of previews) {
       next.set(id, entry.text);
       if (!entry.completed) continue;
-      history.set(id, entry.text);
+      history.set(id, entry);
       if (history.size > 100) history.delete(history.keys().next().value);
     }
-    for (const [id, text] of history) next.set(id, text);
+    for (const [id, entry] of history) next.set(id, entry.text);
     if (same(pairs, questions) && same(visible, next)) return;
     pairs = questions;
     visible = next;
@@ -1691,10 +1724,12 @@ function trackReplies(ctx, session) {
   }
   guard("replies.changed", () => timeline?.Changed.Connect(() => guard("replies.changed", read, void 0)), void 0);
   session.onChange(() => {
+    lastReply = beforeRevert = void 0;
     history.clear();
     read();
   });
   session.onRevert(() => {
+    beforeRevert = lastReply;
     history.clear();
     visible.clear();
     notify();
