@@ -792,6 +792,10 @@ function addMenus(ctx, deps) {
       )
     });
   });
+  const keeps = (target) => {
+    const state = feed.state();
+    return state.status === "ready" && state.sessionID === session.current()?.id && state.existing.has(target.id);
+  };
   const targetOf = (messageId, context) => {
     const message = shape(context);
     const current = session.current();
@@ -804,7 +808,7 @@ function addMenus(ctx, deps) {
     "menu.mark",
     () => {
       const target = targetOf(messageId, context);
-      if (target) marks.set(target.key, target.id, color);
+      if (target && (color === void 0 || keeps(target))) marks.set(target.key, target.id, color);
     },
     void 0
   );
@@ -818,7 +822,14 @@ function addMenus(ctx, deps) {
             id: `mark.${color}`,
             title: i18n.T(`menu.mark.${color}`),
             order,
-            when: (id, context) => guard("menu.when", () => targetOf(id, context) !== void 0, false),
+            when: (id, context) => guard(
+              "menu.when",
+              () => {
+                const target = targetOf(id, context);
+                return target !== void 0 && keeps(target);
+              },
+              false
+            ),
             // The colour the message already has is shown, disabled.
             enabled: (id, context) => guard(
               "menu.when",

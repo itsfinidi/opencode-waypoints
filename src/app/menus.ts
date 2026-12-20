@@ -49,7 +49,15 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
     })
   })
 
-  // Marking needs no number, only the routed session's key: it works in a subagent's session too.
+  /**
+   * Marking needs no number, only the routed session's key: it works in a subagent's session too.
+   * A colour is offered only on a message the complete list keeps (a question or a queued prompt):
+   * marks are pruned against that list, and a mark it does not keep would go without a word.
+   */
+  const keeps = (target: Target) => {
+    const state = feed.state()
+    return state.status === "ready" && state.sessionID === session.current()?.id && state.existing.has(target.id)
+  }
   const targetOf = (messageId: unknown, context: unknown): Target | undefined => {
     const message = shape(context)
     const current = session.current()
@@ -63,7 +71,8 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
       "menu.mark",
       () => {
         const target = targetOf(messageId, context)
-        if (target) marks.set(target.key, target.id, color)
+        // Removing is always allowed; a colour only where the mark will be kept.
+        if (target && (color === undefined || keeps(target))) marks.set(target.key, target.id, color)
       },
       undefined,
     )
@@ -78,7 +87,15 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
             id: `mark.${color}`,
             title: i18n.T(`menu.mark.${color}`),
             order,
-            when: (id, context) => guard("menu.when", () => targetOf(id, context) !== undefined, false),
+            when: (id, context) =>
+              guard(
+                "menu.when",
+                () => {
+                  const target = targetOf(id, context)
+                  return target !== undefined && keeps(target)
+                },
+                false,
+              ),
             // The colour the message already has is shown, disabled.
             enabled: (id, context) =>
               guard(
