@@ -105,7 +105,7 @@ Open a session where you sent at least two messages. The strip is a narrow colum
 
 - **Jump:** Click a square. The conversation goes to that message, even when it is far back in history that was not loaded yet. The square blinks while Waypoints looks for the message; if it cannot be reached within a few seconds, a short notice says so.
 - **Go back:** After a jump, a **↩** square appears at the top of the strip. It takes you back to the start of the message you were reading, not to the exact place on the screen. It remembers the last 20 jumps of each session until you close the window.
-- **Preview:** Rest the pointer on a square to see, as plain text, the message number, its time and the start of your message, with its attachments on a second line.
+- **Preview:** Hover over a square to see the number, time, start of your message and attachment count. The card also shows the start of the reply if OpenCode has loaded it or Waypoints still has the excerpt in memory. For older messages you may need to jump there first.
 - **Keyboard:** Run **Waypoints: go to the strip** from the command palette. Then use the arrow keys, **Home** and **End** to move between squares and **Enter** to jump. Waypoints draws its own ring around the square the keyboard is on.
 
 ### Numbers

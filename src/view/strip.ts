@@ -1,6 +1,7 @@
 // The strip of numbered squares, as OpenCode 2.6's `ui` nodes. A pure function of its model:
 // what to show and what the app does on a press come in, nodes go out. Nothing here keeps
 // state, reads the clock or calls the app; the handlers only call `StripActions`.
+import { formatTime } from "../dates"
 import type { Day } from "../model/days"
 import type { MarkColor, Marks } from "../model/marks"
 import type { Item, MessageID } from "../model/types"
@@ -27,6 +28,8 @@ const SAFE = /^[A-Za-z0-9_-]+$/
 export interface StripModel {
   /** What to draw, already cut to the window: squares, gaps, day and compaction lines, pending prompts. */
   entries: readonly Entry[]
+  previews: ReadonlyMap<MessageID, string>
+  previewID?: MessageID
   /** The message being read. */
   activeID?: MessageID
   /** The square the keyboard is on. The app draws no focus ring, so the strip draws one. */
@@ -53,6 +56,7 @@ export interface StripActions {
   filter(): void
   /** The pointer came into the strip or left it. */
   hover(inside: boolean): void
+  previewHover(id: MessageID, inside: boolean): void
   /** One of the list's keys was pressed while it had the keyboard. */
   key(name: string): void
 }
@@ -143,6 +147,30 @@ export function stripHeight(entries: readonly unknown[]): number {
   return height
 }
 
+/** The app positions and dismisses the card. Only the text nodes see message content. */
+function previewCard(ui: Ui, x: Texts, item: Waypoint, reply: string | undefined): Node {
+  const width = 320
+  const line = { w: width, size: 13, lineHeight: 18, wrap: true, dir: "auto" as const }
+  const label = { size: 12, weight: "semibold" as const }
+  const time = formatTime(x.date, item.created, x.now())
+  const parts = [
+    ui.row({ gap: 8, align: "center" }, [
+      ui.text(`${x.t("preview.user")} · #${x.number(item.number)}`, { ...label, color: "status-info" }),
+      ...(time ? [ui.text(time, { size: 11, tabular: true, color: "text-muted" })] : []),
+    ]),
+  ]
+  if (item.preview) parts.push(ui.text(item.preview, { ...line, weight: "medium", color: "text-strong", maxLines: 3 }))
+  if (item.files > 0) parts.push(ui.text(x.t("preview.attachments", { count: item.files }), { size: 12, color: "text-muted" }))
+  if (reply) {
+    parts.push(
+      ui.box({ w: width, h: 1, mt: 4, mb: 4, fill: "border-base" }),
+      ui.text(x.t("preview.reply"), { ...label, color: "status-success" }),
+      ui.text(reply, { ...line, maxLines: 4, color: "text-base" }),
+    )
+  }
+  return ui.col({ gap: 5, pad: 5 }, parts)
+}
+
 /** A message the user sent: its number, filled with its mark's colour if it has one. */
 function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, key: string, space: number, move: Move, arriving: boolean): Node {
   const active = m.activeID === item.id
@@ -154,6 +182,10 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       ? { selected: true, border: "border-strong" as const, hover: "surface-selected" as const }
       : { fill: "surface-1" as const, border: "border-base" as const, hover: "surface-hover" as const }
   const ink = mark ? ui.hex(MARK_HEX[mark].text) : active ? ("text-strong" as const) : ("text-muted" as const)
+  const number = ui.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })
+  const tip = !seeking && ui.tooltip
+    ? ui.tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: m.previewID === item.id }, [number, previewCard(ui, x, item, m.previews.get(item.id))])
+    : undefined
   return ui.frame(
     {
       key,
@@ -165,8 +197,9 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       role: "button",
       focusable: true,
       label: x.t("square.label", { number: x.number(item.number) }),
-      help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item),
-      helpSide: "left",
+      ...(tip
+        ? { onHover: (event: UiEvent) => a.previewHover(item.id, event?.entered === true) }
+        : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" as const }),
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...(m.cursorID === item.id ? { outline: "border-focus" as const, outlineWidth: 2 } : {}),
@@ -176,7 +209,7 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0),
     },
-    [ui.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })],
+    [tip ?? number],
   )
 }
 

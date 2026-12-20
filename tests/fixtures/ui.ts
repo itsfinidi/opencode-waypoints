@@ -5,7 +5,7 @@ import type { Texts } from "../../src/view/texts"
 import type { Ui } from "../../src/view/ui"
 
 export interface FakeNode {
-  type: "box" | "col" | "row" | "frame" | "text" | "switch" | "settingsRow" | "settingsList"
+  type: "box" | "col" | "row" | "frame" | "tooltip" | "text" | "switch" | "settingsRow" | "settingsList"
   props: Record<string, any>
   children: FakeNode[]
   /** A text node's content. */
@@ -19,6 +19,7 @@ export function fakeUi(): Ui {
     col: container("col"),
     row: container("row"),
     frame: container("frame"),
+    tooltip: container("tooltip"),
     text: (content: string | number, props: Record<string, any> = {}) => ({ type: "text", props, children: [], content: String(content) }),
     hex: (color: string) => color,
     switch: (props: Record<string, any>) => ({ type: "switch", props, children: [] }),

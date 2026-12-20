@@ -105,7 +105,7 @@ Apri una sessione in cui hai inviato almeno due messaggi. La striscia è una col
 
 - **Saltare:** fai clic su un quadrato. La conversazione va a quel messaggio, anche quando si trova molto indietro, in una parte della cronologia non ancora caricata. Il quadrato lampeggia mentre Waypoints cerca il messaggio; se non riesce a raggiungerlo in pochi secondi, un breve avviso lo dice.
 - **Tornare indietro:** dopo un salto, in cima alla striscia compare un quadrato **↩**. Ti riporta all’inizio del messaggio che stavi leggendo, non al punto esatto dello schermo. Ricorda gli ultimi 20 salti di ogni sessione finché non chiudi la finestra.
-- **Anteprima:** tieni il puntatore su un quadrato per vedere, come testo semplice, il numero del messaggio, l’ora e l’inizio del tuo messaggio, con gli allegati su una seconda riga.
+- **Anteprima:** passa il puntatore su un quadrato per vedere il numero, l’ora, l’inizio del tuo messaggio e il numero di allegati. La scheda mostra anche l’inizio della risposta se OpenCode l’ha caricata o se Waypoints conserva ancora l’estratto in memoria. Per i messaggi più vecchi potresti dover prima saltare al messaggio.
 - **Tastiera:** esegui **Waypoints: vai alla striscia** dalla palette dei comandi. Poi usa i tasti freccia, **Home** e **Fine** per spostarti tra i quadrati e **Invio** per saltare. Waypoints disegna un proprio anello intorno al quadrato su cui si trova la tastiera.
 
 ### Numeri

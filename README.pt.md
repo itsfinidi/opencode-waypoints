@@ -105,7 +105,7 @@ Abra uma sessão em que tenha enviado pelo menos duas mensagens. A faixa é uma 
 
 - **Saltar:** clique num quadrado. A conversa vai para essa mensagem, mesmo quando está muito para trás, numa parte do histórico ainda não carregada. O quadrado pisca enquanto o Waypoints procura a mensagem; se não a conseguir alcançar em poucos segundos, um aviso breve di-lo.
 - **Voltar:** depois de um salto, aparece um quadrado **↩** no topo da faixa. Leva-o de volta ao início da mensagem que estava a ler, não ao ponto exato do ecrã. Guarda os últimos 20 saltos de cada sessão até fechar a janela.
-- **Pré-visualização:** deixe o ponteiro sobre um quadrado para ver, em texto simples, o número da mensagem, a hora e o início da sua mensagem, com os anexos numa segunda linha.
+- **Pré-visualização:** passe o ponteiro sobre um quadrado para ver o número, a hora, o início da sua mensagem e o número de anexos. O cartão também mostra o início da resposta se o OpenCode a tiver carregado ou se o Waypoints ainda guardar o excerto em memória. Nas mensagens mais antigas, poderá ter de ir primeiro à mensagem.
 - **Teclado:** execute **Waypoints: ir para a faixa** na paleta de comandos. Depois use as teclas de seta, **Home** e **End** para passar de um quadrado a outro e **Enter** para saltar. O Waypoints desenha o seu próprio anel à volta do quadrado em que está o teclado.
 
 ### Números

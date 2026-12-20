@@ -105,7 +105,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 - **Springen:** Klicke auf ein Quadrat. Die Unterhaltung geht zu dieser Nachricht, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Das Quadrat blinkt, während Waypoints die Nachricht sucht; ist sie nach ein paar Sekunden nicht erreicht, sagt das ein kurzer Hinweis.
 - **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich zum Anfang der Nachricht zurück, die du gelesen hast, nicht an die genaue Stelle auf dem Bildschirm. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
-- **Vorschau:** Halte den Zeiger über ein Quadrat, um als einfachen Text die Nummer der Nachricht, ihre Uhrzeit und den Anfang deiner Nachricht zu sehen, mit ihren Anhängen in einer zweiten Zeile.
+- **Vorschau:** Halte den Zeiger über ein Quadrat, um Nummer, Uhrzeit, Anfang deiner Nachricht und Anzahl der Anhänge zu sehen. Die Karte zeigt auch den Anfang der Antwort, wenn OpenCode sie geladen hat oder Waypoints den Auszug noch im Speicher hat. Bei älteren Nachrichten musst du eventuell zuerst zur Nachricht springen.
 - **Tastatur:** Führe **Waypoints: zur Leiste gehen** in der Befehlspalette aus. Dann wechselst du mit den Pfeiltasten, **Pos1** und **Ende** zwischen den Quadraten und springst mit **Enter**. Waypoints zeichnet selbst einen Ring um das Quadrat, auf dem die Tastatur steht.
 
 ### Nummern

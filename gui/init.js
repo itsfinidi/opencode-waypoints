@@ -1145,11 +1145,35 @@ function stripHeight(entries) {
   }
   return height;
 }
+function previewCard(ui2, x, item, reply) {
+  const width = 320;
+  const line = { w: width, size: 13, lineHeight: 18, wrap: true, dir: "auto" };
+  const label = { size: 12, weight: "semibold" };
+  const time = formatTime(x.date, item.created, x.now());
+  const parts = [
+    ui2.row({ gap: 8, align: "center" }, [
+      ui2.text(`${x.t("preview.user")} \xB7 #${x.number(item.number)}`, { ...label, color: "status-info" }),
+      ...time ? [ui2.text(time, { size: 11, tabular: true, color: "text-muted" })] : []
+    ])
+  ];
+  if (item.preview) parts.push(ui2.text(item.preview, { ...line, weight: "medium", color: "text-strong", maxLines: 3 }));
+  if (item.files > 0) parts.push(ui2.text(x.t("preview.attachments", { count: item.files }), { size: 12, color: "text-muted" }));
+  if (reply) {
+    parts.push(
+      ui2.box({ w: width, h: 1, mt: 4, mb: 4, fill: "border-base" }),
+      ui2.text(x.t("preview.reply"), { ...label, color: "status-success" }),
+      ui2.text(reply, { ...line, maxLines: 4, color: "text-base" })
+    );
+  }
+  return ui2.col({ gap: 5, pad: 5 }, parts);
+}
 function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
+  const number = ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink });
+  const tip = !seeking && ui2.tooltip ? ui2.tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: m.previewID === item.id }, [number, previewCard(ui2, x, item, m.previews.get(item.id))]) : void 0;
   return ui2.frame(
     {
       key,
@@ -1161,8 +1185,7 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       role: "button",
       focusable: true,
       label: x.t("square.label", { number: x.number(item.number) }),
-      help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item),
-      helpSide: "left",
+      ...tip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" },
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
@@ -1172,7 +1195,7 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
-    [ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })]
+    [tip ?? number]
   );
 }
 function gap(ui2, x, m, a, item, id, space, move) {
@@ -1345,6 +1368,7 @@ function addRail(ctx, deps) {
   let rawActive;
   let activeUser;
   let hovering = false;
+  let previewID;
   let pinned;
   let cursor;
   let onlyMarked = false;
@@ -1413,6 +1437,7 @@ function addRail(ctx, deps) {
     jumper.cancel();
     stopArrival();
     known = void 0;
+    previewID = void 0;
     sent = void 0;
     lookup = activeUser = pinned = cursor = void 0;
     onlyMarked = false;
@@ -1436,7 +1461,10 @@ function addRail(ctx, deps) {
       void 0
     )
   );
-  replies.onChange(() => guard("rail.replies", follow, void 0));
+  replies.onChange(() => guard("rail.replies", () => {
+    follow();
+    fire();
+  }, void 0));
   rawActive = guard("rail.active", () => timeline.ActiveMessage() ?? void 0, void 0);
   marks.onChange(fire);
   guard("rail.settings", () => settingsValue(store).Changed.Connect(() => fire()), void 0);
@@ -1506,7 +1534,15 @@ function addRail(ctx, deps) {
     hover: (inside) => guard("rail.hover", () => {
       hovering = inside;
       if (inside) return;
+      previewID = void 0;
       pinned = void 0;
+      fire();
+    }, void 0),
+    // Redraw even when the reading position stays put: Desktop needs a fresh tree
+    // to show the rich tooltip. A late leave must not close the next square's card.
+    previewHover: (id, inside) => guard("rail.preview", () => {
+      if (!inside && previewID !== id) return;
+      previewID = inside ? id : void 0;
       fire();
     }, void 0),
     key: (name) => guard("rail.key", () => key(name), void 0)
@@ -1531,12 +1567,20 @@ function addRail(ctx, deps) {
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
+    if (previewID && !keys.has(previewID)) previewID = void 0;
+    const previews = /* @__PURE__ */ new Map();
+    for (const id of keys.keys()) {
+      const text = replies.previewOf(id);
+      if (text) previews.set(id, text);
+    }
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
       texts,
       {
         entries,
+        previews,
+        ...previewID ? { previewID } : {},
         ...activeUser !== void 0 ? { activeID: activeUser } : {},
         ...cursor !== void 0 ? { cursorID: cursor } : {},
         marks: book,

@@ -105,7 +105,7 @@ Abre una sesión en la que hayas enviado al menos dos mensajes. La tira es una c
 
 - **Saltar:** Pulsa un cuadrado. La conversación va a ese mensaje, aunque esté muy atrás en un historial que aún no se había cargado. El cuadrado parpadea mientras Waypoints busca el mensaje; si no lo alcanza en unos segundos, un aviso breve lo dice.
 - **Volver:** Tras un salto aparece un cuadrado **↩** al principio de la tira. Te devuelve al inicio del mensaje que estabas leyendo, no al punto exacto de la pantalla. Recuerda los últimos 20 saltos de cada sesión hasta que cierras la ventana.
-- **Vista previa:** Deja el puntero sobre un cuadrado para ver, en texto simple, el número del mensaje, su hora y el principio de tu mensaje, con sus adjuntos en una segunda línea.
+- **Vista previa:** Pasa el puntero por un cuadrado para ver el número, la hora, el principio de tu mensaje y cuántos adjuntos tiene. La tarjeta también muestra el inicio de la respuesta si OpenCode la tiene cargada o Waypoints conserva el extracto en memoria. En mensajes antiguos quizá tengas que saltar primero al mensaje.
 - **Teclado:** Ejecuta **Waypoints: ir a la tira** desde la paleta de comandos. Después usa las flechas, **Inicio** y **Fin** para moverte entre cuadrados y **Enter** para saltar. Waypoints dibuja su propio aro alrededor del cuadrado en el que está el teclado.
 
 ### Números

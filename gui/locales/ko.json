@@ -40,6 +40,8 @@
   "menu.number": "메시지 #{{number}}",
   "preview.attachments.one": "첨부 파일 {{count}}개",
   "preview.attachments.other": "첨부 파일 {{count}}개",
+  "preview.reply": "어시스턴트",
+  "preview.user": "나",
   "rail.label": "내 메시지",
   "settings.numbers": "각 메시지에 번호 표시",
   "settings.rail": "메시지 스트립 표시",

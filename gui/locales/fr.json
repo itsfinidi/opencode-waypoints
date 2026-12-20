@@ -40,6 +40,8 @@
   "menu.number": "Message #{{number}}",
   "preview.attachments.one": "{{count}} pièce jointe",
   "preview.attachments.other": "{{count}} pièces jointes",
+  "preview.reply": "Assistant",
+  "preview.user": "Vous",
   "rail.label": "Vos messages",
   "settings.numbers": "Afficher le numéro sur chaque message",
   "settings.rail": "Afficher la bande des messages",

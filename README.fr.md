@@ -105,7 +105,7 @@ Ouvrez une session où vous avez envoyé au moins deux messages. La bande est un
 
 - **Aller à un message :** cliquez sur un carré. La conversation va à ce message, même s’il se trouve loin en arrière, dans une partie de l’historique pas encore chargée. Le carré clignote pendant que Waypoints cherche le message ; s’il ne peut pas l’atteindre en quelques secondes, un bref avis le signale.
 - **Revenir en arrière :** après un saut, un carré **↩** apparaît en haut de la bande. Il vous ramène au début du message que vous lisiez, pas à l’endroit exact de l’écran. Il retient les 20 derniers sauts de chaque session jusqu’à la fermeture de la fenêtre.
-- **Aperçu :** laissez le pointeur sur un carré pour voir, en texte simple, le numéro du message, son heure et le début de votre message, avec ses pièces jointes sur une deuxième ligne.
+- **Aperçu :** survolez un carré pour voir le numéro, l’heure, le début de votre message et le nombre de pièces jointes. La carte affiche aussi le début de la réponse si OpenCode l’a chargée ou si Waypoints en garde un extrait en mémoire. Pour les anciens messages, vous devrez parfois d’abord vous rendre sur le message.
 - **Clavier :** lancez **Waypoints: aller à la bande** depuis la palette de commandes. Utilisez ensuite les touches fléchées, **Début** et **Fin** pour passer d’un carré à l’autre et **Entrée** pour aller au message. Waypoints dessine son propre anneau autour du carré sur lequel se trouve le clavier.
 
 ### Numéros
