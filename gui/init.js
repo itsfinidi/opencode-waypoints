@@ -226,18 +226,23 @@ function visibleItems(model, marks, onlyMarked) {
 // src/model/build.ts
 var PREVIEW_MAX = 280;
 var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map() };
-function preview(text) {
-  const line = text.replace(/\s+/g, " ").trim();
-  if (line.length <= PREVIEW_MAX) return line;
+function preview(text, limit = PREVIEW_MAX) {
   const points = [];
-  for (const point of line) {
+  let space = false;
+  for (const point of text) {
+    if (/\s/.test(point)) {
+      space = points.length > 0;
+      continue;
+    }
+    if (space) points.push(" ");
+    space = false;
     points.push(point);
-    if (points.length > PREVIEW_MAX) break;
+    if (points.length > limit) break;
   }
-  if (points.length <= PREVIEW_MAX) return line;
-  let cut = PREVIEW_MAX;
+  if (points.length <= limit) return points.join("");
+  let cut = limit;
   while (cut > 0 && !cutsCleanly(points[cut - 1], points[cut])) cut--;
-  return `${points.slice(0, cut || PREVIEW_MAX).join("")}\u2026`;
+  return `${points.slice(0, cut || limit).join("").trimEnd()}\u2026`;
 }
 var ZWJ = "\u200D";
 var cutsCleanly = (before, after) => !joins(after) && before !== ZWJ;
@@ -613,6 +618,7 @@ function trackSession(ctx, feed) {
   let current;
   let events;
   const listeners = [];
+  const reverts = [];
   const server = guard("session.server", () => ctx.GetService("Server"), void 0);
   function follow(value) {
     const next = routedOf(value);
@@ -630,7 +636,9 @@ function trackSession(ctx, feed) {
             "session.event",
             () => {
               const value2 = shape(event);
-              if (shape(value2?.data)?.sessionID === next.id && typeof value2?.type === "string" && REFRESH_EVENTS.has(value2.type)) feed.refresh();
+              if (shape(value2?.data)?.sessionID !== next.id || typeof value2?.type !== "string" || !REFRESH_EVENTS.has(value2.type)) return;
+              if (value2.type.startsWith("session.revert.")) for (const listener of reverts) guard("session.revert", listener, void 0);
+              feed.refresh();
             },
             void 0
           )
@@ -643,6 +651,7 @@ function trackSession(ctx, feed) {
   return {
     current: () => current,
     onChange: (listener) => void listeners.push(listener),
+    onRevert: (listener) => void reverts.push(listener),
     start() {
       guard("session.routed", () => {
         const sessions = ctx.GetService("Sessions");
@@ -1583,39 +1592,73 @@ function addRail(ctx, deps) {
 }
 
 // src/source/turns.ts
-function questionsOfReplies(turns) {
+function readTurns(turns) {
   const questions = /* @__PURE__ */ new Map();
-  if (!Array.isArray(turns)) return questions;
+  const loaded = /* @__PURE__ */ new Set();
+  const previews = /* @__PURE__ */ new Map();
+  const result = { questions, loaded, previews };
+  if (!Array.isArray(turns)) return result;
   let question;
   for (const item of turns) {
     const value = shape(item);
-    if (value?.role === "user") question = safeID(value.messageId);
-    else if (value?.role === "assistant") {
+    if (value?.role === "user") {
+      question = safeID(value.messageId);
+      if (question !== void 0) loaded.add(question);
+    } else if (value?.role === "assistant") {
       const reply = safeID(value.messageId);
-      if (reply !== void 0 && question !== void 0) questions.set(reply, question);
+      if (reply === void 0 || question === void 0) continue;
+      questions.set(reply, question);
+      if (previews.has(question) || typeof value.text !== "string") continue;
+      const text = preview(value.text, 199);
+      if (text) previews.set(question, { text, completed: value.completed === true });
     }
   }
-  return questions;
+  return result;
 }
 
 // src/app/replies.ts
 var same = (left, right) => left.size === right.size && [...left].every(([reply, question]) => right.get(reply) === question);
 function trackReplies(ctx, session) {
   let pairs = /* @__PURE__ */ new Map();
+  let visible = /* @__PURE__ */ new Map();
+  const history = /* @__PURE__ */ new Map();
   const listeners = [];
   const timeline = guard("replies.timeline", () => ctx.GetService("Timeline"), void 0);
-  function read() {
-    const sessionID = session.current()?.id;
-    const next = sessionID === void 0 || timeline === void 0 ? /* @__PURE__ */ new Map() : guard("replies.turns", () => questionsOfReplies(timeline.Turns(sessionID)), /* @__PURE__ */ new Map());
-    if (same(pairs, next)) return;
-    pairs = next;
+  function notify() {
     for (const listener of listeners) guard("replies.listener", listener, void 0);
   }
+  function read() {
+    const sessionID = session.current()?.id;
+    const turns = sessionID && timeline ? guard("replies.turns", () => timeline.Turns(sessionID), void 0) : void 0;
+    const { questions, loaded, previews } = readTurns(turns);
+    for (const id of loaded) history.delete(id);
+    const next = /* @__PURE__ */ new Map();
+    for (const [id, entry] of previews) {
+      next.set(id, entry.text);
+      if (!entry.completed) continue;
+      history.set(id, entry.text);
+      if (history.size > 100) history.delete(history.keys().next().value);
+    }
+    for (const [id, text] of history) next.set(id, text);
+    if (same(pairs, questions) && same(visible, next)) return;
+    pairs = questions;
+    visible = next;
+    notify();
+  }
   guard("replies.changed", () => timeline?.Changed.Connect(() => guard("replies.changed", read, void 0)), void 0);
-  session.onChange(read);
+  session.onChange(() => {
+    history.clear();
+    read();
+  });
+  session.onRevert(() => {
+    history.clear();
+    visible.clear();
+    notify();
+  });
   read();
   return {
     questionOf: (replyID) => pairs.get(replyID),
+    previewOf: (questionID) => visible.get(questionID),
     onChange: (listener) => void listeners.push(listener)
   };
 }

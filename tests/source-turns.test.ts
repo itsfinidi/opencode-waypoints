@@ -1,9 +1,18 @@
 import { expect, test } from "vitest"
-import { questionsOfReplies } from "../src/source/turns"
+import { readTurns } from "../src/source/turns"
 import { msgID } from "./fixtures/api"
 
 /** A turn as `Timeline.Turns` gives it (OpenCode Desktop 2.6.6). */
 const turn = (messageId: string, role: string) => ({ id: messageId, messageId, role, text: "Sample", timestamp: 1797521844324, steps: 1, completed: true })
+const questionsOfReplies = (turns: unknown) => readTurns(turns).questions
+
+test("only the first nonblank assistant text is used and the ellipsis fits inside 200 code points", () => {
+  const { previews } = readTurns([
+    turn("q", "user"), { ...turn("a", "assistant"), text: " \t" },
+    { ...turn("b", "assistant"), text: "  Hi\n\n" + "😀".repeat(300) }, turn("c", "assistant"),
+  ])
+  expect(previews.get("q")?.text).toBe("Hi " + "😀".repeat(196) + "…")
+})
 
 test("questionsOfReplies maps each reply to the question before it", () => {
   const turns = [turn(msgID(1), "user"), turn(msgID(1, "a"), "assistant"), turn(msgID(2), "user"), turn(msgID(2, "a"), "assistant")]

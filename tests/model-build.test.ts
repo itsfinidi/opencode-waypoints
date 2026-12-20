@@ -107,6 +107,11 @@ test("displayText wins over text in the preview", () => {
   expect(model.items[0]).toMatchObject({ preview: "/review" })
 })
 
+test("shorter previews keep a joined emoji intact at the cut", () => {
+  expect(preview("abc👩‍👧def", 4)).toBe("abc…")
+  expect(preview("abc👩‍👧", 6)).toBe("abc👩‍👧")
+})
+
 test("preview collapses whitespace and cuts at 280 without splitting a joined emoji", () => {
   // 4 code points, then 5 per family: 280 falls inside the 56th family, so the cut steps back before it.
   const family = "👩‍👩‍👧"
