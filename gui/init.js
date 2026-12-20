@@ -5,8 +5,9 @@ var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { en
 var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
 
 // src/source/messages.ts
-var PAGE_LIMIT = 200;
-var MAX_PAGES = 100;
+var PAGE_LIMITS = { user: 20, compaction: 200 };
+var MAX_MESSAGES = 2e4;
+var maxPages = (type) => Math.ceil(MAX_MESSAGES / PAGE_LIMITS[type]);
 var SessionGone = class extends Error {
   constructor(sessionID) {
     super(`The session ${sessionID} is not on its server`);
@@ -38,11 +39,13 @@ var created = (message) => {
   return typeof time === "number" && Number.isFinite(time) ? time : void 0;
 };
 async function fetchAll(request, sessionID, cancelled, type) {
-  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}&type=${type}`;
+  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMITS[type]}&type=${type}`;
+  const pick = type === "user" ? toUserInput : toCompactionInput;
+  const keep = (data) => data.map(pick).filter((item) => item !== void 0);
   const newestFirst = [];
   const cursors = /* @__PURE__ */ new Set();
   let cursor;
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let page = 0; page < maxPages(type); page++) {
     if (cancelled()) throw new Cancelled();
     const path = cursor === void 0 ? base : `${base}&cursor=${encodeURIComponent(cursor)}`;
     const response = await request(path);
@@ -52,20 +55,20 @@ async function fetchAll(request, sessionID, cancelled, type) {
     const data = body?.data;
     if (!Array.isArray(data)) throw new SourceFailure("shape", "The message list answered without a list");
     const next = shape(body?.cursor)?.next;
-    if (next === void 0 || next === null) return oldestFirst([...newestFirst, ...data]);
+    if (next === void 0 || next === null) return oldestFirst([...newestFirst, ...keep(data)]);
     if (typeof next !== "string") throw new SourceFailure("pages", "The server sent a message cursor that is not text");
     if (data.length === 0) throw new SourceFailure("pages", "The server sent an empty page of messages with a cursor to more");
-    newestFirst.push(...data);
+    newestFirst.push(...keep(data));
     if (cursors.has(next)) throw new SourceFailure("pages", "The server repeated a message cursor; the list would be incomplete");
     cursors.add(next);
     cursor = next;
   }
-  throw new SourceFailure("too-many", `The session has more than ${MAX_PAGES} pages of messages`);
+  throw new SourceFailure("too-many", `The session has more than ${maxPages(type)} pages (${MAX_MESSAGES} messages) of type ${type}`);
 }
 function oldestFirst(newestFirst) {
   const seen = /* @__PURE__ */ new Set();
   return newestFirst.toReversed().filter((message) => {
-    const id = shape(message)?.id;
+    const id = message.id;
     if (seen.has(id)) return false;
     seen.add(id);
     return true;
@@ -283,10 +286,10 @@ function readFacts(session, inbox) {
   }
   return facts;
 }
-function modelInput(messages, facts) {
+function modelInput(users, compactions, facts) {
   const input = {
-    users: messages.map(toUserInput).filter((user) => user !== void 0),
-    compactions: messages.map(toCompactionInput).filter((compaction) => compaction !== void 0),
+    users: [...users],
+    compactions: [...compactions],
     pending: facts.pending,
     child: facts.child
   };
@@ -370,8 +373,8 @@ function createFeed(deps) {
       if (users.status === "rejected") return fail(sessionID, gen, causeOf(users.reason, "list"));
       if (compactions.status === "rejected") return fail(sessionID, gen, causeOf(compactions.reason, "list"));
       if (read.status === "rejected" || read.value === void 0) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts");
-      const model = buildModel(modelInput([...users.value, ...compactions.value], read.value));
-      const existing = new Set([...users.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
+      const model = buildModel(modelInput(users.value, compactions.value, read.value));
+      const existing = /* @__PURE__ */ new Set([...users.value.map((user) => user.id), ...read.value.pending.map((item) => item.id)]);
       failures = 0;
       shown = true;
       set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() });

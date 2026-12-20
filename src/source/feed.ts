@@ -1,7 +1,7 @@
 import { buildModel } from "../model/build"
 import type { MessageID, Model } from "../model/types"
 import { modelInput, type SessionFacts } from "./facts"
-import { fetchAll, safeID, SessionGone, shape, SourceFailure, type FailureCause, type Request } from "./messages"
+import { fetchAll, SessionGone, SourceFailure, type FailureCause, type Request } from "./messages"
 
 /** Refresh calls closer together than this give one fetch. */
 export const COALESCE_SECONDS = 0.3
@@ -153,9 +153,9 @@ export function createFeed(deps: FeedDeps): Feed {
       if (users.status === "rejected") return fail(sessionID, gen, causeOf(users.reason, "list"))
       if (compactions.status === "rejected") return fail(sessionID, gen, causeOf(compactions.reason, "list"))
       if (read.status === "rejected" || read.value === undefined) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts")
-      const model = buildModel(modelInput([...users.value, ...compactions.value], read.value))
+      const model = buildModel(modelInput(users.value, compactions.value, read.value))
       // The inbox's prompts are not in the list yet; a mark on one must not be pruned.
-      const existing = new Set([...users.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== undefined))
+      const existing = new Set([...users.value.map((user) => user.id), ...read.value.pending.map((item) => item.id)])
       failures = 0
       shown = true
       set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() })

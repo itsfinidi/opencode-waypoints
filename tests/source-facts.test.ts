@@ -34,18 +34,13 @@ test("readFacts is undefined when it cannot be sure", () => {
   for (const inbox of [undefined, null, {}, { data: [] }]) expect(readFacts(rootSession(SESSION), inbox)).toBeUndefined()
 })
 
-test("modelInput takes users and compactions in list order and the facts", () => {
-  const list = [user(msgID(2), 1), assistant(msgID(2, "a"), 2), idle(msgID(2, "i"), 3), system(msgID(3, "s"), 4), compaction(msgID(4, "c"), 5, "completed", "auto"), user(msgID(1), 6), user("bad id!", 7)]
+test("modelInput takes the questions and compactions as read, and the facts", () => {
+  const users = [
+    { id: msgID(2), created: 1, text: "Sample question", files: 0 },
+    { id: msgID(1), created: 6, text: "Sample question", files: 0 },
+  ]
+  const compactions = [{ id: msgID(4, "c"), created: 5, status: "completed" as const, reason: "auto" as const }]
   const facts = { child: false, revertMessageID: msgID(1), pending: [{ id: msgID(9), delivery: "queue" as const, text: "Sample queued" }] }
-  expect(modelInput(list, facts)).toEqual({
-    users: [
-      { id: msgID(2), created: 1, text: "Sample question", files: 0 },
-      { id: msgID(1), created: 6, text: "Sample question", files: 0 },
-    ],
-    compactions: [{ id: msgID(4, "c"), created: 5, status: "completed", reason: "auto" }],
-    pending: facts.pending,
-    revertMessageID: msgID(1),
-    child: false,
-  })
-  expect(modelInput([], { child: true, pending: [] })).toEqual({ users: [], compactions: [], pending: [], child: true })
+  expect(modelInput(users, compactions, facts)).toEqual({ users, compactions, pending: facts.pending, revertMessageID: msgID(1), child: false })
+  expect(modelInput([], [], { child: true, pending: [] })).toEqual({ users: [], compactions: [], pending: [], child: true })
 })

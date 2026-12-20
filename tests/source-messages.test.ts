@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { Cancelled, fetchAll, isGone, MAX_PAGES, PAGE_LIMIT, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
+import { Cancelled, fetchAll, isGone, maxPages, PAGE_LIMITS, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
 import { assistant, compaction, gone, idle, inboxItem, messageServer, msgID, system, transcript, unreachable, user } from "./fixtures/api"
 
 const SESSION = "ses_sample0000000000000000"
@@ -8,25 +8,51 @@ const ids = (list: readonly unknown[]) => list.map((message) => (message as { id
 const page = (data: readonly unknown[], next?: string) => ({ ok: true, status: 200, json: { data, cursor: next === undefined ? { previous: "p" } : { next, previous: "p" } } })
 
 test("fetchAll walks every page oldest first", async () => {
-  // 450 questions: 3 pages.
-  const all = transcript(450)
+  // 45 questions: 3 pages.
+  const all = transcript(45)
   const server = messageServer(SESSION, () => all)
   const list = await fetchAll(server.request, SESSION, running, "user")
   expect(server.paths).toHaveLength(3)
-  expect(server.paths[0]).toBe(`/api/session/${SESSION}/message?limit=${PAGE_LIMIT}&type=user`)
+  expect(server.paths[0]).toBe(`/api/session/${SESSION}/message?limit=${PAGE_LIMITS.user}&type=user`)
   expect(ids(list)).toEqual(ids(all.filter((message) => message.type === "user")))
 })
 
 test("fetchAll asks for one type of message on every page, and gets only that type", async () => {
-  // 450 exchanges: 1350 messages, 450 of them questions, in 3 pages of questions.
-  const all = transcript(450)
+  // 45 exchanges: 135 messages, 45 of them questions, in 3 pages of questions.
+  const all = transcript(45)
   const server = messageServer(SESSION, () => all)
   const list = await fetchAll(server.request, SESSION, running, "user")
   expect(server.paths).toHaveLength(3)
-  for (const path of server.paths) expect(path).toMatch(new RegExp(`^/api/session/${SESSION}/message\\?limit=${PAGE_LIMIT}&type=user(&cursor=[^&]+)?$`))
+  for (const path of server.paths) expect(path).toMatch(new RegExp(`^/api/session/${SESSION}/message\\?limit=${PAGE_LIMITS.user}&type=user(&cursor=[^&]+)?$`))
   expect(ids(list)).toEqual(ids(all.filter((message) => message.type === "user")))
-  const compactions = await fetchAll(messageServer(SESSION, () => [...all, compaction(msgID(451, "c"), 1797999999999)]).request, SESSION, running, "compaction")
-  expect(ids(compactions)).toEqual([msgID(451, "c")])
+  const compactions = await fetchAll(messageServer(SESSION, () => [...all, compaction(msgID(46, "c"), 1797999999999)]).request, SESSION, running, "compaction")
+  expect(ids(compactions)).toEqual([msgID(46, "c")])
+})
+
+test("fetchAll keeps of each page only what the model reads", async () => {
+  // A question can carry a pasted image inline: hundreds of kilobytes the strip never needs.
+  const heavy = user(msgID(1), 5, "Sample question", { files: [{ type: "file", mime: "image/png", source: { type: "inline" }, data: "x".repeat(1_000_000) }] })
+  const list = await fetchAll(async () => page([heavy]), SESSION, running, "user")
+  expect(list).toEqual([{ id: msgID(1), created: 5, text: "Sample question", files: 1 }])
+  // What the model cannot read is not kept.
+  expect(await fetchAll(async () => page([user("bad id!", 1), user(msgID(2), 2)]), SESSION, running, "user")).toEqual([{ id: msgID(2), created: 2, text: "Sample question", files: 0 }])
+  expect(await fetchAll(async () => page([compaction(msgID(3, "c"), 3, "completed", "auto")]), SESSION, running, "compaction")).toEqual([{ id: msgID(3, "c"), created: 3, status: "completed", reason: "auto" }])
+})
+
+test("questions come in small pages, compactions in large ones", async () => {
+  // 20 questions with an image each stay far below what the app lets a plugin hold.
+  expect(PAGE_LIMITS).toEqual({ user: 20, compaction: 200 })
+  const server = messageServer(SESSION, () => transcript(45))
+  await fetchAll(server.request, SESSION, running, "user")
+  expect(server.paths).toHaveLength(3)
+  for (const path of server.paths) expect(path).toContain("?limit=20&type=user")
+  await fetchAll(server.request, SESSION, running, "compaction")
+  expect(server.paths.at(-1)).toBe(`/api/session/${SESSION}/message?limit=200&type=compaction`)
+})
+
+test("a session may have 20000 questions before it is too long", async () => {
+  expect(maxPages("user")).toBe(1000)
+  expect(maxPages("compaction")).toBe(100)
 })
 
 test("fetchAll rejects a repeated cursor", async () => {
@@ -56,11 +82,11 @@ test("fetchAll rejects a page that is not a list", async () => {
   await expect(fetchAll(async () => page([user(msgID(1), 1)], 7 as unknown as string), SESSION, running, "user")).rejects.toThrow(/cursor/i)
 })
 
-test("fetchAll rejects more than MAX_PAGES pages", async () => {
+test("fetchAll rejects more pages than maxPages", async () => {
   let call = 0
   const request: Request = async () => (call++, page([user(msgID(call), call)], `c${call}`))
   await expect(fetchAll(request, SESSION, running, "user")).rejects.toThrow(/pages/)
-  expect(call).toBe(MAX_PAGES)
+  expect(call).toBe(maxPages("user"))
 })
 
 test("fetchAll stops when cancelled", async () => {
@@ -101,7 +127,7 @@ test("fetchAll encodes the id and cursor", async () => {
   const paths: string[] = []
   const request: Request = async (path) => (paths.push(path), paths.length === 1 ? page([user(msgID(2), 2)], "a+b/c=") : page([user(msgID(1), 1)]))
   const list = await fetchAll(request, "ses odd/id", running, "user")
-  expect(paths).toEqual([`/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMIT}&type=user`, `/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMIT}&type=user&cursor=a%2Bb%2Fc%3D`])
+  expect(paths).toEqual([`/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMITS.user}&type=user`, `/api/session/ses%20odd%2Fid/message?limit=${PAGE_LIMITS.user}&type=user&cursor=a%2Bb%2Fc%3D`])
   expect(ids(list)).toEqual([msgID(1), msgID(2)])
 })
 

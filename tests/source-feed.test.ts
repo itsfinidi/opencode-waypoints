@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { createFeed, type FeedState } from "../src/source/feed"
 import type { SessionFacts } from "../src/source/facts"
-import { MAX_PAGES, SessionGone, SourceFailure, type Request } from "../src/source/messages"
+import { maxPages, SessionGone, SourceFailure, type Request } from "../src/source/messages"
 import { assistant, compaction, gone, messageServer, msgID, transcript, unreachable, user } from "./fixtures/api"
 
 const A = "ses_sampleA000000000000000"
@@ -493,14 +493,14 @@ test("too many pages is a failure that waits for the next refresh instead of ret
   feed.open(A)
   for (let round = 0; round < 5; round++) await settle()
   expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "too-many" })
-  expect(calls).toBe(MAX_PAGES)
+  expect(calls).toBe(maxPages("user"))
   expect(time.pending()).toEqual([])
   // An event-driven refresh still runs, once.
   feed.refresh()
   expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
   time.fire()
   for (let round = 0; round < 5; round++) await settle()
-  expect(calls).toBe(2 * MAX_PAGES)
+  expect(calls).toBe(2 * maxPages("user"))
   expect(feed.state()).toEqual({ status: "failed", sessionID: A, cause: "too-many" })
   expect(time.pending()).toEqual([])
 })

@@ -1,9 +1,19 @@
 import type { CompactionInput, MessageID, PendingInput, UserInput } from "../model/types"
 
-/** The most the server returns in one page; it refuses a larger `limit`. */
-export const PAGE_LIMIT = 200
-/** A session with more pages than this is treated as a failure rather than walked forever. */
-export const MAX_PAGES = 100
+/** The messages Waypoints reads. Never `assistant`: a session's replies can weigh tens of megabytes. */
+export type ListedType = "user" | "compaction"
+/** What Waypoints keeps of each message it reads. */
+type Listed = { user: UserInput; compaction: CompactionInput }
+
+/**
+ * Messages per page (the server refuses more than 200). A question can carry a pasted image inline,
+ * hundreds of kilobytes: 20 of them stay far below the memory the app lets a plugin hold.
+ */
+export const PAGE_LIMITS: Readonly<Record<ListedType, number>> = { user: 20, compaction: 200 }
+/** A list longer than this is treated as a failure rather than walked forever. */
+export const MAX_MESSAGES = 20_000
+/** The most pages of `type` walked before the list counts as too long. */
+export const maxPages = (type: ListedType) => Math.ceil(MAX_MESSAGES / PAGE_LIMITS[type])
 
 /** A GET to the session's own server, answered the way `Server.RequestAsync` answers. */
 export type Request = (path: string) => Promise<{ ok: boolean; status: number; json?: unknown; error?: string }>
@@ -68,23 +78,24 @@ const created = (message: Shape): number | undefined => {
   return typeof time === "number" && Number.isFinite(time) ? time : undefined
 }
 
-/** The messages Waypoints reads. Never `assistant`: a session's replies can weigh tens of megabytes. */
-export type ListedType = "user" | "compaction"
-
 /**
- * Every message of one `type` of a session, oldest first, from `GET /api/session/<id>/message?type=`.
+ * Every message of one `type` of a session, oldest first, from `GET /api/session/<id>/message?type=`,
+ * as Waypoints reads it (`toUserInput`, `toCompactionInput`): of each page only that is kept, and a
+ * message it cannot read is left out.
  *
  * The server pages from the newest message back and its cursor carries the order. It never
  * returns part of the list: a failed page, an empty page with a cursor, a repeated cursor or too
  * many pages rejects, and `cancelled()` rejects with `Cancelled`. A 404 is a failure like any other: only the session's
  * details may say it is gone (`isGone`).
  */
-export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean, type: ListedType): Promise<readonly unknown[]> {
-  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}&type=${type}`
-  const newestFirst: unknown[] = []
+export async function fetchAll<K extends ListedType>(request: Request, sessionID: string, cancelled: () => boolean, type: K): Promise<readonly Listed[K][]> {
+  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMITS[type]}&type=${type}`
+  const pick = (type === "user" ? toUserInput : toCompactionInput) as (message: unknown) => Listed[K] | undefined
+  const keep = (data: readonly unknown[]) => data.map(pick).filter((item) => item !== undefined)
+  const newestFirst: Listed[K][] = []
   const cursors = new Set<string>()
   let cursor: string | undefined
-  for (let page = 0; page < MAX_PAGES; page++) {
+  for (let page = 0; page < maxPages(type); page++) {
     if (cancelled()) throw new Cancelled()
     const path = cursor === undefined ? base : `${base}&cursor=${encodeURIComponent(cursor)}`
     const response = await request(path)
@@ -94,22 +105,22 @@ export async function fetchAll(request: Request, sessionID: string, cancelled: (
     const data = body?.data
     if (!Array.isArray(data)) throw new SourceFailure("shape", "The message list answered without a list")
     const next = shape(body?.cursor)?.next
-    if (next === undefined || next === null) return oldestFirst([...newestFirst, ...data])
+    if (next === undefined || next === null) return oldestFirst([...newestFirst, ...keep(data)])
     if (typeof next !== "string") throw new SourceFailure("pages", "The server sent a message cursor that is not text")
     // More pages follow an empty one, or none do while the cursor says so: either way not the whole list.
     if (data.length === 0) throw new SourceFailure("pages", "The server sent an empty page of messages with a cursor to more")
-    newestFirst.push(...data)
+    newestFirst.push(...keep(data))
     if (cursors.has(next)) throw new SourceFailure("pages", "The server repeated a message cursor; the list would be incomplete")
     cursors.add(next)
     cursor = next
   }
-  throw new SourceFailure("too-many", `The session has more than ${MAX_PAGES} pages of messages`)
+  throw new SourceFailure("too-many", `The session has more than ${maxPages(type)} pages (${MAX_MESSAGES} messages) of type ${type}`)
 }
 
-function oldestFirst(newestFirst: readonly unknown[]): readonly unknown[] {
-  const seen = new Set<unknown>()
+function oldestFirst<T extends { id: MessageID }>(newestFirst: readonly T[]): readonly T[] {
+  const seen = new Set<MessageID>()
   return newestFirst.toReversed().filter((message) => {
-    const id = shape(message)?.id
+    const id = message.id
     if (seen.has(id)) return false
     seen.add(id)
     return true
