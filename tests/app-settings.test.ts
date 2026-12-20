@@ -16,6 +16,7 @@ async function shown() {
   fake.route(session(SESSION))
   startWindow(fake.ctx, fake.host)
   await fake.clock.flush()
+  fake.loadTranscript(SESSION, transcript(5))
   return fake
 }
 

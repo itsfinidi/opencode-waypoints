@@ -709,12 +709,13 @@ function sessionFacts(request) {
 
 // src/app/footer.ts
 function addFooter(ctx, deps) {
-  const { ui: ui2, feed, session, store } = deps;
+  const { ui: ui2, feed, session, store, replies } = deps;
   const i18n = ctx.GetService("I18n");
   const changed = ctx.CreateSignal();
   const fire = () => guard("footer.changed", () => changed.Fire(), void 0);
   feed.onChange(fire);
   session.onChange(fire);
+  replies.onChange(fire);
   settingsValue(store).Changed.Connect(fire);
   i18n.Changed.Connect(fire);
   ctx.AddSlot({
@@ -727,7 +728,8 @@ function addFooter(ctx, deps) {
         const shown = shownList(feed, session);
         const id = props?.messageId;
         if (!shown || typeof id !== "string" || props.sessionId !== void 0 && props.sessionId !== shown.sessionID) return null;
-        const number = shown.answers.get(id);
+        const question = replies.questionOf(id);
+        const number = question === void 0 ? void 0 : shown.model.numbers.get(question);
         if (number === void 0) return null;
         return ui2.text(i18n.T("footer.answer", { number: i18n.Number(number) }), { size: 10, color: "text-weak" });
       },
@@ -1303,7 +1305,7 @@ var WIDTH = 34;
 var PITCH = 26;
 var ARRIVAL_SECONDS = 1.5;
 function addRail(ctx, deps) {
-  const { ui: ui2, feed, session, marks, store } = deps;
+  const { ui: ui2, feed, session, marks, store, replies } = deps;
   const timeline = ctx.GetService("Timeline");
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), void 0);
   const i18n = ctx.GetService("I18n");
@@ -1345,7 +1347,12 @@ function addRail(ctx, deps) {
     guard("rail.arrival", () => forget?.cancel(), void 0);
     forget = void 0;
   };
-  const userOf = (id) => id === void 0 || lookup === void 0 ? void 0 : lookup.model.numbers.has(id) ? id : lookup.owner.get(id);
+  const userOf = (id) => {
+    if (id === void 0 || lookup === void 0) return void 0;
+    if (lookup.model.numbers.has(id)) return id;
+    const question = replies.questionOf(id);
+    return question !== void 0 && lookup.model.numbers.has(question) ? question : void 0;
+  };
   let sent;
   const reading = () => {
     if (lookup === void 0) return void 0;
@@ -1371,12 +1378,7 @@ function addRail(ctx, deps) {
         if (state.status === "ready" && state.sessionID === current?.id) {
           const ids = [];
           for (const item of state.model.items) if (item.kind === "waypoint") ids[item.number - 1] = item.id;
-          const owner = /* @__PURE__ */ new Map();
-          for (const [reply, number] of state.answers) {
-            const id = ids[number - 1];
-            if (id !== void 0) owner.set(reply, id);
-          }
-          lookup = { sessionID: state.sessionID, model: state.model, ids, owner };
+          lookup = { sessionID: state.sessionID, model: state.model, ids };
           const before = known?.sessionID === state.sessionID ? known.ids : void 0;
           const brought = before ? ids.filter((id) => id !== void 0 && !before.has(id)) : [];
           known = { sessionID: state.sessionID, ids: new Set(ids) };
@@ -1404,21 +1406,25 @@ function addRail(ctx, deps) {
     onlyMarked = false;
     fire();
   });
+  const follow = () => {
+    const next = reading();
+    if (next === activeUser) return;
+    if (!hovering) pinned = void 0;
+    else if (pinned === void 0) pinned = drawn.focus;
+    activeUser = next;
+    fire();
+  };
   timeline.ActiveMessageChanged.Connect(
     (id) => guard(
       "rail.active",
       () => {
         rawActive = typeof id === "string" ? id : void 0;
-        const next = reading();
-        if (next === activeUser) return;
-        if (!hovering) pinned = void 0;
-        else if (pinned === void 0) pinned = drawn.focus;
-        activeUser = next;
-        fire();
+        follow();
       },
       void 0
     )
   );
+  replies.onChange(() => guard("rail.replies", follow, void 0));
   rawActive = guard("rail.active", () => timeline.ActiveMessage() ?? void 0, void 0);
   marks.onChange(fire);
   guard("rail.settings", () => settingsValue(store).Changed.Connect(() => fire()), void 0);
@@ -1573,6 +1579,44 @@ function addRail(ctx, deps) {
   };
 }
 
+// src/source/turns.ts
+function questionsOfReplies(turns) {
+  const questions = /* @__PURE__ */ new Map();
+  if (!Array.isArray(turns)) return questions;
+  let question;
+  for (const item of turns) {
+    const value = shape(item);
+    if (value?.role === "user") question = safeID(value.messageId);
+    else if (value?.role === "assistant") {
+      const reply = safeID(value.messageId);
+      if (reply !== void 0 && question !== void 0) questions.set(reply, question);
+    }
+  }
+  return questions;
+}
+
+// src/app/replies.ts
+var same = (left, right) => left.size === right.size && [...left].every(([reply, question]) => right.get(reply) === question);
+function trackReplies(ctx, session) {
+  let pairs = /* @__PURE__ */ new Map();
+  const listeners = [];
+  const timeline = guard("replies.timeline", () => ctx.GetService("Timeline"), void 0);
+  function read() {
+    const sessionID = session.current()?.id;
+    const next = sessionID === void 0 || timeline === void 0 ? /* @__PURE__ */ new Map() : guard("replies.turns", () => questionsOfReplies(timeline.Turns(sessionID)), /* @__PURE__ */ new Map());
+    if (same(pairs, next)) return;
+    pairs = next;
+    for (const listener of listeners) guard("replies.listener", listener, void 0);
+  }
+  guard("replies.changed", () => timeline?.Changed.Connect(() => guard("replies.changed", read, void 0)), void 0);
+  session.onChange(read);
+  read();
+  return {
+    questionOf: (replyID) => pairs.get(replyID),
+    onChange: (listener) => void listeners.push(listener)
+  };
+}
+
 // src/app/window.ts
 function safeDelay(task2) {
   return (seconds, fn) => {
@@ -1605,6 +1649,7 @@ function startWindow(ctx, host) {
         now: () => Date.now()
       });
       const session = trackSession(ctx, feed);
+      const replies = trackReplies(ctx, session);
       const marks = createMarkStore(store);
       keepMarks(feed, marks, (sessionID) => {
         const shown = session.current();
@@ -1612,8 +1657,8 @@ function startWindow(ctx, host) {
       });
       const parts = createParts();
       let rail;
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay })));
-      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store }));
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })));
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies }));
       addMenus(ctx, { ui: host.ui, feed, session, marks, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));

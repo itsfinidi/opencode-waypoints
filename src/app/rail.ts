@@ -15,6 +15,7 @@ import { guard, guardAsync } from "./guard"
 import { createJumper } from "./jump"
 import type { MarkStore } from "./marks"
 import { readSettings, settingsValue } from "./settings"
+import type { Replies } from "./replies"
 import type { Routed, SessionTracker } from "./session"
 
 /** Width of the strip's column, and the room each square takes with the space after it. */
@@ -30,6 +31,7 @@ export interface RailDeps {
   marks: MarkStore
   store: StoreService
   delay: FeedDeps["delay"]
+  replies: Replies
 }
 
 /** What one complete list gives the handlers, built once per list so they only look things up. */
@@ -38,8 +40,6 @@ interface Lookup {
   model: Model
   /** The numbered messages, in order. */
   ids: readonly MessageID[]
-  /** The user message each reply answers, by the reply's id. */
-  owner: ReadonlyMap<MessageID, MessageID>
 }
 
 /** What the commands and the window ask of the strip. */
@@ -53,7 +53,7 @@ export interface Rail {
 }
 
 export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
-  const { ui, feed, session, marks, store } = deps
+  const { ui, feed, session, marks, store, replies } = deps
   const timeline = ctx.GetService("Timeline")
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), undefined)
   const i18n = ctx.GetService("I18n")
@@ -104,7 +104,13 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     forget = undefined
   }
 
-  const userOf = (id: string | undefined) => (id === undefined || lookup === undefined ? undefined : lookup.model.numbers.has(id) ? id : lookup.owner.get(id))
+  /** The numbered question `id` is, or the one the reply `id` answers when the app has both loaded. */
+  const userOf = (id: string | undefined) => {
+    if (id === undefined || lookup === undefined) return undefined
+    if (lookup.model.numbers.has(id)) return id
+    const question = replies.questionOf(id)
+    return question !== undefined && lookup.model.numbers.has(question) ? question : undefined
+  }
   /**
    * The message just sent, and what the app read when it came. The app reads the message at the top
    * of the screen, and right after a send that is still the reply before: the new message stays
@@ -138,12 +144,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         if (state.status === "ready" && state.sessionID === current?.id) {
           const ids: MessageID[] = []
           for (const item of state.model.items) if (item.kind === "waypoint") ids[item.number - 1] = item.id
-          const owner = new Map<MessageID, MessageID>()
-          for (const [reply, number] of state.answers) {
-            const id = ids[number - 1]
-            if (id !== undefined) owner.set(reply, id)
-          }
-          lookup = { sessionID: state.sessionID, model: state.model, ids, owner }
+          lookup = { sessionID: state.sessionID, model: state.model, ids }
           // Only a later list of the same session brings arrivals: never the first one, another session's or a reload.
           const before = known?.sessionID === state.sessionID ? known.ids : undefined
           const brought = before ? ids.filter((id) => id !== undefined && !before.has(id)) : []
@@ -172,22 +173,28 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     onlyMarked = false
     fire()
   })
+  /** Shows the message being read now, when it changed: one map lookup. */
+  const follow = () => {
+    const next = reading()
+    if (next === activeUser) return
+    if (!hovering) pinned = undefined
+    else if (pinned === undefined) pinned = drawn.focus
+    activeUser = next
+    fire()
+  }
   // Every ~17 ms while the conversation scrolls: one map lookup, and a redraw only when the message changes.
   timeline.ActiveMessageChanged.Connect((id) =>
     guard(
       "rail.active",
       () => {
         rawActive = typeof id === "string" ? id : undefined
-        const next = reading()
-        if (next === activeUser) return
-        if (!hovering) pinned = undefined
-        else if (pinned === undefined) pinned = drawn.focus
-        activeUser = next
-        fire()
+        follow()
       },
       undefined,
     ),
   )
+  // The app loaded or dropped part of the conversation: the reply being read may now have its question.
+  replies.onChange(() => guard("rail.replies", follow, undefined))
   rawActive = guard("rail.active", () => timeline.ActiveMessage() ?? undefined, undefined)
   marks.onChange(fire)
   guard("rail.settings", () => settingsValue(store).Changed.Connect(() => fire()), undefined)

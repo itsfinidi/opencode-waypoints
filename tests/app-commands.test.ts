@@ -15,6 +15,7 @@ async function shown(messages: { id: string; type: string }[] = transcript(30)) 
   fake.route(session(SESSION))
   startWindow(fake.ctx, fake.host)
   await fake.clock.flush()
+  fake.loadTranscript(SESSION, messages)
   return fake
 }
 
