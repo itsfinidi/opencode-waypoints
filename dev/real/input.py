@@ -4,6 +4,7 @@
 # `node dev/real/app.mjs exec <profile> -- python3 -I dev/real/input.py click 700 450`.
 #
 # Usage: input.py click X Y | rclick X Y | move X Y | scroll X Y STEPS | hover X Y SECONDS [OUT.png]
+#        input.py hover-menu X Y NEXT_X NEXT_Y SECONDS (pause on each, right-click the second)
 #        input.py key KEYSYM_HEX [KEYSYM_HEX...]   (pressed together, released in reverse)
 # Coordinates are logical points of the virtual monitor. The pointer moves relatively, so it is
 # first pushed to the top-left corner and then moved by (X, Y).
@@ -53,7 +54,7 @@ def button(code):
 BTN_LEFT, BTN_RIGHT = 0x110, 0x111
 command = sys.argv[1]
 try:
-    if command in ("click", "rclick", "move", "scroll", "hover"):
+    if command in ("click", "rclick", "move", "scroll", "hover", "hover-menu"):
         move_to(sys.argv[2], sys.argv[3])
     if command == "click":
         button(BTN_LEFT)
@@ -64,6 +65,15 @@ try:
         for _ in range(abs(steps)):
             call(session, S, "NotifyPointerAxisDiscrete", "(ui)", (0, 1 if steps > 0 else -1))
             time.sleep(0.03)
+    elif command == "hover-menu":
+        # Keep one pointer on the strip: move_to would first leave through the top left.
+        delay = float(sys.argv[6])
+        time.sleep(delay)
+        dx = float(sys.argv[4]) - float(sys.argv[2])
+        dy = float(sys.argv[5]) - float(sys.argv[3])
+        call(session, S, "NotifyPointerMotionRelative", "(dd)", (dx, dy))
+        time.sleep(delay)
+        button(BTN_RIGHT)
     elif command == "hover":
         # The virtual pointer goes away with the session, so wait and take the shot before stopping it.
         time.sleep(float(sys.argv[4]))
