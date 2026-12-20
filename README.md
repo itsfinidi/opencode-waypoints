@@ -32,7 +32,7 @@ Long session, and the thing you asked an hour ago is somewhere far above? This u
 
 *Sample session. The highlighted square is the message being read; the coloured squares are marks.*
 
-## Install · v0.3.1
+## Install · v0.3.2
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (pinned to this release)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
 ```
 
 OpenCode Desktop asks whether to enable the plugin when it first loads it, and may ask again after an update. Waypoints requests no capability: the dialog lists only the interface and read-only access every plugin has.
@@ -60,10 +60,10 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### Local alternative
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.1.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.3.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -153,7 +153,7 @@ No command has a shortcut. Assign one in **Settings › Shortcuts**.
 
 ## Compatibility and limits
 
-Checked on Linux with OpenCode Desktop 2.6.1 and a disposable profile, with sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else. The checks inside the app ran again with OpenCode Desktop 2.6.4.
+Checked on Linux with OpenCode Desktop 2.6.1 and a disposable profile, with sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else. The checks inside the app ran again with OpenCode Desktop 2.6.4 and 2.6.6.
 
 Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, forked sessions, the install from GitHub, the app running an updated copy, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
 
