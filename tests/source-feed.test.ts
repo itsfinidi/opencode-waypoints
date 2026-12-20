@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { createFeed, type FeedState } from "../src/source/feed"
 import type { SessionFacts } from "../src/source/facts"
 import { MAX_PAGES, SessionGone, SourceFailure, type Request } from "../src/source/messages"
-import { assistant, gone, messageServer, msgID, transcript, unreachable, user } from "./fixtures/api"
+import { assistant, compaction, gone, messageServer, msgID, transcript, unreachable, user } from "./fixtures/api"
 
 const A = "ses_sampleA000000000000000"
 const B = "ses_sampleB000000000000000"
@@ -64,6 +64,9 @@ function setup(options: { request?: Request; facts?: (sessionID: string) => Prom
   return { feed, time, seen, factCalls }
 }
 
+/** The requests for the list of questions: one per page, whatever else a fetch asks for. */
+const questions = (paths: readonly string[]) => paths.filter((path) => path.includes("type=user"))
+
 const ready = (state: FeedState) => {
   if (state.status !== "ready") throw new Error(`Expected a ready state, got ${state.status}`)
   return state
@@ -88,7 +91,7 @@ test("feed ignores a list that arrives after the session changed", async () => {
   const state = ready(feed.state())
   expect(state.sessionID).toBe(B)
   expect(state.model.count).toBe(1)
-  expect([...state.existing]).toEqual([msgID(1, "B"), msgID(1, "C")])
+  expect([...state.existing]).toEqual([msgID(1, "B")])
   expect(seen.map((item) => `${item.status} ${"sessionID" in item ? item.sessionID : ""}`)).toEqual([`loading ${A}`, `loading ${B}`, `ready ${B}`])
 })
 
@@ -110,19 +113,49 @@ test("feed ignores facts that arrive after the session changed", async () => {
   expect(ready(feed.state()).model.count).toBe(0)
 })
 
-test("ready carries the model, the answers and every id of the list", async () => {
+test("ready carries the model and the id of every question", async () => {
   const list = transcript(2)
   const { feed } = setup({ request: messageServer(A, () => list).request })
   feed.open(A)
   await settle()
   const state = ready(feed.state())
   expect(state.model.count).toBe(2)
-  expect([...state.answers]).toEqual([
-    [msgID(1, "a"), 1],
-    [msgID(2, "a"), 2],
-  ])
-  expect([...state.existing]).toEqual(list.map((message) => message.id))
+  expect("answers" in state).toBe(false)
+  // Marks are only ever on questions: they are what marks are pruned against.
+  expect([...state.existing]).toEqual([msgID(1), msgID(2)])
   expect(state.loadedAt).toBe(1001)
+})
+
+test("the feed never downloads a reply: it asks only for questions and compactions", async () => {
+  // A session's replies can weigh tens of megabytes, more than the app lets a plugin hold.
+  const server = messageServer(A, () => transcript(450))
+  const { feed } = setup({ request: server.request })
+  feed.open(A)
+  await settle()
+  expect(ready(feed.state()).model.count).toBe(450)
+  const lists = server.paths.filter((path) => path.includes("/message?"))
+  expect(lists.length).toBeGreaterThan(0)
+  for (const path of lists) expect(path).toMatch(/&type=(user|compaction)(&|$)/)
+  expect(lists.some((path) => path.includes("type=user"))).toBe(true)
+  expect(lists.some((path) => path.includes("type=compaction"))).toBe(true)
+})
+
+test("a compaction between two questions keeps its place with the two lists", async () => {
+  const list = transcript(4)
+  list.splice(6, 0, compaction(msgID(2, "c"), 1797521845500))
+  const { feed } = setup({ request: messageServer(A, () => list).request })
+  feed.open(A)
+  await settle()
+  const kinds = ready(feed.state()).model.items.map((item) => (item.kind === "waypoint" ? item.number : item.kind))
+  expect(kinds).toEqual([1, 2, "compaction", 3, 4])
+})
+
+test("a failing list of compactions fails the session like a failing list of questions", async () => {
+  const server = messageServer(A, () => transcript(3))
+  const { feed } = setup({ request: async (path) => (path.includes("type=compaction") ? unreachable(path) : server.request(path)) })
+  feed.open(A)
+  await settle()
+  expect(feed.state()).toMatchObject({ status: "failed", sessionID: A, cause: "list" })
 })
 
 test("refresh coalesces a burst", async () => {
@@ -130,12 +163,12 @@ test("refresh coalesces a burst", async () => {
   const { feed, time, factCalls } = setup({ request: server.request })
   feed.open(A)
   await settle()
-  expect(server.paths).toHaveLength(1)
+  expect(questions(server.paths)).toHaveLength(1)
   for (let call = 0; call < 10; call++) feed.refresh()
   expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
   time.fire()
   await settle()
-  expect(server.paths).toHaveLength(2)
+  expect(questions(server.paths)).toHaveLength(2)
   expect(factCalls).toEqual([A, A])
   expect(time.pending()).toEqual([])
 })
@@ -150,7 +183,7 @@ test("refresh keeps working after the first one", async () => {
   feed.refresh()
   time.fire()
   await settle()
-  expect(server.paths).toHaveLength(2)
+  expect(questions(server.paths)).toHaveLength(2)
   expect(ready(feed.state()).model.count).toBe(2)
 
   list = transcript(3)
@@ -158,7 +191,7 @@ test("refresh keeps working after the first one", async () => {
   expect(time.pending().map((timer) => timer.seconds)).toEqual([0.3])
   time.fire()
   await settle()
-  expect(server.paths).toHaveLength(3)
+  expect(questions(server.paths)).toHaveLength(3)
   expect(ready(feed.state()).model.count).toBe(3)
 })
 
@@ -173,9 +206,9 @@ test("a refresh during a fetch fetches once more after it", async () => {
   feed.refresh()
   time.fire()
   await settle()
-  expect(server.calls).toHaveLength(1)
+  expect(questions(server.calls.map((call) => call.path))).toHaveLength(1)
   await server.drain()
-  expect(server.calls).toHaveLength(2)
+  expect(questions(server.calls.map((call) => call.path))).toHaveLength(2)
   expect(ready(feed.state()).model.count).toBe(2)
 })
 
@@ -192,7 +225,7 @@ test("ready stays shown during a refresh", async () => {
   feed.refresh()
   time.fire()
   await settle()
-  expect(server.waiting()).toHaveLength(1)
+  expect(questions(server.waiting().map((call) => call.path))).toHaveLength(1)
   expect(feed.state()).toBe(shown)
   expect(seen).toHaveLength(changes)
 
@@ -217,7 +250,8 @@ test("failed refresh keeps marks and hides numbers", async () => {
 })
 
 test("a list that fails half-way is a failure, never a partial ready", async () => {
-  const server = messageServer(A, () => transcript(150))
+  // 450 questions: 3 pages; the second one fails.
+  const server = messageServer(A, () => transcript(450))
   const { feed } = setup({ request: (path) => (path.includes("cursor=") ? Promise.resolve(unreachable(path)) : server.request(path)) })
   feed.open(A)
   await settle()
@@ -239,7 +273,7 @@ test("retries back off 1 2 4 8 16 30 30", async () => {
     await settle()
   }
   expect(waits).toEqual([1, 2, 4, 8, 16, 30, 30])
-  expect(paths).toHaveLength(8)
+  expect(questions(paths)).toHaveLength(8)
 })
 
 test("backoff starts over after a success", async () => {
@@ -269,7 +303,7 @@ test("a refresh while failed waits for the retry", async () => {
   await settle()
   feed.refresh()
   expect(time.pending().map((timer) => timer.seconds)).toEqual([1])
-  expect(paths).toHaveLength(1)
+  expect(questions(paths)).toHaveLength(1)
 })
 
 test("a 404 on the message list alone is a failure, not gone", async () => {
@@ -362,7 +396,7 @@ test("open with the same session keeps what is shown", async () => {
   feed.open(A)
   await settle()
   expect(feed.state()).toBe(shown)
-  expect(server.paths).toHaveLength(1)
+  expect(questions(server.paths)).toHaveLength(1)
 })
 
 test("close cancels timers and ignores answers", async () => {
@@ -451,8 +485,10 @@ test("each failure names its cause, a fixed word and never the server's text", a
 })
 
 test("too many pages is a failure that waits for the next refresh instead of retrying", async () => {
+  // A list of questions that never ends; there are no compactions.
   let calls = 0
-  const request: Request = async () => (calls++, { ok: true, status: 200, json: { data: [user(msgID(calls), calls)], cursor: { next: `c${calls}` } } })
+  const request: Request = async (path) =>
+    path.includes("type=compaction") ? { ok: true, status: 200, json: { data: [], cursor: { previous: "p" } } } : (calls++, { ok: true, status: 200, json: { data: [user(msgID(calls), calls)], cursor: { next: `c${calls}` } } })
   const { feed, time } = setup({ request })
   feed.open(A)
   for (let round = 0; round < 5; round++) await settle()

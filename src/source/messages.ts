@@ -68,16 +68,19 @@ const created = (message: Shape): number | undefined => {
   return typeof time === "number" && Number.isFinite(time) ? time : undefined
 }
 
+/** The messages Waypoints reads. Never `assistant`: a session's replies can weigh tens of megabytes. */
+export type ListedType = "user" | "compaction"
+
 /**
- * Every message of a session, oldest first, from `GET /api/session/<id>/message`.
+ * Every message of one `type` of a session, oldest first, from `GET /api/session/<id>/message?type=`.
  *
  * The server pages from the newest message back and its cursor carries the order. It never
  * returns part of the list: a failed page, an empty page with a cursor, a repeated cursor or too
  * many pages rejects, and `cancelled()` rejects with `Cancelled`. A 404 is a failure like any other: only the session's
  * details may say it is gone (`isGone`).
  */
-export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean): Promise<readonly unknown[]> {
-  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}`
+export async function fetchAll(request: Request, sessionID: string, cancelled: () => boolean, type: ListedType): Promise<readonly unknown[]> {
+  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}&type=${type}`
   const newestFirst: unknown[] = []
   const cursors = new Set<string>()
   let cursor: string | undefined
@@ -147,21 +150,4 @@ export function toPendingInput(item: unknown): PendingInput | undefined {
   if (id === undefined) return undefined
   const text = shape(value.payload)?.text
   return { id, delivery: value.delivery === "queue" ? "queue" : "steer", text: typeof text === "string" ? text : "" }
-}
-
-/**
- * The number each reply answers: for every `assistant` message, the number of the last user
- * message before it in `messages` (oldest first). When that user message has no number
- * (hidden by a revert, pending, unusable) or there is none, the reply gets no entry.
- */
-export function answerNumbers(messages: readonly unknown[], numbers: ReadonlyMap<MessageID, number>): ReadonlyMap<MessageID, number> {
-  const answers = new Map<MessageID, number>()
-  let current: number | undefined
-  for (const message of messages) {
-    const value = shape(message)
-    const id = safeID(value?.id)
-    if (value?.type === "user") current = id === undefined ? undefined : numbers.get(id)
-    else if (value?.type === "assistant" && id !== undefined && current !== undefined) answers.set(id, current)
-  }
-  return answers
 }

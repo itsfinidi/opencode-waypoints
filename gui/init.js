@@ -37,8 +37,8 @@ var created = (message) => {
   const time = shape(message.time)?.created;
   return typeof time === "number" && Number.isFinite(time) ? time : void 0;
 };
-async function fetchAll(request, sessionID, cancelled) {
-  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}`;
+async function fetchAll(request, sessionID, cancelled, type) {
+  const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMIT}&type=${type}`;
   const newestFirst = [];
   const cursors = /* @__PURE__ */ new Set();
   let cursor;
@@ -101,17 +101,6 @@ function toPendingInput(item) {
   if (id === void 0) return void 0;
   const text = shape(value.payload)?.text;
   return { id, delivery: value.delivery === "queue" ? "queue" : "steer", text: typeof text === "string" ? text : "" };
-}
-function answerNumbers(messages, numbers) {
-  const answers = /* @__PURE__ */ new Map();
-  let current;
-  for (const message of messages) {
-    const value = shape(message);
-    const id = safeID(value?.id);
-    if (value?.type === "user") current = id === void 0 ? void 0 : numbers.get(id);
-    else if (value?.type === "assistant" && id !== void 0 && current !== void 0) answers.set(id, current);
-  }
-  return answers;
 }
 
 // src/app/guard.ts
@@ -369,7 +358,7 @@ function createFeed(deps) {
     try {
       const request = (path) => deps.request(path, via);
       const facts = Promise.resolve().then(() => deps.facts(sessionID, via));
-      const [list, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live()), facts]);
+      const [users, compactions, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live(), "user"), fetchAll(request, sessionID, () => !live(), "compaction"), facts]);
       if (!live()) return;
       running = false;
       if (read.status === "rejected" && read.reason instanceof SessionGone) {
@@ -378,14 +367,14 @@ function createFeed(deps) {
         again = false;
         return set({ status: "gone", sessionID });
       }
-      if (list.status === "rejected") return fail(sessionID, gen, causeOf(list.reason, "list"));
+      if (users.status === "rejected") return fail(sessionID, gen, causeOf(users.reason, "list"));
+      if (compactions.status === "rejected") return fail(sessionID, gen, causeOf(compactions.reason, "list"));
       if (read.status === "rejected" || read.value === void 0) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts");
-      const model = buildModel(modelInput(list.value, read.value));
-      const answers = answerNumbers(list.value, model.numbers);
-      const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
+      const model = buildModel(modelInput([...users.value, ...compactions.value], read.value));
+      const existing = new Set([...users.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== void 0));
       failures = 0;
       shown = true;
-      set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() });
+      set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
     } catch {
       if (live()) fail(sessionID, gen, "other");
@@ -599,7 +588,7 @@ function shownList(feed, session) {
   const state = feed.state();
   const current = session.current();
   if (state.status !== "ready" || current === void 0 || state.sessionID !== current.id) return void 0;
-  return { sessionID: state.sessionID, key: markKey(current.server, current.id), model: state.model, answers: state.answers };
+  return { sessionID: state.sessionID, key: markKey(current.server, current.id), model: state.model };
 }
 var REFRESH_EVENTS = /* @__PURE__ */ new Set([
   "session.inbox.enqueued",

@@ -1,7 +1,7 @@
 import { buildModel } from "../model/build"
 import type { MessageID, Model } from "../model/types"
 import { modelInput, type SessionFacts } from "./facts"
-import { answerNumbers, fetchAll, safeID, SessionGone, shape, SourceFailure, type FailureCause, type Request } from "./messages"
+import { fetchAll, safeID, SessionGone, shape, SourceFailure, type FailureCause, type Request } from "./messages"
 
 /** Refresh calls closer together than this give one fetch. */
 export const COALESCE_SECONDS = 0.3
@@ -15,9 +15,7 @@ export type FeedState =
       status: "ready"
       sessionID: string
       model: Model
-      /** The number each reply answers, by the reply's id. */
-      answers: ReadonlyMap<MessageID, number>
-      /** Every message id of the complete list, of any type, and of the inbox's prompts: what marks may be pruned against. */
+      /** Every question of the complete list and of the inbox: what marks, only ever on questions, may be pruned against. */
       existing: ReadonlySet<MessageID>
       loadedAt: number
     }
@@ -138,7 +136,8 @@ export function createFeed(deps: FeedDeps): Feed {
     try {
       const request: Request = (path) => deps.request(path, via)
       const facts = Promise.resolve().then(() => deps.facts(sessionID, via))
-      const [list, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live()), facts])
+      // Only questions and compactions: never the replies, which can weigh more than the app lets a plugin hold.
+      const [users, compactions, read] = await Promise.allSettled([fetchAll(request, sessionID, () => !live(), "user"), fetchAll(request, sessionID, () => !live(), "compaction"), facts])
       // A newer `open` or `close` owns the state now; `Cancelled` only ever comes from that.
       if (!live()) return
       running = false
@@ -151,15 +150,15 @@ export function createFeed(deps: FeedDeps): Feed {
         again = false
         return set({ status: "gone", sessionID })
       }
-      if (list.status === "rejected") return fail(sessionID, gen, causeOf(list.reason, "list"))
+      if (users.status === "rejected") return fail(sessionID, gen, causeOf(users.reason, "list"))
+      if (compactions.status === "rejected") return fail(sessionID, gen, causeOf(compactions.reason, "list"))
       if (read.status === "rejected" || read.value === undefined) return fail(sessionID, gen, read.status === "rejected" ? causeOf(read.reason, "facts") : "facts")
-      const model = buildModel(modelInput(list.value, read.value))
-      const answers = answerNumbers(list.value, model.numbers)
+      const model = buildModel(modelInput([...users.value, ...compactions.value], read.value))
       // The inbox's prompts are not in the list yet; a mark on one must not be pruned.
-      const existing = new Set([...list.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== undefined))
+      const existing = new Set([...users.value.map((message) => safeID(shape(message)?.id)), ...read.value.pending.map((item) => item.id)].filter((id) => id !== undefined))
       failures = 0
       shown = true
-      set({ status: "ready", sessionID, model, answers, existing, loadedAt: deps.now() })
+      set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() })
       if (again && live()) load(sessionID)
     } catch {
       if (live()) fail(sessionID, gen, "other")
