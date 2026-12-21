@@ -11,10 +11,12 @@ Fork the repository and create a short branch from `main`, such as
 are numbered or to what is stored in an issue before implementation.
 
 Use Node.js 24 and run `npm ci --ignore-scripts`, then `npm test`.
-Edit `src/`. `npm test` rebuilds `gui/init.js` and `gui/locales/*.json` from it
-first: commit them alongside the source they were built from, never edit them
-by hand. `gui/plugin.toml` is written by hand. The build bundles only local
-modules; `@opencode/plugin`, `@opencode/ui` and `@rune/signal` come from the app.
+Edit `src/`. `npm test` rebuilds `gui/init.js`, `gui/locales/*.json` and
+`tui/index.tsx` from it first: commit them alongside the source they were built
+from, never edit them by hand. `gui/plugin.toml` is written by hand. The build
+bundles only local modules. In `gui/init.js`, `@opencode/plugin`, `@opencode/ui`
+and `@rune/signal` come from the app; in `tui/index.tsx`,
+`@opencode/plugin/tui`, `@opentui/*` and `solid-js` come from the terminal.
 Use `npm run build:plugin` to rebuild without tests. A script named `build`
 would trigger npm's Git dependency preparation inside OpenCode.
 
@@ -35,9 +37,10 @@ Rules the code must keep:
 - The plugin never changes a session. It reads messages and stores its own marks
   and two settings. It may put text in the composer when the user asks; it never
   sends and never replaces what is written.
-- Nothing may throw or reject into the app. Every callback the app calls goes
-  through `guard` (`src/guard.ts`): a part that fails hides itself and
-  **Waypoints: diagnostics** names it.
+- Nothing may throw or reject into the app or the terminal. Every callback the
+  app or the terminal calls goes through `guard` or `guardAsync`
+  (`src/guard.ts`): a part that fails hides itself and **Waypoints:
+  diagnostics** names it.
 - No number is shown before the complete list of the session's messages is
   known, and never a doubtful one.
 - Marks are never lost silently: a mark goes only when the user removes it, when
@@ -117,8 +120,8 @@ takes about 2 minutes. Run it for any change to `src/tui/`, `src/source/` or
 After testing, run `npm run pack:plugin` with Node.js 24 and npm. This builds
 the plugin and packs a temporary directory, leaving the checkout private.
 Inspect `opencode-waypoints-<version>.tgz`: only `package.json`, `README.md`,
-`LICENSE` and the files of `gui/` belong there. Creating the archive
-does not publish it. Only the reviewed archive from the tagged commit is
+`LICENSE`, the files of `gui/` and `tui/index.tsx` belong there. Creating the
+archive does not publish it. Only the reviewed archive from the tagged commit is
 eligible for a separately authorized npm release. Never publish the checkout.
 
 Test Git and the local installer in fresh profiles. For Git, run
