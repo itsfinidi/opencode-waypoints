@@ -259,7 +259,7 @@ La interfaz de plugins de OpenCode Desktop sigue siendo experimental, y Waypoint
 
 ## En la terminal
 
-En la terminal de OpenCode (OpenCode 2.6.6 o posterior), Waypoints muestra los mismos números en una cuadrícula de cuadrados en la barra lateral. La instalación de arriba ya la incluye.
+En la terminal de OpenCode (OpenCode 2.6.6 o posterior), Waypoints muestra los mismos números en la barra lateral, en cuadrados dispuestos en cuadrícula. La instalación de arriba ya la incluye.
 
 <img width="100%" alt="Una sesión de ejemplo en la terminal de OpenCode. En la barra lateral de la derecha, bajo Context, la cuadrícula de Waypoints: los cuadrados 1 a 3, una línea punteada que dice hoy, 4 y 5 (5 en verde), una línea continua donde se compactó el contexto y después 6 a 10 (7 en morado)" src="docs/screenshots/es/terminal.png">
 
@@ -287,20 +287,20 @@ La cuadrícula está en la barra lateral, bajo **Context**, con el mensaje más 
 - **Saltar:** Pulsa un cuadrado o escribe `/wp 7` en el cuadro donde escribes.
 - **Marcar:** Haz clic derecho en un cuadrado o escribe `/wp-mark 7`. Un diálogo muestra la hora y el principio del mensaje, los cinco colores y **Quitar marca**.
 - **★** en la cabecera muestra solo los cuadrados marcados; vuelve a pulsarlo para verlos todos.
-- **↩** en la cabecera vuelve al cuadrado al que saltaste antes, o al final de la conversación después de tu primer salto.
+- **↩** en la cabecera te devuelve al cuadrado al que saltaste antes, o al final de la conversación tras tu primer salto.
 - **Ctrl+P** muestra los comandos de la terminal: **Waypoints: ir al mensaje…** y **Waypoints: marcar un mensaje…** piden el número; **Waypoints: volver**, **Waypoints: mostrar u ocultar la cuadrícula** y **Waypoints: diagnóstico** no piden nada.
 
-Los textos siguen el idioma que configura tu sistema (`LC_ALL`, `LC_MESSAGES` o `LANG`). Las palabras propias de la terminal, como **Jump to message**, están en inglés.
+Los textos siguen el idioma configurado en tu sistema (`LC_ALL`, `LC_MESSAGES` o `LANG`). Las palabras propias de la terminal, como **Jump to message**, están en inglés.
 
 #### Límites
 
-- Con 120 columnas o menos, la terminal oculta su barra lateral, y con ella la cuadrícula. Pulsa **Ctrl+X** y luego **B** para mostrarla. La terminal guarda esta elección en su `cli.json` y la mantiene en todas las sesiones, también en una ventana más ancha: pulsa las mismas teclas para cambiarla. `/wp 7` y `/wp-mark 7` funcionan con la barra lateral oculta.
-- No se puede ir a un mensaje que solo tiene adjuntos: al pulsar su cuadrado se abre en su lugar **Jump to message** de la terminal, con un aviso breve. Waypoints hace lo mismo siempre que no puede estar seguro de llegar al mensaje correcto.
+- Con 120 columnas o menos, la terminal oculta su barra lateral, y con ella la cuadrícula. Pulsa **Ctrl+X** y luego **B** para mostrarla. La terminal guarda esta elección en su `cli.json` y la mantiene en todas las sesiones, incluso en una ventana más ancha: pulsa las mismas teclas para cambiarla. `/wp 7` y `/wp-mark 7` funcionan con la barra lateral oculta.
+- No se puede ir a un mensaje que solo tiene adjuntos: al pulsar su cuadrado, se abre en cambio el **Jump to message** de la propia terminal, con un aviso breve. Waypoints hace lo mismo siempre que no puede estar seguro de llegar al mensaje correcto.
 - **↩** solo conoce los saltos hechos con Waypoints, no los desplazamientos que hagas a mano.
-- Las marcas hechas en la terminal se guardan en el ordenador donde se ejecuta, aparte de las de OpenCode Desktop: un cuadrado marcado en una no sale marcado en la otra.
+- Las marcas hechas en la terminal se guardan en el ordenador donde se ejecuta, aparte de las de OpenCode Desktop: un cuadrado marcado en la terminal no sale marcado en OpenCode Desktop, ni al revés.
 - No hay vista previa, ni **Volver a usar**, ni número u hora bajo las respuestas, ni se resalta el mensaje que estás leyendo.
 - Necesita OpenCode 2.6.6 o posterior en la terminal.
-- Con Waypoints en `opencode.json`, la terminal también lo carga, incluso cuando una actualización trae la parte de terminal, y no pregunta antes: la terminal no tiene diálogo de permiso para plugins. **Waypoints: mostrar u ocultar la cuadrícula** oculta la cuadrícula.
+- Con Waypoints en `opencode.json`, la terminal también lo carga, incluso cuando una actualización trae la parte para la terminal, y no pregunta antes: la terminal no tiene diálogo de permiso para plugins. **Waypoints: mostrar u ocultar la cuadrícula** oculta la cuadrícula.
 
 Comprobado en la terminal de OpenCode 2.6.6 en Linux, ejecutada sin pantalla en un perfil desechable, con sesiones de ejemplo respondidas por un modelo falso: la cuadrícula en sesiones de 2, 30 y 230 mensajes, clics y `/wp` cerca del principio, en medio y al final, el primer salto en una terminal recién abierta, en una sesión con respuestas en markdown y un resumen de compactación, un mensaje con solo un adjunto, marcas desde un clic derecho y desde `/wp-mark` que siguen tras un reinicio, **★**, **↩**, las líneas de compactación y de día, una terminal estrecha y otra baja, una sesión de subagente, mensajes en cola, Waypoints en `opencode.json`, en `cli.json` e instalado desde un registro npm local y desechable, los textos en español, y que ninguna sesión cambia. Los clics y las teclas se simularon. Sin comprobar: Windows, macOS, un modelo real, un servidor en otro ordenador y temas distintos del predeterminado.
 

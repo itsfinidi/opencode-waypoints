@@ -240,7 +240,7 @@ Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 - Ele nunca altera uma sessão. Não envia, não desfaz, não bifurca e não exclui nada. **Usar de novo** só coloca texto na caixa onde você digita; enviar fica por sua conta.
 - Ele não faz requisições de rede próprias. Lê as mensagens do servidor OpenCode ao qual a sessão pertence e nada mais.
 - Ele não mostra a faixa nem números em sessões de subagentes, nem a faixa em sessões com menos de duas mensagens suas.
-- No terminal ele não tem prévia, nem **Usar de novo**, nem número ou hora abaixo das respostas.
+- No terminal ele não tem prévia, nem **Usar de novo**, nem número ou hora embaixo das respostas.
 
 </details>
 
@@ -261,7 +261,7 @@ A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints 
 
 No terminal do OpenCode (OpenCode 2.6.6 ou posterior), o Waypoints mostra os mesmos números em uma grade de quadrados na barra lateral. A instalação acima já cobre isso.
 
-<img width="100%" alt="Uma sessão de exemplo no terminal do OpenCode. Na barra lateral à direita, abaixo de Context, a grade do Waypoints: os quadrados 1 a 3, uma linha pontilhada escrito hoje, 4 e 5 (5 em verde), uma linha contínua onde o contexto foi compactado e depois 6 a 10 (7 em roxo)" src="docs/screenshots/br/terminal.png">
+<img width="100%" alt="Uma sessão de exemplo no terminal do OpenCode. Na barra lateral à direita, abaixo de Context, a grade do Waypoints: os quadrados 1 a 3, uma linha pontilhada com a palavra hoje, 4 e 5 (5 em verde), uma linha contínua onde o contexto foi compactado e depois 6 a 10 (7 em roxo)" src="docs/screenshots/br/terminal.png">
 
 - **Clique** em um quadrado, ou digite `/wp 7`, para saltar até a mensagem 7.
 - **Clique com o botão direito** em um quadrado, ou digite `/wp-mark 7`, para marcá-lo.
@@ -286,7 +286,7 @@ A grade fica na barra lateral, abaixo de **Context**, com a mensagem mais antiga
 
 - **Saltar:** clique em um quadrado ou digite `/wp 7` na caixa onde você digita.
 - **Marcar:** clique com o botão direito em um quadrado ou digite `/wp-mark 7`. Uma caixa de diálogo mostra a hora e o começo da mensagem, as cinco cores e **Remover marca**.
-- **★** no cabeçalho mostra só os quadrados marcados; clique de novo para ver todos.
+- **★** no cabeçalho mostra só os quadrados marcados; clique nele de novo para ver todos.
 - **↩** no cabeçalho volta ao quadrado para onde você saltou antes, ou ao fim da conversa depois do seu primeiro salto.
 - **Ctrl+P** lista os comandos do terminal: **Waypoints: ir para a mensagem…** e **Waypoints: marcar uma mensagem…** pedem o número; **Waypoints: voltar**, **Waypoints: mostrar ou ocultar a grade** e **Waypoints: diagnóstico** não pedem nada.
 
@@ -294,11 +294,11 @@ Os textos seguem o idioma que o seu sistema define (`LC_ALL`, `LC_MESSAGES` ou `
 
 #### Limites
 
-- Com 120 colunas ou menos, o terminal esconde a barra lateral, e a grade junto com ela. Pressione **Ctrl+X** e depois **B** para mostrá-la. O terminal salva essa escolha no `cli.json` dele e a mantém em todas as sessões, também em uma janela mais larga: pressione as mesmas teclas para mudá-la. `/wp 7` e `/wp-mark 7` funcionam com a barra lateral escondida.
-- Não dá para ir até uma mensagem que só tem anexos: um clique no quadrado dela abre o **Jump to message** do terminal, com um aviso curto. O Waypoints faz o mesmo sempre que não tem certeza de chegar à mensagem certa.
+- Com 120 colunas ou menos, o terminal esconde a barra lateral, e a grade junto com ela. Pressione **Ctrl+X** e depois **B** para mostrá-la. O terminal salva essa escolha no `cli.json` dele e a mantém em todas as sessões, mesmo em uma janela mais larga: pressione as mesmas teclas para mudá-la. `/wp 7` e `/wp-mark 7` funcionam com a barra lateral escondida.
+- Não é possível ir até uma mensagem que só tem anexos: um clique no quadrado dela abre, em vez disso, o **Jump to message** do terminal, com um aviso curto. O Waypoints faz o mesmo sempre que não tem certeza de chegar à mensagem certa.
 - **↩** só conhece os saltos feitos com o Waypoints, não as rolagens feitas à mão.
 - As marcas feitas no terminal ficam salvas no computador onde ele roda, separadas das do OpenCode Desktop: um quadrado marcado em um não aparece marcado no outro.
-- Não há prévia, nem **Usar de novo**, nem número ou hora abaixo das respostas, nem destaque da mensagem que você está lendo.
+- Não há prévia, nem **Usar de novo**, nem número ou hora embaixo das respostas, nem destaque da mensagem que você está lendo.
 - Precisa do OpenCode 2.6.6 ou posterior no terminal.
 - Com o Waypoints no `opencode.json`, o terminal também o carrega, inclusive quando uma atualização traz a parte do terminal, e não pergunta antes: o terminal não tem caixa de diálogo de consentimento para plugins. **Waypoints: mostrar ou ocultar a grade** esconde a grade.
 

@@ -59,7 +59,7 @@
   "tui.command.toggle": "Waypoints: 그리드 표시 또는 숨기기",
   "tui.count": "Waypoints · {{count}}",
   "tui.diagnose.missing": "이 터미널에는 {{what}}이(가) 없습니다. Waypoints를 쓰려면 OpenCode 2.6.6 이상이 필요합니다.",
-  "tui.jump.timeline": "Waypoints가 메시지 {{number}}번으로 바로 이동할 수 없습니다. Jump to message에서 선택하세요.",
+  "tui.jump.timeline": "Waypoints는 메시지 {{number}}번으로 바로 이동할 수 없습니다. Jump to message에서 선택하세요.",
   "tui.jump.unknown": "메시지 {{number}}번이 없습니다.",
   "tui.loading": "Waypoints · …",
   "tui.mark.title": "메시지 {{number}}",

@@ -58,7 +58,7 @@
   "tui.command.mark": "Waypoints: Nachricht markieren…",
   "tui.command.toggle": "Waypoints: Raster ein- oder ausblenden",
   "tui.count": "Waypoints · {{count}}",
-  "tui.diagnose.missing": "Diesem Terminal fehlt {{what}}. Waypoints braucht OpenCode 2.6.6 oder neuer.",
+  "tui.diagnose.missing": "Diesem Terminal fehlt Folgendes: {{what}}. Waypoints braucht OpenCode 2.6.6 oder neuer.",
   "tui.jump.timeline": "Waypoints kann nicht direkt zu Nachricht {{number}} springen. Wähle sie in Jump to message aus.",
   "tui.jump.unknown": "Es gibt keine Nachricht {{number}}.",
   "tui.loading": "Waypoints · …",
