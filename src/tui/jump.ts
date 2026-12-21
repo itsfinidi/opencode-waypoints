@@ -1,0 +1,143 @@
+// Jumps and ↩ in the terminal. The terminal gives plugins no way to scroll to a message; its own
+// commands walk the user's messages one by one from the last. So a jump loads every page into the
+// terminal's store, proves that the store and the model list the same messages in the same order,
+// then dispatches "last user message" and "previous user message" × the messages after the target.
+// A wrong count lands on a wrong message without any error, so when the count can't be proved the
+// jump opens the terminal's own "Jump to message" instead.
+import { guard } from "../guard"
+import { popBack, pushBack, type ReadingPoint } from "../model/back"
+import type { MessageID, Model } from "../model/types"
+import type { Texts } from "../view/texts"
+
+/** A message of the terminal's store (`data.session.message.list`); only these fields are read. */
+export type StoreMessage = { id: string; type: string; text?: unknown }
+
+export type JumpPlan =
+  | { kind: "steps"; steps: number }
+  | { kind: "timeline"; reason: "not-loaded" | "no-text" | "mismatch" | "unknown" }
+
+/** Commands of the terminal (2.6.6) a jump dispatches. */
+const LAST_USER = "session.messages_last_user"
+const PREVIOUS_USER = "session.message.user.previous"
+const TIMELINE = "session.timeline"
+const LAST = "session.last"
+
+/** The terminal's user-message navigation skips a message whose text is empty or only whitespace. */
+const hasText = (message: StoreMessage) => typeof message.text === "string" && message.text.trim() !== ""
+
+/**
+ * How to reach `target` with the terminal's own commands: the number of "previous user message"
+ * steps after "last user message", or why it can't be proved, so the timeline opens instead.
+ * The store's user messages must be exactly the model's waypoints, in order: a staged revert, a
+ * missing page or a message the model does not number all make them differ.
+ */
+export function planJump(model: Model, store: readonly StoreMessage[], target: MessageID): JumpPlan {
+  if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" }
+  const waypoints: MessageID[] = []
+  for (const item of model.items) if (item.kind === "waypoint") waypoints.push(item.id)
+  const storeUsers = store.filter((message) => typeof message === "object" && message !== null && message.type === "user")
+  if (storeUsers.length !== waypoints.length || storeUsers.some((message, index) => message.id !== waypoints[index]))
+    return { kind: "timeline", reason: "mismatch" }
+  const at = storeUsers.findIndex((message) => message.id === target)
+  const entry = storeUsers[at]
+  if (entry === undefined) return { kind: "timeline", reason: "mismatch" }
+  if (!hasText(entry)) return { kind: "timeline", reason: "no-text" }
+  let steps = 0
+  for (const message of storeUsers.slice(at + 1)) if (hasText(message)) steps++
+  return { kind: "steps", steps }
+}
+
+export interface JumpDeps {
+  /** The model of the session on screen, once its complete list is known. */
+  model(): Model | undefined
+  store(sessionID: string): readonly StoreMessage[]
+  /** Loads every page of the session into the terminal's store; `undefined` when the terminal can't. */
+  loadAll(sessionID: string): Promise<void> | undefined
+  dispatch(id: string): void
+  toast(text: string): void
+  texts: Pick<Texts, "t" | "number">
+}
+
+export interface Jumper {
+  /** Shows message `target`, numbered `number`, or opens "Jump to message". Never rejects. */
+  jump(sessionID: string, target: MessageID, number: number): Promise<void>
+  /** Goes back to the message before the last jump, or to the end of the session. Never rejects. */
+  back(sessionID: string): Promise<void>
+}
+
+/**
+ * Jumps and ↩. Back stacks are per session and in memory. Only the newest jump lands: one that
+ * is still loading when another starts dispatches nothing. Failures are recorded under
+ * `tui.jump` (and `tui.jump.load`, `tui.jump.dispatch`, `tui.jump.toast`) and `tui.back`.
+ */
+export function createJumper(deps: JumpDeps): Jumper {
+  const stacks = new Map<string, readonly ReadingPoint[]>()
+  let latest = 0
+
+  const toast = (text: () => string) => guard("tui.jump.toast", () => deps.toast(text()), undefined)
+  /** Dispatches each command in order; false when one fails, and then none after it. */
+  const dispatch = (...ids: string[]) =>
+    guard("tui.jump.dispatch", () => {
+      for (const id of ids) deps.dispatch(id)
+      return true
+    }, false)
+  const timeline = (number: number | undefined) => {
+    dispatch(TIMELINE)
+    if (number !== undefined) toast(() => deps.texts.t("tui.jump.timeline", { number: deps.texts.number(number) }))
+  }
+
+  /** Lands on `target` and says whether it did. */
+  async function go(sessionID: string, target: MessageID, number: number | undefined): Promise<boolean> {
+    const ticket = ++latest
+    // Boxed, so that `guard` does not take the promise as its own and hide a rejection.
+    const loading = guard("tui.jump.load", () => {
+      const promise = deps.loadAll(sessionID)
+      return promise === undefined ? undefined : { promise }
+    }, undefined)
+    if (loading === undefined) {
+      timeline(number)
+      return false
+    }
+    const loaded = await guard("tui.jump.load", async () => (await loading.promise, true), Promise.resolve(false))
+    if (ticket !== latest) return false
+    if (!loaded) {
+      timeline(number)
+      return false
+    }
+    const model = guard("tui.jump", () => deps.model(), undefined)
+    const store = guard("tui.jump.store", () => deps.store(sessionID), [])
+    const doubtful: JumpPlan = { kind: "timeline", reason: "mismatch" }
+    const plan: JumpPlan = model === undefined ? { kind: "timeline", reason: "not-loaded" } : guard("tui.jump", () => planJump(model, store, target), doubtful)
+    if (plan.kind === "timeline") {
+      timeline(number)
+      return false
+    }
+    return dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER))
+  }
+
+  return {
+    jump: (sessionID, target, number) =>
+      guard("tui.jump", async () => {
+        if (!(await go(sessionID, target, number))) return
+        const stack = stacks.get(sessionID) ?? []
+        const top = stack.at(-1)
+        if (top?.kind === "message" && top.messageID === target) return
+        stacks.set(sessionID, pushBack(stack.length === 0 ? [{ kind: "end" }] : stack, { kind: "message", messageID: target }))
+      }, Promise.resolve()),
+
+    back: (sessionID) =>
+      guard("tui.back", async () => {
+        const { rest } = popBack(stacks.get(sessionID) ?? [])
+        const top = rest.at(-1)
+        if (top?.kind === "message") {
+          stacks.set(sessionID, rest)
+          const number = guard("tui.back", () => deps.model()?.numbers.get(top.messageID), undefined)
+          await go(sessionID, top.messageID, number)
+          return
+        }
+        latest++
+        stacks.delete(sessionID)
+        dispatch(LAST)
+      }, Promise.resolve()),
+  }
+}
