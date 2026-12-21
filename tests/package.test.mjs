@@ -26,14 +26,15 @@ test("a Git install needs no preparation", () => {
   // npm prepares a Git dependency when one of these exists, which would run a build inside OpenCode.
   for (const hook of ["build", "prepare", "prepack", "preinstall", "install", "postinstall"]) expect(pkg.scripts, hook).not.toHaveProperty(hook)
   expect(pkg.dependencies ?? {}).toEqual({})
-  expect(Object.keys(pkg.exports)).toEqual(["./gui-experimental"])
-  const entry = pkg.exports["./gui-experimental"]
-  expect(entry).toBe("./gui/plugin.toml")
+  expect(Object.keys(pkg.exports)).toEqual(["./gui-experimental", "./tui"])
+  expect(pkg.exports["./gui-experimental"]).toBe("./gui/plugin.toml")
+  // The terminal's part: no server part, so one entry in opencode.json or cli.json loads it.
+  expect(pkg.exports["./tui"]).toBe("./tui/index.tsx")
   // The built plugin and the installer are in the repository, so a clone or a ZIP works as it is.
-  const wanted = ["gui/init.js", "gui/plugin.toml", "scripts/install.mjs"]
+  const wanted = ["gui/init.js", "gui/plugin.toml", "scripts/install.mjs", "tui/index.tsx"]
   const tracked = execFileSync("git", ["ls-files", ...wanted], { cwd: root, encoding: "utf8" }).trim().split(/\r?\n/)
   expect(tracked.sort()).toEqual(wanted)
-  expect([...pkg.files].sort()).toEqual(["LICENSE", "README.es.md", "README.md", "gui"])
+  expect([...pkg.files].sort()).toEqual(["LICENSE", "README.es.md", "README.md", "gui", "tui"])
 })
 
 test("every dictionary's locale file is in the repository", () => {
@@ -52,11 +53,11 @@ test("the npm archive ships only the built plugin and public docs", () => {
   const listed = execFileSync("tar", ["-tzf", archive], { cwd: dir, encoding: "utf8" }).trim().split(/\r?\n/).map((path) => path.replace(/^package\//, ""))
   const locales = readdirSync(join(root, "gui/locales")).sort().map((file) => `gui/locales/${file}`)
   expect(locales.length).toBeGreaterThan(0)
-  expect(listed.sort()).toEqual(["LICENSE", "README.md", "gui/init.js", "gui/plugin.toml", ...locales, "package.json"].sort())
+  expect(listed.sort()).toEqual(["LICENSE", "README.md", "gui/init.js", "gui/plugin.toml", ...locales, "package.json", "tui/index.tsx"].sort())
   execFileSync("tar", ["-xzf", archive], { cwd: dir })
   expect(readdirSync(dir).sort()).toEqual([archive, "package"])
   const unpacked = join(dir, "package")
-  for (const file of ["gui/init.js", "gui/plugin.toml", ...locales]) expect(readFileSync(join(unpacked, file)), file).toEqual(readFileSync(join(root, file)))
+  for (const file of ["gui/init.js", "gui/plugin.toml", ...locales, "tui/index.tsx"]) expect(readFileSync(join(unpacked, file)), file).toEqual(readFileSync(join(root, file)))
   expect(readFileSync(join(unpacked, "LICENSE"))).toEqual(readFileSync(join(root, "LICENSE")))
   const readme = readFileSync(join(unpacked, "README.md"), "utf8")
   expect(readme).toMatch(/^opencode plugin add opencode-waypoints$/m)
@@ -65,6 +66,9 @@ test("the npm archive ships only the built plugin and public docs", () => {
   // It describes this version: the time under each reply and Use again.
   expect(readme.replace(/\s+/g, " ")).toContain('"↑ #7 · 4:37 PM"')
   expect(readme.replace(/\s+/g, " ")).toContain("mark it or use it again")
+  // And the terminal part, with the version it needs.
+  expect(readme.replace(/\s+/g, " ")).toContain("OpenCode 2.6.6 or later in the terminal")
+  expect(readme).not.toMatch(/does not work in the terminal/)
   const manifest = read(join(unpacked, "package.json"))
   expect(manifest.name).toBe("opencode-waypoints")
   expect(manifest.version).toBe(pkg.version)

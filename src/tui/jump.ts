@@ -47,9 +47,28 @@ export function planJump(model: Model, store: readonly StoreMessage[], target: M
   return { kind: "steps", steps }
 }
 
+/** What the user typed after `/wp`: a whole number from 1 to the count, `#` allowed before it. */
+const NUMBER = /^#?([1-9][0-9]{0,8})$/
+
+/** The waypoint numbered as `input` says, or nothing when there is none. Never throws. */
+export function targetOf(model: Model, input: unknown): { id: MessageID; number: number } | undefined {
+  if (typeof input !== "string") return undefined
+  const match = NUMBER.exec(input.trim())
+  if (!match) return undefined
+  const number = Number(match[1])
+  if (number > model.count) return undefined
+  for (const item of model.items) if (item.kind === "waypoint" && item.number === number) return { id: item.id, number }
+  return undefined
+}
+
 export interface JumpDeps {
-  /** The model of the session on screen, once its complete list is known. */
-  model(): Model | undefined
+  /** The model of `sessionID` once its complete list is known; undefined for any other session. */
+  model(sessionID: string): Model | undefined
+  /**
+   * The session on screen. When given, a jump whose session is no longer on screen once its pages
+   * are loaded dispatches nothing at all, not even "Jump to message", which would open in the other one.
+   */
+  routed?(): string | undefined
   store(sessionID: string): readonly StoreMessage[]
   /** Loads every page of the session into the terminal's store; `undefined` when the terminal can't. */
   loadAll(sessionID: string): Promise<void> | undefined
@@ -100,11 +119,12 @@ export function createJumper(deps: JumpDeps): Jumper {
     }
     const loaded = await guard("tui.jump.load", async () => (await loading.promise, true), Promise.resolve(false))
     if (ticket !== latest) return false
+    if (deps.routed !== undefined && guard("tui.jump.routed", () => deps.routed!(), undefined) !== sessionID) return false
     if (!loaded) {
       timeline(number)
       return false
     }
-    const model = guard("tui.jump", () => deps.model(), undefined)
+    const model = guard("tui.jump", () => deps.model(sessionID), undefined)
     const store = guard("tui.jump.store", () => deps.store(sessionID), [])
     const doubtful: JumpPlan = { kind: "timeline", reason: "mismatch" }
     const plan: JumpPlan = model === undefined ? { kind: "timeline", reason: "not-loaded" } : guard("tui.jump", () => planJump(model, store, target), doubtful)
@@ -131,7 +151,7 @@ export function createJumper(deps: JumpDeps): Jumper {
         const top = rest.at(-1)
         if (top?.kind === "message") {
           stacks.set(sessionID, rest)
-          const number = guard("tui.back", () => deps.model()?.numbers.get(top.messageID), undefined)
+          const number = guard("tui.back", () => deps.model(sessionID)?.numbers.get(top.messageID), undefined)
           await go(sessionID, top.messageID, number)
           return
         }

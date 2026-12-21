@@ -3,7 +3,7 @@ import { buildModel } from "../src/model/build"
 import type { Marks } from "../src/model/marks"
 import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
 import { MIN_SLOTS } from "../src/model/window"
-import { cellWidth, gridLayout, gridRows, type GridCell, type GridLine } from "../src/tui/grid"
+import { cellWidth, focusOf, gridLayout, gridRows, rule, type GridCell, type GridLine } from "../src/tui/grid"
 
 const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
 /** Noon of a local day of December 2026: a day line falls where `day` changes. */
@@ -153,5 +153,35 @@ describe("gridRows", () => {
 
   test("an empty session has no lines", () => {
     expect(gridRows(model([]), NO_MARKS, false, 0, roomy, never)).toEqual([])
+  })
+})
+
+describe("focusOf", () => {
+  const m = model(users(10))
+  const marks: Marks = { version: 1, marks: { [id(2)]: "red", [id(6)]: "blue" } }
+  test("the last visible message until the user moves the window", () => {
+    expect(focusOf(m, NO_MARKS, false, undefined)).toBe(9)
+    expect(focusOf(m, marks, true, undefined)).toBe(1)
+    expect(focusOf(model([]), NO_MARKS, false, undefined)).toBe(0)
+  })
+  test("a set focus stays inside the visible messages", () => {
+    expect(focusOf(m, NO_MARKS, false, 3)).toBe(3)
+    expect(focusOf(m, NO_MARKS, false, 40)).toBe(9)
+    expect(focusOf(m, marks, true, 5)).toBe(1)
+    expect(focusOf(m, NO_MARKS, false, -2)).toBe(0)
+    expect(focusOf(m, NO_MARKS, false, Number.NaN)).toBe(9)
+  })
+})
+
+describe("rule", () => {
+  test("a label between runs of the fill, as wide as the slot", () => {
+    expect(rule("Today", 20, "╌")).toBe("╌╌ Today ╌╌╌╌╌╌╌╌╌╌╌")
+    expect(rule("Today", 20, "╌")).toHaveLength(20)
+    expect(rule("", 6, "─")).toBe("──────")
+  })
+  test("a label wider than the slot is cut, never wrapped", () => {
+    expect(rule("Context compacted automatically", 12, "─")).toBe("── Context …")
+    expect(rule("Today", 0, "╌")).toBe("")
+    expect(rule("Today", Number.NaN, "╌")).toBe("")
   })
 })

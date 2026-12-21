@@ -7,10 +7,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./gui-experimental": "./gui/plugin.toml"
+    "./gui-experimental": "./gui/plugin.toml",
+    "./tui": "./tui/index.tsx"
   },
   "files": [
     "gui",
+    "tui",
     "LICENSE",
     "README.md",
     "README.es.md"
@@ -26,6 +28,7 @@
   },
   "devDependencies": {
     "@opencode/plugin": "2.6.6",
+    "@opencode/theme": "2.6.6",
     "@opentui/core": "0.9.18",
     "@opentui/solid": "0.9.18",
     "@types/node": "^24",

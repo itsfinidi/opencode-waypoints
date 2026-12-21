@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import { problems } from "../src/guard"
 import { buildModel } from "../src/model/build"
 import type { Model, PendingInput, UserInput } from "../src/model/types"
-import { createJumper, planJump, type JumpDeps, type StoreMessage } from "../src/tui/jump"
+import { createJumper, planJump, targetOf, type JumpDeps, type StoreMessage } from "../src/tui/jump"
 import { createTexts } from "../src/tui/texts"
 
 const SESSION = "ses_sample0000000000000000"
@@ -228,5 +228,61 @@ describe("createJumper", () => {
     expect(noisy.dispatched()).toEqual(["session.timeline"])
     const recorded = problems()
     for (const part of ["tui.jump.load", "tui.jump.store", "tui.jump.dispatch", "tui.jump.toast"]) expect(recorded.get(part)).toBe("Error: failed")
+  })
+
+  test("asks for the model of the session it jumps in", async () => {
+    const list = users(10)
+    const asked: string[] = []
+    const { deps, dispatched } = fakeTerminal(list, { model: (sessionID) => (asked.push(sessionID), sessionID === SESSION ? model(list) : undefined) })
+    const jumper = createJumper(deps)
+    await jumper.jump(SESSION, id(7), 7)
+    expect(asked).toEqual([SESSION])
+    expect(dispatched()).toEqual(["session.messages_last_user", ...previous(3)])
+    await jumper.jump(SESSION, id(9), 9)
+    await jumper.back(SESSION)
+    expect(dispatched().slice(-4)).toEqual(["session.messages_last_user", ...previous(3)])
+    expect(asked.length).toBeGreaterThan(2)
+    expect(new Set(asked)).toEqual(new Set([SESSION]))
+  })
+
+  test("a session switch while loading dispatches nothing in the other session", async () => {
+    const list = users(10)
+    let routed = SESSION
+    const loads: (() => void)[] = []
+    const { log, deps } = fakeTerminal(list, {
+      model: (sessionID) => (sessionID === SESSION ? model(list) : undefined),
+      routed: () => routed,
+      loadAll: () => new Promise<void>((resolve) => void loads.push(resolve)),
+    })
+    const jumper = createJumper(deps)
+    const jump = jumper.jump(SESSION, id(4), 4)
+    routed = "ses_other"
+    loads[0]!()
+    await jump
+    // No steps, no timeline, no toast: the other session is left as it is.
+    expect(log).toEqual([])
+    // Back in the session, the jump was not pushed: ↩ goes to the end.
+    routed = SESSION
+    await jumper.back(SESSION)
+    expect(log).toEqual(["session.last"])
+    // A routed() that throws dispatches nothing either.
+    const broken = fakeTerminal(list, { routed: () => { throw new Error("boom") } })
+    await createJumper(broken.deps).jump(SESSION, id(4), 4)
+    expect(broken.dispatched()).toEqual([])
+  })
+})
+
+describe("targetOf", () => {
+  const m = model(users(230, { 5: { text: "", files: 1 } }))
+  test("a whole number from 1 to the count", () => {
+    expect(targetOf(m, "1")).toEqual({ id: id(1), number: 1 })
+    expect(targetOf(m, " 50 ")).toEqual({ id: id(50), number: 50 })
+    expect(targetOf(m, "#230")).toEqual({ id: id(230), number: 230 })
+    // An attachment-only message is a target: the jump opens Jump to message for it.
+    expect(targetOf(m, "5")).toEqual({ id: id(5), number: 5 })
+  })
+  test("anything else is no target", () => {
+    for (const input of ["0", "231", "-3", "1.5", "7a", "", "  ", "seven", "1e2", "0x10", undefined, "9".repeat(30)]) expect(targetOf(m, input), String(input)).toBeUndefined()
+    expect(targetOf(model([]), "1")).toBeUndefined()
   })
 })

@@ -8,7 +8,7 @@ import pkg from "../package.json" with { type: "json" }
 const { name, version, description, license, repository, exports } = pkg
 const stage = mkdtempSync(join(tmpdir(), "waypoints-pack-"))
 try {
-  for (const file of ["gui", "LICENSE"]) cpSync(new URL(`../${file}`, import.meta.url), join(stage, file), { recursive: true })
+  for (const file of ["gui", "tui", "LICENSE"]) cpSync(new URL(`../${file}`, import.meta.url), join(stage, file), { recursive: true })
   const manifest = { name, version, description, license, repository, exports }
   writeFileSync(join(stage, "package.json"), JSON.stringify(manifest, null, 2) + "\n")
   writeFileSync(join(stage, "README.md"), `# OpenCode Waypoints
@@ -29,7 +29,10 @@ message it answers and when you sent it.
 OpenCode Desktop asks you to enable the plugin when it is installed, and may ask
 again after an update; Waypoints requests no capability. Waypoints only reads your
 session: it never sends, rewinds or deletes anything, and makes no network
-requests of its own. It does not work in the terminal.
+requests of its own.
+
+It works in OpenCode 2.6.6 or later in the terminal too: a grid of numbered
+squares in the sidebar, \`/wp 7\` to jump to a message and \`/wp-mark 7\` to mark it.
 
 On OpenCode Desktop 2.5.1, stay on Waypoints 0.2.1:
 \`opencode plugin add ${name}@0.2.1\`.

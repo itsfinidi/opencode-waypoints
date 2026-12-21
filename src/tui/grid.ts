@@ -99,3 +99,30 @@ export function gridRows(
   close()
   return lines
 }
+
+/**
+ * The focus the window is drawn around: `focus` when the user moved it (a gap), kept inside the
+ * visible waypoints, else the last one, as the strip opens at the end of a session.
+ */
+export function focusOf(model: Model, marks: Marks, onlyMarked: boolean, focus: number | undefined): number {
+  let count = 0
+  for (const item of visibleItems(model, marks, onlyMarked)) if (item.kind === "waypoint") count++
+  const last = Math.max(0, count - 1)
+  if (focus === undefined || !Number.isFinite(focus)) return last
+  return Math.max(0, Math.min(last, Math.trunc(focus)))
+}
+
+/**
+ * A line across the slot: two of `fill`, the label, then `fill` to `width` columns. A label too
+ * long for the slot ends in "…", so the line never wraps. Counts one column per character.
+ */
+export function rule(label: string, width: number, fill: string): string {
+  const columns = whole(width)
+  if (columns === 0) return ""
+  if (label === "") return fill.repeat(columns)
+  const head = `${fill}${fill} `
+  const room = columns - head.length
+  if (room <= 0) return head.slice(0, columns)
+  const text = label.length + 1 <= room ? `${label} ` : `${label.slice(0, Math.max(0, room - 1)).trimEnd()} …`.slice(0, room)
+  return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`
+}

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest"
 import { fetchAll, PAGE_LIMITS } from "../src/source/messages"
-import { createTuiFacts, createTuiFeed, createTuiRequest, missingApi } from "../src/tui/source"
+import { createTuiFacts, createTuiFeed, createTuiRequest, eventFor, missingApi, REFRESH_EVENTS } from "../src/tui/source"
 import { childSession, compaction, inboxItem, msgID, rootSession, staged, user } from "./fixtures/api"
 
 const SESSION = "ses_sample0000000000000000"
@@ -49,7 +49,7 @@ function fakeData(session: unknown, inbox: unknown[] = [], over: { sync?: () => 
 function fullContext() {
   return {
     client: { message: { list: async () => ({ data: [], cursor: {} }) } },
-    data: fakeData(rootSession(SESSION)).data,
+    data: { ...fakeData(rootSession(SESSION)).data, on: () => () => {} },
     storage: { store: () => [{}, async () => {}] },
     ui: { slot: () => () => {} },
     keymap: { layer: () => {} },
@@ -273,17 +273,29 @@ test("missingApi is empty for a terminal that has everything", () => {
 })
 
 test("missingApi names what the terminal lacks", () => {
+  const on = () => () => {}
   const { data: _data, ...noData } = fullContext()
-  const noPending = { ...fullContext(), data: { session: { get: () => undefined, sync: async () => {} } } }
+  const noPending = { ...fullContext(), data: { session: { get: () => undefined, sync: async () => {} }, on } }
   expect(missingApi(noPending)).toEqual(["data.session.pending"])
-  expect(missingApi({ ...fullContext(), data: { session: { pending: { list: () => [] } } } })).toEqual(["data.session.pending"])
-  expect(missingApi(noData)).toEqual(["data.session.pending"])
+  expect(missingApi({ ...fullContext(), data: { session: { get: () => undefined, sync: async () => {}, pending: { list: () => [] } }, on } })).toEqual(["data.session.pending"])
+  const store = ["data.session.get", "data.session.sync", "data.session.pending", "data.on"]
+  expect(missingApi(noData)).toEqual(store)
   expect(missingApi({ ...fullContext(), client: {} })).toEqual(["client.message.list"])
   expect(missingApi({ ...fullContext(), storage: {} })).toEqual(["storage.store"])
   expect(missingApi({ ...fullContext(), ui: { slot: "slot" } })).toEqual(["ui.slot"])
   expect(missingApi({ ...fullContext(), keymap: {} })).toEqual(["keymap.layer"])
-  const everything = ["client.message.list", "data.session.pending", "storage.store", "ui.slot", "keymap.layer"]
+  const everything = ["client.message.list", ...store, "storage.store", "ui.slot", "keymap.layer"]
   for (const context of [{}, undefined, null, "context"]) expect(missingApi(context)).toEqual(everything)
+})
+
+test("missingApi needs the session's get and sync, which the feed's facts read", () => {
+  const full = fullContext()
+  const { get: _get, ...noGet } = full.data.session
+  const { sync: _sync, ...noSync } = full.data.session
+  expect(missingApi({ ...full, data: { ...full.data, session: noGet } })).toEqual(["data.session.get"])
+  expect(missingApi({ ...full, data: { ...full.data, session: noSync } })).toEqual(["data.session.sync"])
+  const { on: _on, ...noOn } = full.data
+  expect(missingApi({ ...full, data: noOn })).toEqual(["data.on"])
 })
 
 test("missingApi survives an object whose getters throw", () => {
@@ -294,4 +306,33 @@ test("missingApi survives an object whose getters throw", () => {
     },
   }
   expect(missingApi(context)).toEqual(["ui.slot"])
+})
+
+test("the feed refreshes on the events that change a session's list or inbox, never on its stream", () => {
+  expect([...REFRESH_EVENTS].sort()).toEqual([
+    "session.compaction.ended",
+    "session.compaction.started",
+    "session.execution.succeeded",
+    "session.inbox.cancelled",
+    "session.inbox.delivered",
+    "session.inbox.delivery.changed",
+    "session.inbox.enqueued",
+    "session.revert.cleared",
+    "session.revert.committed",
+    "session.revert.staged",
+  ])
+  for (const type of REFRESH_EVENTS) expect(type).not.toMatch(/delta|streamed|text\.|reasoning|tool\.|step\./)
+})
+
+test("eventFor reads only the event's own session id", () => {
+  expect(eventFor({ type: "session.inbox.enqueued", data: { sessionID: SESSION } }, SESSION)).toBe(true)
+  expect(eventFor({ type: "session.inbox.enqueued", data: { sessionID: "ses_other" } }, SESSION)).toBe(false)
+  expect(eventFor({ type: "session.inbox.enqueued", data: { sessionID: SESSION } }, undefined)).toBe(false)
+  for (const event of [undefined, null, "event", {}, { data: null }, { data: { sessionID: 7 } }]) expect(eventFor(event, SESSION)).toBe(false)
+  const throwing = {
+    get data(): unknown {
+      throw new Error("Sample getter")
+    },
+  }
+  expect(eventFor(throwing, SESSION)).toBe(false)
 })

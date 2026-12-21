@@ -129,13 +129,46 @@ export function createTuiFeed(context: { client: unknown; data: unknown }): Feed
   })
 }
 
+/**
+ * The events (`@opencode/client` 2.6.6, `OpenCodeEvent`) after which the routed session's list
+ * or inbox may have changed; each carries `data.sessionID`. The text, reasoning, tool and step
+ * stream is not among them. None is ever emitted by what a refresh does: `data.session.sync` and
+ * `pending.sync` only read the server, and these events come from a session's writes.
+ */
+export const REFRESH_EVENTS: ReadonlySet<string> = new Set([
+  "session.inbox.enqueued",
+  "session.inbox.delivered",
+  "session.inbox.cancelled",
+  "session.inbox.delivery.changed",
+  "session.execution.succeeded",
+  "session.compaction.started",
+  "session.compaction.ended",
+  "session.revert.staged",
+  "session.revert.cleared",
+  "session.revert.committed",
+])
+
+/** Whether `event` is about `sessionID`. Never throws. */
+export function eventFor(event: unknown, sessionID: string | undefined): boolean {
+  try {
+    return sessionID !== undefined && field(field(event, "data"), "sessionID") === sessionID
+  } catch {
+    return false
+  }
+}
+
+const session = (context: unknown) => field(field(context, "data"), "session")
+
 /** What the part needs of the terminal, by the name diagnostics shows. */
 const NEEDS: readonly (readonly [string, (context: unknown) => boolean])[] = [
   ["client.message.list", (context) => method(field(field(context, "client"), "message"), "list") !== undefined],
+  ["data.session.get", (context) => method(session(context), "get") !== undefined],
+  ["data.session.sync", (context) => method(session(context), "sync") !== undefined],
   ["data.session.pending", (context) => {
-    const pending = field(field(field(context, "data"), "session"), "pending")
+    const pending = field(session(context), "pending")
     return method(pending, "list") !== undefined && method(pending, "sync") !== undefined
   }],
+  ["data.on", (context) => method(field(context, "data"), "on") !== undefined],
   ["storage.store", (context) => method(field(context, "storage"), "store") !== undefined],
   ["ui.slot", (context) => method(field(context, "ui"), "slot") !== undefined],
   ["keymap.layer", (context) => method(field(context, "keymap"), "layer") !== undefined],
