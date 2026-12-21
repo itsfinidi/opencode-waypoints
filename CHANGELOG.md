@@ -53,10 +53,12 @@ parts. Terminal: OpenCode 2.6.6 or later, the only version tried.
 `node dev/check-tui.mjs` ran OpenCode 2.6.6's terminal headless in a
 disposable profile, with sample sessions answered by a fake model, and checked
 the grid, clicks and `/wp`, the first jump in a terminal just opened on
-markdown replies, marks after a restart, ★, ↩, the day and compaction lines,
-a narrow terminal, a subagent session, queued messages, and the package in
-`opencode.json`, in `cli.json` and from a throwaway local npm registry. Not
-checked: Windows, macOS, a real model, and a server on another computer.
+markdown replies, the command palette opened right after a jump (it stays
+open), a jump picked in the command palette, marks after a restart, ★, ↩, the
+day and compaction lines, a narrow terminal, a subagent session, queued
+messages, and the package in `opencode.json`, in `cli.json` and from a
+throwaway local npm registry. Not checked: Windows, macOS, a real model, and a
+server on another computer.
 
 ## [0.5.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.5.0) — The time under each reply, and Use again
 
