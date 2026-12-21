@@ -15,8 +15,10 @@
 //   days.png     the two-day session: the strip's day and compaction lines and the day line's help,
 //                over a part of the conversation where the help covers no text
 // Every frame is placed from the rects of the app's own elements and message numbers, never fixed
-// coordinates: a message's question starts below the frame's top edge with some room, and no
-// edge cuts a line of text or a bubble. A frame that would is reported, and the run exits with 1.
+// coordinates: a message's question starts below the frame's top edge with some room, no edge
+// cuts a line of text or a bubble, and the "↓" button is never in a frame. When no position at a
+// message boundary gives such a frame, the conversation is moved a few points at a time with a
+// touchpad pan until one does. A frame that still cuts is reported, and the run exits with 1.
 // With --labels it also reads, in each of the app's nine languages, the words of the app that the
 // guides quote (the Settings button and the tabs of Settings) and prints them as JSON.
 //
@@ -79,6 +81,11 @@ const TALL = { size: "1200x1664", scale: 2, name: "tall" }
 const ROOM = 16
 /** The frame of every feature picture, in points. */
 const FRAME = { w: 600, h: 400 }
+/**
+ * When no message boundary gives a clean frame, the conversation is moved by `step` points at a
+ * time, up to `steps` times each way (`pan`); after the jump to 4, down only, by `jump` points.
+ */
+const FINE = { step: 20, steps: 7, jump: 8, jumpSteps: 12 }
 /** The largest pictures the guides take. */
 const LIMIT = { hero: 400 * 1024, crop: 150 * 1024 }
 /** The fills of the five marks (src/view/colors.ts), as the element tree gives them. */
@@ -170,8 +177,8 @@ const describe = (s) => s.entries.map((e) => (e.kind === "square" ? `${e.number}
 /**
  * The frame of a feature picture: FRAME.w wide at the window's right edge (the strip and the
  * whole conversation column), FRAME.h high, holding every rect of `need` whole. It stays inside
- * the conversation's scroll area when it can (no tabs, no composer, above the round "↓" button the
- * app shows when the conversation is not at its end), and among the heights that hold `need` it
+ * the conversation's scroll area (no tabs, no composer) and above the round "↓" button the app
+ * shows when the conversation is not at its end, and among the heights that hold `need` it
  * takes one whose top and bottom edges cut the fewest texts and bubbles, then the one nearest to
  * `prefer` ("top": `need` near the frame's top; "center": in its middle; "bottom": near its bottom).
  */
@@ -184,8 +191,9 @@ function frame(all, sessionId, need, prefer = "center") {
   // The "↓" button (its key is jump-latest), shown while the conversation is not at its end.
   const down = scroll && all.find((each) => each.key === "jump-latest" && each.rect[2] > 0 && each.opacity !== 0)
   const above = down && [scroll[0], scroll[1], scroll[2], down.rect[1] - scroll[1]]
-  const areas = [above, scroll].filter(Boolean)
-  if (!areas.length) throw new Error(`no conversation of ${sessionId} on screen`)
+  if (!scroll) throw new Error(`no conversation of ${sessionId} on screen`)
+  // The "↓" button is never in a frame: while it shows, the frame ends above it.
+  const areas = [above || scroll]
   const lines = conversationLines(all, x)
   // A text or bubble across an edge is a cut; so is one touching it within 3 points, unless the
   // scene asked for it (it is inside `need`: a bubble the app puts flush under the tabs).
@@ -238,37 +246,95 @@ async function save(c, path, placed, to) {
  * Frames question `focal` with room above its bubble: the conversation is scrolled to question
  * `focal`, then to the one before, then two before (so `focal` sits lower, after a message
  * boundary), until a frame holds `focal`'s bubble with ROOM above it and `scene`'s rects, and its
- * edges cut nothing. `scene()` stages the rest of the picture and returns `{ need(all), undo() }`.
- * The best try is kept when none is clean (the run then reports its cuts).
+ * edges cut nothing. Those positions are message boundaries; when none gives a clean frame, the
+ * conversation is then moved from each of them a few points at a time, each way (`pan`), so the
+ * lines fall elsewhere against the frame's edges. `scene()` stages the rest of the picture and
+ * returns `{ need(all), undo() }`. The best try is kept when none is clean (the run then reports its cuts).
  */
 async function around(c, sessionId, focals, name, prefer, scene, to) {
   const numbers = c.numbering(await c.api.messages(sessionId))
   let best
+  const clean = () => best?.placed.cuts === 0
   const tries = [focals].flat().flatMap((focal) => [focal, focal - 1, focal - 2].filter((n) => n >= 1).map((anchor) => [focal, anchor]))
-  for (const [focal, anchor] of tries) {
-    if (best?.placed.cuts === 0) break
+  const position = async (anchor) => {
     await c.helper.order("scroll", { sessionId, messageId: numbers.users[anchor - 1] })
     await settled(c, sessionId)
     await sleep(1000)
+  }
+  const look = async (focal, anchor, moved = 0) => {
+    const where = `question ${focal}, with question ${anchor} at the top${moved ? `, moved ${Math.round(moved)} points` : ""}`
     const staged = await scene()
     try {
-      const { all, path } = await capture(c, `${name}-${anchor}`)
+      const { all, path } = await capture(c, `${name}-${anchor}${moved ? `${moved > 0 ? "+" : ""}${Math.round(moved)}` : ""}`)
       const bubble = bubbleOf(all, numbers.users[focal - 1])
-      if (!bubble) continue
+      if (!bubble) return
       let placed
       try {
         placed = frame(all, sessionId, [roomAbove(bubble.rect), ...staged.need(all, focal)], prefer)
       } catch (error) {
-        console.log(`${name}: question ${focal} with question ${anchor} at the top: ${error.message}`)
-        continue
+        console.log(`${name}: ${where.replace(",", "")}: ${error.message}`)
+        return
       }
-      if (!best || placed.cuts < best.placed.cuts) best = { placed: { ...placed, from: `question ${focal}, with question ${anchor} at the top` }, path, focal }
+      if (moved || placed.cuts) console.log(`${name}: ${where}: frame cuts ${placed.cuts}${placed.cut ? ` (${placed.cut.join("; ")})` : ""}`)
+      if (!best || placed.cuts < best.placed.cuts) best = { placed: { ...placed, from: where }, path, focal }
     } finally {
       await staged.undo?.()
     }
   }
+  for (const [focal, anchor] of tries) {
+    if (clean()) break
+    await position(anchor)
+    await look(focal, anchor)
+  }
+  for (const [focal, anchor] of tries)
+    for (const sign of [1, -1]) {
+      if (clean()) break
+      await position(anchor)
+      let moved = 0
+      for (let step = 0; step < FINE.steps && !clean(); step++) {
+        const got = await pan(c, sessionId, sign * FINE.step, numbers.users[focal - 1])
+        if (Math.abs(got) < 1) break // the conversation is at its start or its end
+        moved += got
+        await look(focal, anchor, moved)
+      }
+    }
   if (!best) throw new Error(`question ${[focals].flat().join(" or ")} could not be framed with room above it`)
   return { ...(await save(c, best.path, best.placed, to)), focal: best.focal }
+}
+
+/** Where question `id`'s message starts on screen: it moves with the conversation. */
+const topOf = (all, id) => all.find((each) => each.key === `u-${id}`)?.rect[1]
+
+/**
+ * Moves the conversation by about `points` (positive: its content moves down, towards its start)
+ * with a touchpad pan over it (input.py pan), measured on question `id`, which is on screen.
+ * Mutter's scroll units are not points: their ratio is learnt from what each pan did. Returns the
+ * points the content moved (less at the conversation's start or end).
+ */
+async function pan(c, sessionId, points, id) {
+  let all = await c.app.ins.elements()
+  const area = all.find((each) => each.key === `scroll-${sessionId}`)?.rect
+  const start = topOf(all, id)
+  if (!area || start === undefined) return 0
+  // The middle of the conversation, on screen (32 points of top bar).
+  const at = [Math.round(area[0] + area[2] / 2), Math.round(area[1] + area[3] / 2 + 32)]
+  let moved = 0
+  for (let attempt = 0; attempt < 3 && Math.abs(points - moved) > 2; attempt++) {
+    const units = (points - moved) / (c.panRatio ?? 10)
+    await c.tool("input.py", "pan", ...at, units.toFixed(3))
+    await sleep(500)
+    await settled(c, sessionId)
+    all = await c.app.ins.elements()
+    const now = topOf(all, id)
+    if (now === undefined) break
+    const step = now - start - moved
+    moved = now - start
+    if (Math.abs(step) < 1) break
+    // Much less than asked once the ratio is known: the conversation reached its start or end.
+    if (c.panRatio && Math.abs(step) < Math.abs(units * c.panRatio) / 2) break
+    c.panRatio = step / units
+  }
+  return moved
 }
 
 /** How many pixels inside `rect` (points) of a shot differ from its most common colour, with dev/crop.py --busy. */
@@ -420,15 +486,45 @@ async function heroDark(c, language, sessions, dir, files) {
   return { strip: describe(s), footer: footer?.text }
 }
 
-/** jump.png: after the jump to 4, the strip with ↩ and the selected square, and message 4 at the top. */
+/**
+ * jump.png: after the jump to 4, the strip with ↩ and the selected square, and message 4 at the top.
+ * The jump puts message 4 flush at the top of the conversation, so the frame cannot move. When its
+ * bottom edge cuts a line there, the conversation is moved down a few points at a time while the
+ * app still reads 4 (↩ on, 4 selected), which lets the frame slide down to a clean place.
+ */
 async function jump(c, sessionId, dir, files) {
   const s = await stage(c, sessionId)
   if (!s.squares.some((each) => each.selected)) throw new Error(`no square selected after the jump: ${describe(s)}`)
   const { all, path } = await capture(c, "jump")
   const four = await turn(c, all, sessionId, 4)
   if (!four.bubble) throw new Error("question 4 is not on screen after the jump")
-  files["jump.png"] = await framed(c, path, all, sessionId, [stripRect(s), four.bubble.rect], "top", join(dir, "jump.png"))
-  files["jump.png"].strip = describe(s)
+  let best = { placed: frame(all, sessionId, [stripRect(s), four.bubble.rect], "top"), path, s }
+  if (best.placed.cuts) console.log(`jump: at the jump: frame cuts ${best.placed.cuts} (${best.placed.cut.join("; ")})`)
+  let moved = 0
+  for (let step = 0; step < FINE.jumpSteps && best.placed.cuts; step++) {
+    const got = await pan(c, sessionId, FINE.jump, four.question)
+    if (Math.abs(got) < 1) break
+    moved += got
+    const now = await strip(c)
+    if (!now.back.on || !now.squares.some((each) => each.selected && each.number === 4)) {
+      console.log(`jump: moved ${Math.round(moved)} points, the app no longer reads 4 with ↩: ${describe(now)}`)
+      break
+    }
+    const shot = await capture(c, `jump+${Math.round(moved)}`)
+    const bubble = bubbleOf(shot.all, four.question)
+    if (!bubble) break
+    let placed
+    try {
+      placed = frame(shot.all, sessionId, [stripRect(now), bubble.rect], "top")
+    } catch (error) {
+      console.log(`jump: moved ${Math.round(moved)} points: ${error.message}`)
+      continue
+    }
+    console.log(`jump: moved ${Math.round(moved)} points: frame cuts ${placed.cuts}${placed.cut ? ` (${placed.cut.join("; ")})` : ""}`)
+    if (placed.cuts < best.placed.cuts) best = { placed: { ...placed, from: `the jump, moved ${Math.round(moved)} points` }, path: shot.path, s: now }
+  }
+  files["jump.png"] = await save(c, best.path, best.placed, join(dir, "jump.png"))
+  files["jump.png"].strip = describe(best.s)
 }
 
 /**

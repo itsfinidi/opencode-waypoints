@@ -3,7 +3,7 @@
 # compositor's DBUS_SESSION_BUS_ADDRESS, for example through
 # `node dev/real/app.mjs exec <profile> -- python3 -I dev/real/input.py click 700 450`.
 #
-# Usage: input.py click X Y | rclick X Y | move X Y | scroll X Y STEPS | hover X Y SECONDS [OUT.png]
+# Usage: input.py click X Y | rclick X Y | move X Y | scroll X Y STEPS | pan X Y AMOUNT | hover X Y SECONDS [OUT.png]
 #        input.py hover-menu X Y NEXT_X NEXT_Y SECONDS (pause on each, right-click the second)
 #        input.py key KEYSYM_HEX [KEYSYM_HEX...]   (pressed together, released in reverse)
 # Coordinates are logical points of the virtual monitor. The pointer moves relatively, so it is
@@ -54,7 +54,7 @@ def button(code):
 BTN_LEFT, BTN_RIGHT = 0x110, 0x111
 command = sys.argv[1]
 try:
-    if command in ("click", "rclick", "move", "scroll", "hover", "hover-menu"):
+    if command in ("click", "rclick", "move", "scroll", "pan", "hover", "hover-menu"):
         move_to(sys.argv[2], sys.argv[3])
     if command == "click":
         button(BTN_LEFT)
@@ -65,6 +65,17 @@ try:
         for _ in range(abs(steps)):
             call(session, S, "NotifyPointerAxisDiscrete", "(ui)", (0, 1 if steps > 0 else -1))
             time.sleep(0.03)
+    elif command == "pan":
+        # Two fingers on a touchpad: continuous scrolling by AMOUNT axis units (Mutter's units;
+        # the caller measures what the window did), in small pieces at a slow pace so nothing
+        # flings, then the fingers lift. Positive moves the content down (towards its start).
+        amount = float(sys.argv[4])
+        pieces = max(1, int(abs(amount) / 0.5 + 0.5))
+        for _ in range(pieces):
+            call(session, S, "NotifyPointerAxis", "(ddu)", (0.0, -amount / pieces, 0))
+            time.sleep(0.03)
+        time.sleep(0.1)
+        call(session, S, "NotifyPointerAxis", "(ddu)", (0.0, 0.0, 1))
     elif command == "hover-menu":
         # Keep one pointer on the strip: move_to would first leave through the top left.
         delay = float(sys.argv[6])
