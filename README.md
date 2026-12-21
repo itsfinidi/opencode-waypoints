@@ -38,7 +38,7 @@ An unofficial plugin for OpenCode Desktop: one numbered square per message you s
 <img width="400" alt="The strip after a jump, with the ↩ square at its top" src="docs/screenshots/en/jump.png">
 
 **Jump and come back**<br>
-Click a square to go to that message, however far back. ↩ brings you back.
+Click a square to go to that message; ↩ brings you back.
 
 </td>
 <td width="50%">
@@ -46,7 +46,7 @@ Click a square to go to that message, however far back. ↩ brings you back.
 <img width="400" alt="The preview card of message 7: the question and the start of the assistant's reply" src="docs/screenshots/en/preview.png">
 
 **Preview**<br>
-Your message and the start of the reply, without leaving your place.
+Your message and the start of the reply, on hover.
 
 </td>
 </tr>
@@ -74,7 +74,7 @@ Under each reply: which message it answers, and when you sent it.
 <img width="400" alt="The menu of square 7: Message #7, Mark, Remove mark and Use again" src="docs/screenshots/en/reuse.png">
 
 **Use again**<br>
-Your message back in the box where you type, to edit. Nothing is sent.
+Your message back in the box where you type. Nothing is sent.
 
 </td>
 <td width="50%">
@@ -90,11 +90,13 @@ A dotted line for a new day, a solid one for a compaction.
 
 ## Install · v0.5.0
 
+**Already have Waypoints?** Remove that entry first, for npm with `opencode plugin remove opencode-waypoints`. Then:
+
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 ```
 
-Enable the plugin when OpenCode Desktop asks; Waypoints requests no capability. **npm:** coming soon (npm still has 0.4.0).
+Enable it when OpenCode Desktop asks; it requests no capability. **npm:** coming soon (npm still has 0.4.0).
 
 <details>
 <summary><strong>Local folder, ZIP or by hand</strong></summary>
@@ -168,9 +170,9 @@ If you are switching from a local copy, remove its path from `opencode.json(c)` 
 ## Use
 
 - **Click** a square to jump to its message.
-- **↩** takes you back to where you were reading.
+- **↩** takes you back.
 - **Rest the pointer** on a square for a preview.
-- **Right-click** a square or one of your messages to mark it or use it again.
+- **Right-click** a square or a message to mark it or use it again.
 - **The command palette** lists the four Waypoints commands.
 
 <details>
@@ -199,7 +201,7 @@ Marks are kept for each session and follow the message, not its number. OpenCode
 
 #### Use again
 
-The menu of a square and the menu of your messages in the conversation also have **Use again**. It puts the text of that message in the box where you type, where the cursor is, and moves the keyboard there, so you can change it before you send it. If something is already written there, the text goes on a line of its own. Waypoints never sends anything and never replaces or deletes what you had written. Attachments are not copied; for a message that had some, the row reads **Use again (without attachments)**. For a command, you get what you typed. If the message cannot be read, a short notice says so.
+The menu of a square and the menu of your messages in the conversation also have **Use again**. It puts the text of that message in the box where you type, where the cursor is, and moves the keyboard there, so you can change it before you send it. If what you had written does not end in a space or a line break, a line break goes before the text. Waypoints never sends anything and never replaces or deletes what you had written. Attachments are not copied; for a message that had some, the row reads **Use again (without attachments)**. For a command, you get what you typed. If the message cannot be read, a short notice says so.
 
 It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used. A message with only attachments has no text to use again: its menu in the conversation has no such row, and in the menu of its square the row is greyed out. With Settings open, the row in the menu of a square does nothing; close Settings first.
 

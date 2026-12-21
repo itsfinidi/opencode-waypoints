@@ -8,13 +8,13 @@
   year. The switch "Show the number on each message" turns it on and off.
 - "Use again", in the menu of a square and in the menu of your messages in the
   conversation, puts the text of that message in the box where you type, where
-  the cursor is, so you can change it before you send it. If something is
-  already written there, the text goes on a line of its own. Waypoints never
-  sends anything and never replaces what you had written. Attachments are not
-  copied: for a message that had some, the row reads "Use again (without
-  attachments)". A message with only attachments has no text to use again.
-  It works only in the session you are viewing; with Settings open, the row in
-  the menu of a square does nothing.
+  the cursor is, so you can change it before you send it. If what you had
+  written does not end in a space or a line break, a line break goes before
+  the text. Waypoints never sends anything and never replaces what you had
+  written. Attachments are not copied: for a message that had some, the row
+  reads "Use again (without attachments)". A message with only attachments
+  has no text to use again. It works only in the session you are viewing;
+  with Settings open, the row in the menu of a square does nothing.
 - A shorter README with pictures of the app, taken in each of the nine
   languages of the interface, and the full guide in sections you open when
   you need them. Translations were written without a native speaker's review;
@@ -23,9 +23,11 @@
 ![Under two replies of a sample session, ↑ #2 · 10:42 AM and ↑ #3 · 10:42 AM, beside the strip of numbered squares](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.5.0/docs/screenshots/en/time.png)
 
 Version 0.5.0 is on GitHub now and comes to npm later. To install it or move
-to it today, add the GitHub tag; remove any other Waypoints entry first:
+to it today, add the GitHub tag. Remove any other Waypoints entry first by
+replacing `add` with `remove` in the command you used; for npm:
 
 ```sh
+opencode plugin remove opencode-waypoints
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 ```
 
