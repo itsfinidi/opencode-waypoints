@@ -240,17 +240,30 @@ class Screen {
   paletteOpen() {
     return this.paletteHolds("Search commands")
   }
+  /** Whether `text` stands alone in the middle of a line, where 2.6.6 centres its dialogs. */
+  inMiddle(text) {
+    const re = new RegExp(`(?:^|\\s{3})${escape(text)}(?:\\s{2}|\\s*$)`)
+    return this.lines.some((line, y) => {
+      const match = re.exec(line)
+      if (match === null) return false
+      const x = this.column(y, match.index + match[0].indexOf(text))
+      return x >= Math.floor(this.cols * 0.12) && x < Math.floor(this.cols * 0.75)
+    })
+  }
   /**
-   * A dialog's input holds exactly `text`: it stands alone in the middle of the screen (where 2.6.6
-   * centres its dialogs), and the box where you type does not hold it.
+   * A dialog's input holds exactly `text`: it stands alone in the middle of the screen, and the box
+   * where you type is recognised and does not hold it. A box that can't be recognised fails safe.
    */
   dialogHolds(text) {
-    const re = new RegExp(`(?:^|\\s{3})${escape(text)}(?:\\s{2}|\\s*$)`)
-    const middle = this.lines.some((line) => {
-      const match = re.exec(line)
-      return match !== null && match.index >= 30 && match.index < 110
-    })
-    return middle && this.promptText() !== text
+    const prompt = this.promptText()
+    return this.inMiddle(text) && prompt !== null && prompt !== text
+  }
+  /**
+   * A dialog titled `title` is open and the box where you type is recognised and empty: an Enter
+   * then goes to the dialog, and nothing could be sent (for a choice made with the arrow keys).
+   */
+  dialogOpen(title) {
+    return this.inMiddle(title) && this.promptText() === ""
   }
 }
 
@@ -405,7 +418,7 @@ async function slashJump(c, number, landed, timeout = 5000) {
 }
 
 /** The mark dialog is open for `number`: choose `color` by typing its name, then Enter. */
-async function chooseMark(c, number, color) {
+async function chooseMark(c, number, color, dump) {
   const title = c.texts.en["tui.mark.title"].replace("{{number}}", String(number))
   const open = await c.term.wait(new RegExp(`${escape(title)}\\s`), 5000)
   expect(open !== null, `the mark dialog "${title}" did not open`)
@@ -413,6 +426,7 @@ async function chooseMark(c, number, color) {
   const name = c.texts.en[`mark.${color}`]
   await c.term.type(name)
   await c.term.settle()
+  if (dump) await c.term.dump(dump, `the mark dialog for ${number} holding "${name}", before Enter`)
   await c.term.enterWhen((screen) => screen.dialogHolds(name), `the mark dialog holding "${name}"`)
   await c.term.settle()
 }
@@ -898,15 +912,36 @@ async function narrow(c, cli) {
   let screen = await c.term.screen()
   await c.term.dump("t9-narrow", "T9: 100 columns")
   expect(!screen.header(), "the grid shows at 100 columns before the sidebar is opened")
+  // The guides: `/wp 7` and `/wp-mark 7` work with the sidebar hidden.
+  const took = await slashJump(c, 7, atTop("message 7"))
+  await c.term.dump("t9-narrow-wp-7", "T9: /wp 7 with the sidebar hidden")
+  expect(took !== null, "/wp 7 did not land on message 7 with the sidebar hidden")
+  const purple = hex(c.markHex.purple)
+  await c.term.slash("/wp-mark 7")
+  await chooseMark(c, 7, "purple", "t9-narrow-mark-7")
+  const file = join(c.profile.root, ".local/state/opencode/latest/tui/plugin.opencode-waypoints.marks.json")
+  const stored = () => Object.values((existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null)?.sessions?.[`local/${c.sessions.long}`] ?? {})
+  const onDisk = async (want) => {
+    for (const end = Date.now() + 3000; Date.now() < end; await sleep(100)) if (want(stored())) break
+    return stored()
+  }
+  const marked = await onDisk((values) => values.includes("purple"))
+  expect(marked.includes("purple"), `/wp-mark 7 → Purple with the sidebar hidden: on disk ${JSON.stringify(marked)}`)
   await c.term.write("\x18")
   await c.term.write("b")
   const shown = await c.term.wait(/Waypoints · 230/, 5000)
   screen = await c.term.screen()
   await c.term.dump("t9-narrow-sidebar", "T9: ctrl+x b")
   expect(shown !== null && screen.cell(230), "ctrl+x b did not show the grid")
+  expect(hex(screen.cell(7)?.fg) === purple, `square 7 is ${screen.cell(7)?.fg}, not ${purple}, once the sidebar shows`)
   await c.term.settle()
   const written = JSON.parse(readFileSync(cli, "utf8")).session
-  return { status: "PASS", detail: `no grid at 100 columns; ctrl+x b → "${screen.header().text}", ${screen.grid().cells.length} squares (the terminal wrote session ${JSON.stringify(written)} into its cli.json; put back)` }
+  // Leave the session's marks as T5 left them.
+  await c.term.slash("/wp-mark 7")
+  await chooseMark(c, 7, "remove")
+  const left = await onDisk((values) => !values.includes("purple"))
+  expect(!left.includes("purple"), `Remove mark did not remove 7's mark: on disk ${JSON.stringify(left)}`)
+  return { status: "PASS", detail: `no grid at 100 columns; with the sidebar hidden /wp 7 landed in ${took.toFixed(2)} s and /wp-mark 7 → Purple was saved (on disk: ${marked.sort().join(", ")}); ctrl+x b → "${screen.header().text}", ${screen.grid().cells.length} squares, 7 in ${purple}; mark removed after (the terminal wrote session ${JSON.stringify(written)} into its cli.json; put back)` }
 }
 
 /** A rule of `kind` right between squares `a` and `b`. */
@@ -1009,10 +1044,23 @@ function sourceTexts(languages = ["en", "es"]) {
   return { texts: Object.fromEntries(languages.map((language) => [language, block(language)])), markHex }
 }
 
+/** The first line of a run: which commit's built files it uses, and whether tui/ and gui/ differ from it. */
+async function bundleLine() {
+  try {
+    const git = (...args) => promisify(execFile)("git", args, { cwd: repo }).then(({ stdout }) => stdout.trim())
+    const head = await git("rev-parse", "--short", "HEAD")
+    const changed = await git("status", "--porcelain", "--", "tui/", "gui/")
+    return changed === "" ? `bundle ${head}: tui/ and gui/ have no diff against it` : `bundle ${head}, but tui/ or gui/ differ from it:\n${changed}`
+  } catch (error) {
+    return `bundle unknown: ${error}`
+  }
+}
+
 async function main() {
   const opts = parse(process.argv.slice(2))
   const results = []
   let failedSetup = null
+  console.log(await bundleLine())
   const defaultShots = join(repo, "notas.local/evidencia/2026-12-21-terminal/check")
   try {
     const bin = await python()

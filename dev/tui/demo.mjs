@@ -87,7 +87,8 @@ async function mark(c, texts, { number, index }) {
   await c.term.settle()
   for (let i = 0; i < index; i++) await c.term.write("\x1b[B")
   await c.term.settle()
-  await c.term.key.enter()
+  // Enter only while the dialog is open and the box where you type is empty: it can send nothing.
+  await c.term.enterWhen((screen) => screen.dialogOpen(title), `the dialog "${title}" open, with nothing in the box where you type`)
   await c.term.settle()
 }
 
