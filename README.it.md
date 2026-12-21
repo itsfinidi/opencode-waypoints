@@ -26,7 +26,7 @@
 > [!WARNING]
 > **Waypoints 0.4 richiede OpenCode Desktop 2.6.1 o successivo.** OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti. Se resti su OpenCode Desktop 2.5.1, resta su Waypoints 0.2.1: l’ultima parte dell’installazione, più sotto, spiega come.
 
-Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto più in alto? Questo plugin non ufficiale per OpenCode Desktop aggiunge una colonna di quadrati numerati sul bordo destro della finestra, uno per ogni messaggio che hai inviato. Fai clic su un quadrato e la conversazione salta a quel messaggio. Sotto ogni risposta, **↑ #7** indica il numero del messaggio a cui risponde, quindi “il 7” indica la stessa cosa in entrambi i punti. Waypoints si limita a leggere la tua sessione: non invia, non annulla e non elimina mai nulla.
+Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto più in alto? Questo plugin non ufficiale per OpenCode Desktop aggiunge una colonna di quadrati numerati sul bordo destro della finestra, uno per ogni messaggio che hai inviato. Fai clic su un quadrato e la conversazione salta a quel messaggio. Sotto ogni risposta, **↑ #7 · 16:37** indica il numero del messaggio a cui risponde e l’ora in cui l’hai inviato, quindi “il 7” indica la stessa cosa in entrambi i punti. Waypoints si limita a leggere la tua sessione: non invia, non annulla e non elimina mai nulla. Se glielo chiedi, può anche rimettere uno dei tuoi messaggi nella casella in cui scrivi.
 
 ![Una sessione di esempio con il tema scuro e la striscia di quadrati numerati sul bordo destro della finestra: il quadrato ↩ in alto, tre quadrati contrassegnati, i puntini di sospensione al posto di due messaggi, il quadrato ★ e ↑ #4 sotto una risposta](docs/screenshots/en.png)
 
@@ -112,13 +112,15 @@ Apri una sessione in cui hai inviato almeno due messaggi. La striscia è una col
 
 Il numero è la posizione del messaggio tra i tuoi in quella sessione, a partire da 1. Non cambia quando si carica la cronologia più vecchia né quando il contesto viene compattato. Se annulli dei messaggi e invii qualcos’altro, i messaggi annullati vengono eliminati e i loro numeri vengono riutilizzati.
 
-Sotto ogni risposta, **↑ #7** dice a quale dei tuoi messaggi risponde. Fai clic con il tasto destro su uno dei tuoi messaggi e il suo menu mostra il suo numero, **Messaggio #7**. Un messaggio con soli allegati conta. Uno ancora in coda no: appare come un quadrato attenuato senza numero finché non viene consegnato.
+Sotto ogni risposta, **↑ #7 · 16:37** dice a quale dei tuoi messaggi risponde e a che ora l’hai inviato; in un altro giorno mostra anche la data, in un altro anno anche l’anno. Fai clic con il tasto destro su uno dei tuoi messaggi e il suo menu mostra il suo numero, **Messaggio #7**. Un messaggio con soli allegati conta. Uno ancora in coda no: appare come un quadrato attenuato senza numero finché non viene consegnato.
 
 ### Contrassegni
 
 Fai clic con il tasto destro su un quadrato e scegli uno dei cinque colori in **Contrassegna**. Nella conversazione, fai clic con il tasto destro su uno dei tuoi messaggi e scegli una riga come **Contrassegna in rosso**. Il quadrato prende quel colore. Scegli **Rimuovi contrassegno** in uno dei due menu per toglierlo. Quando una sessione ha dei contrassegni, un quadrato **★** in fondo alla striscia mostra solo i messaggi contrassegnati; fai di nuovo clic per vederli tutti.
 
 I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il suo numero. OpenCode Desktop li salva su questo computer per tutte le sue finestre, e non vengono copiati in una sessione creata con un fork. I contrassegni fatti con Waypoints 0.2 non passano alla 0.4.
+
+Il menu di un quadrato e quello dei tuoi messaggi nella conversazione hanno anche **Usa di nuovo**: mette il testo di quel messaggio nel punto del cursore, nella casella in cui scrivi, e ci sposta la tastiera, così puoi modificarlo prima di inviarlo. Non invia mai nulla e non cancella mai quello che avevi scritto. Gli allegati non vengono copiati; per un messaggio che ne aveva, la riga dice **Usa di nuovo (senza allegati)**. Per un comando ottieni quello che avevi digitato. Funziona solo nella sessione che stai guardando: nel menu di un quadrato la riga è disattivata quando non si può usare, per esempio con le impostazioni aperte. Un messaggio con soli allegati non ha testo da usare di nuovo. Se il messaggio non si può leggere, un breve avviso lo dice.
 
 ### Compattazione
 
@@ -133,7 +135,7 @@ Una linea punteggiata tra due quadrati indica dove inizia un nuovo giorno, secon
 Apri **Impostazioni › Waypoints**: **Ctrl+,** apre le impostazioni su Linux (in OpenCode Desktop 2.6.1 anche l’ingranaggio nella barra superiore della finestra), e **Waypoints** è una pagina della loro colonna sinistra. Ha due interruttori:
 
 - **Mostra la striscia dei messaggi**
-- **Mostra il numero su ogni messaggio** attiva e disattiva **↑ #7** sotto le risposte.
+- **Mostra il numero su ogni messaggio** attiva e disattiva **↑ #7 · 16:37** sotto le risposte.
 
 Nella palette dei comandi (**Ctrl+K** su Linux):
 

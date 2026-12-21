@@ -26,7 +26,7 @@
 > [!WARNING]
 > **O Waypoints 0.4 precisa do OpenCode Desktop 2.6.1 ou posterior.** O OpenCode Desktop 2.6 não carrega mais o Waypoints 0.2.1 nem as versões anteriores. Se você continuar no OpenCode Desktop 2.5.1, fique no Waypoints 0.2.1: a última parte da instalação, mais abaixo, explica como.
 
-Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá em cima? Este plugin não oficial para o OpenCode Desktop adiciona uma coluna de quadrados numerados na borda direita da janela, um para cada mensagem que você enviou. Clique em um quadrado e a conversa salta para essa mensagem. Embaixo de cada resposta, **↑ #7** mostra o número da mensagem que ela responde, então “o 7” quer dizer a mesma coisa nos dois lugares. O Waypoints só lê a sua sessão: nunca envia, desfaz nem exclui nada.
+Sessão longa, e aquilo que você pediu uma hora atrás ficou em algum lugar lá em cima? Este plugin não oficial para o OpenCode Desktop adiciona uma coluna de quadrados numerados na borda direita da janela, um para cada mensagem que você enviou. Clique em um quadrado e a conversa salta para essa mensagem. Embaixo de cada resposta, **↑ #7 · 16:37** mostra o número da mensagem que ela responde e a hora em que você a enviou, então “o 7” quer dizer a mesma coisa nos dois lugares. O Waypoints só lê a sua sessão: nunca envia, desfaz nem exclui nada. Se você pedir, ele também pode colocar de volta uma das suas mensagens na caixa onde você digita.
 
 ![Uma sessão de exemplo com o tema escuro e a faixa de quadrados numerados na borda direita da janela: o quadrado ↩ no topo, três quadrados marcados, reticências no lugar de duas mensagens, o quadrado ★ e ↑ #4 embaixo de uma resposta](docs/screenshots/en.png)
 
@@ -112,13 +112,15 @@ Abra uma sessão em que você enviou pelo menos duas mensagens. A faixa é uma c
 
 O número é a posição da mensagem entre as suas nessa sessão, começando em 1. Ele não muda quando o histórico mais antigo é carregado nem quando o contexto é compactado. Se você desfizer mensagens e enviar outra coisa, as mensagens desfeitas são excluídas e os números delas são usados de novo.
 
-Embaixo de cada resposta, **↑ #7** diz qual das suas mensagens ela responde. Clique com o botão direito em uma das suas mensagens e o menu dela mostra o número, **Mensagem #7**. Uma mensagem só com anexos conta. Uma mensagem ainda na fila não conta: ela aparece como um quadrado esmaecido sem número até ser entregue.
+Embaixo de cada resposta, **↑ #7 · 16:37** diz qual das suas mensagens ela responde e a que horas você a enviou; em outro dia mostra também a data e, em outro ano, o ano. Clique com o botão direito em uma das suas mensagens e o menu dela mostra o número, **Mensagem #7**. Uma mensagem só com anexos conta. Uma mensagem ainda na fila não conta: ela aparece como um quadrado esmaecido sem número até ser entregue.
 
 ### Marcas
 
 Clique com o botão direito em um quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito em uma das suas mensagens e escolha uma linha como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para tirá-la. Quando uma sessão tem marcas, um quadrado **★** na parte de baixo da faixa mostra só as mensagens marcadas; clique nele de novo para ver todas.
 
 As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop as salva neste computador para todas as suas janelas, e elas não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para a 0.4.
+
+O menu de um quadrado e o das suas mensagens na conversa também têm **Usar de novo**: ele coloca o texto dessa mensagem onde está o cursor, na caixa onde você digita, e leva o teclado para lá, para você poder alterá-lo antes de enviar. Ele nunca envia nada nem apaga o que você já tinha escrito. Os anexos não são copiados; em uma mensagem que tinha anexos, a linha diz **Usar de novo (sem anexos)**. Em um comando, você recebe o que digitou. Só funciona na sessão que você está vendo: no menu de um quadrado, a linha fica desativada quando não pode ser usada, por exemplo com as configurações abertas. Uma mensagem só com anexos não tem texto para usar de novo. Se a mensagem não puder ser lida, um aviso curto informa isso.
 
 ### Compactação
 
@@ -133,7 +135,7 @@ Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, pelo 
 Abra **Configurações › Waypoints**: **Ctrl+,** abre as configurações no Linux (no OpenCode Desktop 2.6.1, a engrenagem na barra superior da janela também), e **Waypoints** é uma página da coluna da esquerda. Ela tem duas chaves:
 
 - **Mostrar a faixa de mensagens**
-- **Mostrar o número em cada mensagem** liga e desliga **↑ #7** embaixo das respostas.
+- **Mostrar o número em cada mensagem** liga e desliga **↑ #7 · 16:37** embaixo das respostas.
 
 Na paleta de comandos (**Ctrl+K** no Linux):
 

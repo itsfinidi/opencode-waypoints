@@ -26,7 +26,7 @@
 > [!WARNING]
 > **Waypoints 0.4 braucht OpenCode Desktop 2.6.1 oder neuer.** OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr. Wenn du bei OpenCode Desktop 2.5.1 bleibst, bleib bei Waypoints 0.2.1: Der letzte Teil der Installation weiter unten erklärt, wie.
 
-Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo weit oben? Dieses inoffizielle Plugin für OpenCode Desktop fügt am rechten Rand des Fensters eine Spalte mit nummerierten Quadraten hinzu, eines für jede Nachricht, die du gesendet hast. Klicke auf ein Quadrat, und die Unterhaltung springt zu dieser Nachricht. Unter jeder Antwort nennt **↑ #7** die Nummer der Nachricht, auf die sie antwortet, „die 7“ meint also an beiden Stellen dasselbe. Waypoints liest deine Sitzung nur: Es sendet nichts, macht nichts rückgängig und löscht nichts.
+Lange Sitzung, und das, was du vor einer Stunde gefragt hast, steht irgendwo weit oben? Dieses inoffizielle Plugin für OpenCode Desktop fügt am rechten Rand des Fensters eine Spalte mit nummerierten Quadraten hinzu, eines für jede Nachricht, die du gesendet hast. Klicke auf ein Quadrat, und die Unterhaltung springt zu dieser Nachricht. Unter jeder Antwort nennt **↑ #7 · 16:37** die Nummer der Nachricht, auf die sie antwortet, und die Uhrzeit, zu der du sie gesendet hast, „die 7“ meint also an beiden Stellen dasselbe. Waypoints liest deine Sitzung nur: Es sendet nichts, macht nichts rückgängig und löscht nichts. Wenn du es darum bittest, kann es außerdem eine deiner Nachrichten wieder in das Feld setzen, in dem du schreibst.
 
 ![Eine Beispielsitzung im dunklen Design mit der Leiste nummerierter Quadrate am rechten Rand des Fensters: oben das Quadrat ↩, drei markierte Quadrate, Auslassungspunkte anstelle von zwei Nachrichten, das Quadrat ★ und ↑ #4 unter einer Antwort](docs/screenshots/en.png)
 
@@ -112,13 +112,15 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 Die Nummer ist die Position der Nachricht unter deinen Nachrichten in dieser Sitzung, beginnend bei 1. Sie ändert sich nicht, wenn älterer Verlauf nachgeladen oder der Kontext komprimiert wird. Wenn du Nachrichten rückgängig machst und etwas anderes sendest, werden die rückgängig gemachten Nachrichten gelöscht und ihre Nummern erneut verwendet.
 
-Unter jeder Antwort sagt **↑ #7**, auf welche deiner Nachrichten sie antwortet. Klicke mit der rechten Maustaste auf eine deiner Nachrichten, und ihr Menü zeigt ihre Nummer, **Nachricht #7**. Eine Nachricht, die nur Anhänge enthält, zählt mit. Eine Nachricht, die noch in der Warteschlange steht, zählt nicht: Sie erscheint als abgeblendetes Quadrat ohne Nummer, bis sie zugestellt ist.
+Unter jeder Antwort sagt **↑ #7 · 16:37**, auf welche deiner Nachrichten sie antwortet und wann du sie gesendet hast; an einem anderen Tag steht auch das Datum dabei, in einem anderen Jahr auch das Jahr. Klicke mit der rechten Maustaste auf eine deiner Nachrichten, und ihr Menü zeigt ihre Nummer, **Nachricht #7**. Eine Nachricht, die nur Anhänge enthält, zählt mit. Eine Nachricht, die noch in der Warteschlange steht, zählt nicht: Sie erscheint als abgeblendetes Quadrat ohne Nummer, bis sie zugestellt ist.
 
 ### Markierungen
 
 Klicke mit der rechten Maustaste auf ein Quadrat und wähle unter **Markieren** eine von fünf Farben. Klicke in der Unterhaltung mit der rechten Maustaste auf eine deiner Nachrichten und wähle eine Zeile wie **Rot markieren**. Das Quadrat nimmt diese Farbe an. Wähle in einem der beiden Menüs **Markierung entfernen**, um sie zu löschen. Hat eine Sitzung Markierungen, zeigt ein Quadrat **★** unten in der Leiste nur die markierten Nachrichten; klicke erneut darauf, um alle zu sehen.
 
 Markierungen werden pro Sitzung gespeichert und folgen der Nachricht, nicht ihrer Nummer. OpenCode Desktop speichert sie auf diesem Computer für alle seine Fenster, und sie werden nicht in eine abgezweigte Sitzung kopiert. Markierungen aus Waypoints 0.2 werden nicht in 0.4 übernommen.
+
+Das Menü eines Quadrats und das Menü deiner Nachrichten in der Unterhaltung haben außerdem **Erneut verwenden**: Der Text dieser Nachricht kommt an die Cursorposition in dem Feld, in dem du schreibst, und die Tastatur wechselt dorthin, damit du ihn vor dem Senden ändern kannst. Es wird nie etwas gesendet, und was du schon geschrieben hattest, wird nie gelöscht. Anhänge werden nicht kopiert; hatte die Nachricht welche, lautet die Zeile **Erneut verwenden (ohne Anhänge)**. Bei einem Befehl bekommst du, was du eingetippt hast. Das geht nur in der Sitzung, die du gerade ansiehst: Im Menü eines Quadrats ist die Zeile ausgegraut, wenn sie nicht nutzbar ist, zum Beispiel bei geöffneten Einstellungen. Eine Nachricht, die nur Anhänge enthält, hat keinen Text zum erneuten Verwenden. Kann die Nachricht nicht gelesen werden, sagt das ein kurzer Hinweis.
 
 ### Komprimierung
 
@@ -133,7 +135,7 @@ Eine gepunktete Linie zwischen zwei Quadraten zeigt, wo ein neuer Tag beginnt, n
 Öffne **Einstellungen › Waypoints**: **Strg+,** öffnet unter Linux die Einstellungen (in OpenCode Desktop 2.6.1 auch das Zahnrad in der oberen Leiste des Fensters), und **Waypoints** ist eine Seite in ihrer linken Spalte. Sie hat zwei Schalter:
 
 - **Nachrichtenleiste anzeigen**
-- **Nummer an jeder Nachricht anzeigen** schaltet **↑ #7** unter den Antworten ein und aus.
+- **Nummer an jeder Nachricht anzeigen** schaltet **↑ #7 · 16:37** unter den Antworten ein und aus.
 
 In der Befehlspalette (**Strg+K** unter Linux):
 
