@@ -336,12 +336,25 @@ function terminal(c) {
       await term.enterWhen((screen) => screen.promptText() === text, `the box where you type holds "${text}"`)
     },
     /**
-     * Presses Enter only when `holds(screen)`; otherwise Escape and a failure. Every Enter that runs
-     * a command typed by the check goes through here (N1 once sent "Waypoints: diagnostics" as a
-     * message: the palette had closed under it).
+     * Reads the screen until `holds(screen)`, reading the terminal's output in between, for at most
+     * `timeout` ms; returns the last screen read. A quiet screen is not a sign the terminal has drawn
+     * the last keys: in T9, right after ctrl+x b, it drew none of `/wp-mark 7` while it was typed, so
+     * a wait for quiet ended at once with the box still empty.
+     */
+    async until(holds, timeout = 3000) {
+      for (const end = Date.now() + timeout; ; ) {
+        const screen = await term.screen({ settle: false })
+        if (holds(screen) || Date.now() >= end) return screen
+        await term.settle(0.05, 0.1)
+      }
+    },
+    /**
+     * Presses Enter only when `holds(screen)`, waited for with `until`; otherwise Escape and a
+     * failure. Every Enter that runs a command typed by the check goes through here (N1 once sent
+     * "Waypoints: diagnostics" as a message: the palette had closed under it).
      */
     async enterWhen(holds, what) {
-      const screen = await term.screen({ settle: false })
+      const screen = await term.until(holds)
       if (!holds(screen)) {
         await term.dump(`unsafe-enter-${Date.now()}`, `Enter not pressed: ${what} was not on screen`)
         await term.key.esc()
