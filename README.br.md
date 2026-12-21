@@ -90,13 +90,17 @@ Uma linha pontilhada para um novo dia, uma contínua para uma compactação.
 
 ## Instalação · v0.6.0
 
-**Já tem o Waypoints?** Remova-o primeiro: `opencode plugin remove opencode-waypoints` se veio do npm, o comando que você usou com `remove` no lugar de `add` se veio de uma tag do GitHub, ou o caminho dele em `opencode.json(c)` se for uma cópia local. Depois:
+**Já tem o Waypoints?** Se veio do npm, basta rodar `opencode plugin update opencode-waypoints`. Se veio de uma tag do GitHub ou de uma cópia local, remova-o primeiro: o comando que você usou com `remove` no lugar de `add`, ou o caminho dele em `opencode.json(c)`.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+Ative-o quando o OpenCode Desktop perguntar; o plugin não pede nenhuma permissão extra. Ou, para fixar esta versão:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-Ative-o quando o OpenCode Desktop perguntar; o plugin não pede nenhuma permissão extra. **npm:** em breve (a versão mais recente no npm ainda é a 0.5.0).
 
 <details>
 <summary><strong>Pasta local, ZIP ou à mão</strong></summary>
@@ -150,17 +154,10 @@ Uma única entrada global adiciona o plugin a todas as janelas. Para desinstalar
 
 Uma entrada do GitHub fica fixada na tag dela. Para mudar para uma versão mais nova, remova-a e adicione a nova tag.
 
-Uma entrada do npm continua na versão que instalou até você atualizá-la. A versão 0.6.0 ainda não está no npm: por enquanto, este comando mantém a 0.5.0, e passa a entrada para a 0.6.0 quando ela for publicada lá.
+Uma entrada do npm continua na versão que instalou até você atualizá-la:
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-Para ter a 0.6.0 hoje, remova a entrada do npm e adicione a do GitHub:
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Se antes você usava uma cópia local, remova primeiro o caminho dela de `opencode.json(c)`. Depois de uma atualização, o OpenCode Desktop pode perguntar de novo se você quer ativar o plugin; a janela lista só a interface e o acesso somente leitura que qualquer plugin tem.
@@ -247,9 +244,9 @@ Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 <details>
 <summary><strong>Compatibilidade, limites e o que foi verificado</strong></summary>
 
-Verificado no Linux com um perfil descartável e sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção do próprio app executaram um conjunto de verificações dentro do app real, primeiro com o OpenCode Desktop 2.6.1 e de novo com o 2.6.4 e o 2.6.6; as verificações desta versão rodaram no 2.6.6. Elas cobrem a faixa ao lado do painel lateral e das configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas pelos dois menus e depois de reiniciar, o filtro **★**, **↑ #7** embaixo das respostas com a hora da mensagem que elas respondem (hoje, e a data em outro dia, em inglês e em espanhol), **Usar de novo** pelos dois menus (o que você tinha escrito continua lá, o texto entra em uma linha própria, nada é enviado, e a opção de uma mensagem com anexo), **Usar de novo** com as configurações abertas, a compactação, desfazer e enviar de novo, mensagens na fila, uma mensagem só com um anexo, sessões de subagentes, dois dias em uma sessão, trocar de sessão rapidamente, as duas chaves, os quatro comandos, todos listados na paleta de comandos e um deles escolhido nela, os temas claro e escuro, a rolagem fluida em sessões de 230 e 3000 mensagens, instalar o pacote por um registro npm local descartável com a janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comando, também foram testados `opencode plugin update` e `opencode plugin remove` com esse registro. Os gestos foram simulados, não feitos pela mão de uma pessoa. Para todo o resto, testes automatizados simulam o app.
+Verificado no Linux com um perfil descartável e sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção do próprio app executaram um conjunto de verificações dentro do app real, primeiro com o OpenCode Desktop 2.6.1 e de novo com o 2.6.4 e o 2.6.6; as verificações desta versão rodaram no 2.6.6. Elas cobrem a faixa ao lado do painel lateral e das configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas pelos dois menus e depois de reiniciar, o filtro **★**, **↑ #7** embaixo das respostas com a hora da mensagem que elas respondem (hoje, e a data em outro dia, em inglês e em espanhol), **Usar de novo** pelos dois menus (o que você tinha escrito continua lá, o texto entra em uma linha própria, nada é enviado, e a opção de uma mensagem com anexo), **Usar de novo** com as configurações abertas, a compactação, desfazer e enviar de novo, mensagens na fila, uma mensagem só com um anexo, sessões de subagentes, dois dias em uma sessão, trocar de sessão rapidamente, as duas chaves, os quatro comandos, todos listados na paleta de comandos e um deles escolhido nela, os temas claro e escuro, a rolagem fluida em sessões de 230 e 3000 mensagens, instalar o pacote por um registro npm local descartável com a janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comando, também foram testados `opencode plugin update` e `opencode plugin remove` com esse registro. Esta versão também foi instalada pelo npm e pela tag do GitHub em um perfil descartável, verificando a janela de consentimento e a faixa. Os gestos foram simulados, não feitos pela mão de uma pessoa. Para todo o resto, testes automatizados simulam o app.
 
-Não verificado: o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, vários servidores, idiomas escritos da direita para a esquerda, sessões bifurcadas, a instalação pelo GitHub, o app rodando uma cópia atualizada, e temas diferentes do claro e do escuro do próprio app. No Windows e no macOS só rodam os testes automatizados.
+Não verificado: o uso diário em um perfil real, sessões respondidas por um modelo real, Windows, macOS, vários servidores, idiomas escritos da direita para a esquerda, sessões bifurcadas, o app rodando uma cópia atualizada, e temas diferentes do claro e do escuro do próprio app. No Windows e no macOS só rodam os testes automatizados.
 
 A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints lê as mensagens pela API do próprio servidor, que não faz parte dela. Depois de uma atualização do OpenCode, uma parte pode parar de funcionar: essa parte se oculta, o resto continua funcionando e **Waypoints: diagnóstico** diz qual. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma do app. Os guias que não estão em inglês, este incluído, foram traduzidos sem revisão de um falante nativo; correções são bem-vindas.
 
@@ -302,7 +299,7 @@ Os textos seguem o idioma que o seu sistema define (`LC_ALL`, `LC_MESSAGES` ou `
 - Precisa do OpenCode 2.6.6 ou posterior no terminal.
 - Com o Waypoints no `opencode.json`, o terminal também o carrega, inclusive quando uma atualização traz a parte do terminal, e não pergunta antes: o terminal não tem caixa de diálogo de consentimento para plugins. **Waypoints: mostrar ou ocultar a grade** esconde a grade.
 
-Verificado no terminal do OpenCode 2.6.6 no Linux, rodando sem tela em um perfil descartável, com sessões de exemplo respondidas por um modelo falso: a grade em sessões de 2, 30 e 230 mensagens, cliques e `/wp` perto do começo, no meio e no fim, o primeiro salto em um terminal recém-aberto, em uma sessão com respostas em markdown e um resumo de compactação, a paleta de comandos aberta logo depois de um salto (continua aberta), um salto escolhido na paleta de comandos, uma mensagem só com um anexo, marcas feitas com o botão direito e com `/wp-mark` que continuam depois de reiniciar, **★**, **↩**, as linhas de compactação e de dia, um terminal estreito e outro baixo, uma sessão de subagente, mensagens na fila, o Waypoints no `opencode.json`, no `cli.json` e instalado de um registro npm local e descartável, uma cópia local (ZIP ou repositório clonado) em qualquer um dos dois arquivos, os textos em espanhol, e que nenhuma sessão muda. Os cliques e as teclas foram simulados. Não verificado: Windows, macOS, um modelo real, um servidor em outro computador, a instalação pelo GitHub e temas diferentes do padrão.
+Verificado no terminal do OpenCode 2.6.6 no Linux, rodando sem tela em um perfil descartável, com sessões de exemplo respondidas por um modelo falso: a grade em sessões de 2, 30 e 230 mensagens, cliques e `/wp` perto do começo, no meio e no fim, o primeiro salto em um terminal recém-aberto, em uma sessão com respostas em markdown e um resumo de compactação, a paleta de comandos aberta logo depois de um salto (continua aberta), um salto escolhido na paleta de comandos, uma mensagem só com um anexo, marcas feitas com o botão direito e com `/wp-mark` que continuam depois de reiniciar, **★**, **↩**, as linhas de compactação e de dia, um terminal estreito e outro baixo, uma sessão de subagente, mensagens na fila, o Waypoints no `opencode.json`, no `cli.json` e instalado de um registro npm local e descartável, uma cópia local (ZIP ou repositório clonado) em qualquer um dos dois arquivos, os textos em espanhol, e que nenhuma sessão muda. Esta versão também foi instalada pelo npm e pela tag do GitHub, verificando a grade, saltos com um clique e **Waypoints: diagnóstico**, além de `opencode plugin remove` no caso do npm. Os cliques e as teclas foram simulados. Não verificado: Windows, macOS, um modelo real, um servidor em outro computador e temas diferentes do padrão.
 
 </details>
 

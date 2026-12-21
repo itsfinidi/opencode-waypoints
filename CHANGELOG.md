@@ -29,21 +29,16 @@
 
 ![A sample session in OpenCode's terminal, with the Waypoints grid in the sidebar: squares 1 to 10, a dotted line marked today, a solid line where the context was compacted, and squares 5 and 7 marked green and purple](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.6.0/docs/screenshots/en/terminal.png)
 
-Version 0.6.0 is on GitHub now and comes to npm later. To install it or move
-to it today, add the GitHub tag. Remove any other Waypoints entry first: for
-an npm entry, the command below; for a local copy, its path in
+Version 0.6.0 is on npm and GitHub. A new install:
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`.
+Before installing from npm, remove a GitHub-tag entry or a local copy: the
+command you used with `remove` instead of `add`, or its path in
 `opencode.json(c)`.
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
-```
-
-Once 0.6.0 is on npm, an npm entry moves to it with:
-
-```sh
-opencode plugin update opencode-waypoints
-```
 
 ### Compatibility
 
@@ -59,7 +54,13 @@ day and compaction lines, a narrow terminal, a subagent session, queued
 messages, and the package in `opencode.json`, in `cli.json` and from a
 throwaway local npm registry, and a local copy (ZIP or clone, also with its
 `node_modules` installed) in either file. Not checked: Windows, macOS, a real
-model, a server on another computer, and the install from GitHub.
+model, and a server on another computer.
+
+Version 0.6.0 was also installed from npm and from its GitHub tag on Linux, in
+a disposable profile, with OpenCode 2.6.6: in OpenCode Desktop, checking the
+consent dialog and the strip; in the terminal, checking the grid, jumps by
+clicking a square and "Waypoints: diagnostics", plus `opencode plugin remove`
+for npm.
 
 ## [0.5.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.5.0) — The time under each reply, and Use again
 

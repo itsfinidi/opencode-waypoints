@@ -90,13 +90,17 @@ Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprim
 
 ## Installation · v0.6.0
 
-**Waypoints schon installiert?** Entferne es zuerst: bei npm mit `opencode plugin remove opencode-waypoints`, bei einem GitHub-Tag mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`. Dann:
+**Waypoints schon installiert?** Bei npm genügt `opencode plugin update opencode-waypoints`. Bei einem GitHub-Tag entferne es zuerst mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. Oder, um genau diese Version festzulegen:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. **npm:** folgt in Kürze (die neueste Version auf npm ist noch 0.5.0).
 
 <details>
 <summary><strong>Lokaler Ordner, ZIP oder von Hand</strong></summary>
@@ -150,17 +154,10 @@ Ein globaler Eintrag fügt das Plugin jedem Fenster hinzu. Ersetze zum Deinstall
 
 Ein GitHub-Eintrag bleibt auf seinem Tag. Um ihn auf eine neuere Version umzustellen, entferne ihn und füge das neue Tag hinzu.
 
-Ein npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst. Version 0.6.0 ist noch nicht auf npm: Dieser Befehl behält vorerst 0.5.0 und stellt den Eintrag auf 0.6.0 um, sobald sie dort veröffentlicht ist.
+Ein npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst:
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-Wenn du 0.6.0 schon heute willst, entferne den npm-Eintrag und füge den von GitHub hinzu:
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.json(c)`. Nach einem Update kann OpenCode Desktop erneut fragen, ob das Plugin aktiviert werden soll; der Dialog nennt nur die Oberfläche und den reinen Lesezugriff, die jedes Plugin hat.
@@ -247,9 +244,9 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tas
 <details>
 <summary><strong>Kompatibilität, Grenzen und was geprüft wurde</strong></summary>
 
-Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4 und 2.6.6; die Prüfungen dieser Version liefen mit 2.6.6. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
+Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4 und 2.6.6; die Prüfungen dieser Version liefen mit 2.6.6. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Diese Version wurde außerdem in einem Wegwerfprofil über npm und über ihr GitHub-Tag installiert, wobei Zustimmungsdialog und Leiste geprüft wurden. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
 
-Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die Installation von GitHub, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
+Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
 
 Die Plugin-Schnittstelle von OpenCode Desktop ist noch experimentell, und Waypoints liest die Nachrichten über die eigene API des Servers, die nicht dazugehört. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App. Alle nicht englischen Anleitungen, auch diese, wurden ohne muttersprachliche Durchsicht übersetzt; Korrekturen sind willkommen.
 
@@ -302,7 +299,7 @@ Die Texte folgen der Spracheinstellung deines Systems (`LC_ALL`, `LC_MESSAGES` o
 - Im Terminal braucht es OpenCode 2.6.6 oder neuer.
 - Steht Waypoints in `opencode.json`, lädt das Terminal es ebenfalls, auch dann, wenn erst ein Update den Terminal-Teil mitbringt, und fragt vorher nicht: Das Terminal hat keinen Zustimmungsdialog für Plugins. **Waypoints: Raster ein- oder ausblenden** blendet das Raster aus.
 
-Geprüft im Terminal von OpenCode 2.6.6 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, der erste Sprung in einem gerade geöffneten Terminal, in einer Sitzung mit Antworten in Markdown und einer Zusammenfassung der Komprimierung, die direkt nach einem Sprung geöffnete Befehlspalette (sie bleibt offen), ein in der Befehlspalette gewählter Sprung, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, die Linien für Komprimierung und Tag, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json` und aus einer lokalen Wegwerf-Registry für npm installiert, eine lokale Kopie (ZIP oder geklontes Repository) in jeder der beiden Dateien, die spanischen Texte und dass sich keine Sitzung ändert. Klicks und Tastendrücke wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer, die Installation von GitHub und andere Designs als das Standarddesign.
+Geprüft im Terminal von OpenCode 2.6.6 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, der erste Sprung in einem gerade geöffneten Terminal, in einer Sitzung mit Antworten in Markdown und einer Zusammenfassung der Komprimierung, die direkt nach einem Sprung geöffnete Befehlspalette (sie bleibt offen), ein in der Befehlspalette gewählter Sprung, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, die Linien für Komprimierung und Tag, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json` und aus einer lokalen Wegwerf-Registry für npm installiert, eine lokale Kopie (ZIP oder geklontes Repository) in jeder der beiden Dateien, die spanischen Texte und dass sich keine Sitzung ändert. Diese Version wurde außerdem über npm und über ihr GitHub-Tag installiert, wobei Raster, Sprünge per Klick und **Waypoints: Diagnose** geprüft wurden, bei npm auch `opencode plugin remove`. Klicks und Tastendrücke wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer und andere Designs als das Standarddesign.
 
 </details>
 
