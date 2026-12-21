@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.5.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.5.0) — The time under each reply, and Use again
+
+- Under each reply, "↑ #7 · 4:37 PM" now gives the time you sent the message
+  it answers, next to its number, by this computer's clock and in the app's
+  language. On another day it also shows the date, and in another year the
+  year. The switch "Show the number on each message" turns it on and off.
+- "Use again", in the menu of a square and in the menu of your messages in the
+  conversation, puts the text of that message in the box where you type, where
+  the cursor is, so you can change it before you send it. If something is
+  already written there, the text goes on a line of its own. Waypoints never
+  sends anything and never replaces what you had written. Attachments are not
+  copied: for a message that had some, the row reads "Use again (without
+  attachments)". A message with only attachments has no text to use again.
+  It works only in the session you are viewing; with Settings open, the row in
+  the menu of a square does nothing.
+- A shorter README with pictures of the app, taken in each of the nine
+  languages of the interface, and the full guide in sections you open when
+  you need them. Translations were written without a native speaker's review;
+  corrections are welcome.
+
+![Under two replies of a sample session, ↑ #2 · 10:42 AM and ↑ #3 · 10:42 AM, beside the strip of numbered squares](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.5.0/docs/screenshots/en/time.png)
+
+Version 0.5.0 is on GitHub now and comes to npm later. To install it or move
+to it today, add the GitHub tag; remove any other Waypoints entry first:
+
+```sh
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
+```
+
+Once 0.5.0 is on npm, an npm entry moves to it with:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+### Compatibility
+
+Requires OpenCode Desktop 2.6.1 or later. Checked on Linux with OpenCode
+Desktop 2.6.6, a disposable profile and sample sessions answered by a fake
+model: `node dev/check.mjs` ran its checks inside the real app, including the
+time under the replies in English and Spanish, Use again from both menus, and
+Use again with Settings open. Not checked: everything listed for 0.3.0.
+
 ## [0.4.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.4.0) — Preview your message and the reply
 
 Hover over a numbered square to see the start of your message and the
