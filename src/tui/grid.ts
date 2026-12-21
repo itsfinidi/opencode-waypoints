@@ -145,8 +145,12 @@ export function rule(label: string, width: number, fill: string): string {
   const head = `${fill}${fill} `
   const room = columns - head.length
   if (room <= 0) return head.slice(0, columns)
-  // Cut: room for the kept words, a space and "…".
-  const cut = fitting(label, Math.max(0, room - 2)).trimEnd()
+  // Cut: room for the kept words, a space and "…". At the last space that fits, so that no word or
+  // time is cut through, and without a separator left at the end; a label with no space there
+  // (Chinese, Japanese) is cut between characters.
+  const kept = fitting(label, Math.max(0, room - 2))
+  const words = kept.length < label.length && !/\s/.test(label[kept.length]!) ? kept.replace(/\S+$/, "") : kept
+  const cut = (/\S/.test(words) ? words : kept).replace(/[\s·]+$/, "").trimEnd() || kept.trimEnd()
   const text = widthOf(label) + 1 <= room ? `${label} ` : cut === "" ? "…" : `${cut} …`
   return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`
 }

@@ -183,8 +183,14 @@ describe("rule", () => {
   test("a label wider than the slot is cut, never wrapped", () => {
     expect(rule("Context compacted automatically", 12, "─")).toBe("── Context …")
     // Seen in the terminal at 160×45 (a 37-column slot): the cut label lost its "…" and read "6:35".
-    expect(rule("Context compacted manually · 6:35 PM", 37, "─")).toBe("── Context compacted manually · 6:3 …")
+    // Then it read "· 6:3 …", a time cut through: a cut ends at the last whole word that fits.
+    expect(rule("Context compacted manually · 6:35 PM", 37, "─")).toBe("── Context compacted manually …──────")
+    expect(rule("Context compacted manually · 8:41 PM", 36, "─")).toBe("── Context compacted manually …─────")
+    expect(rule("Context compacted manually · 8:41 PM", 38, "─")).toBe("── Context compacted manually · 8:41 …")
+    expect(rule("Today · 8:41 PM", 13, "╌")).toBe("╌╌ Today …╌╌╌")
+    // A first word too long for the slot is cut between characters.
     expect(rule("abcdefghij", 8, "─")).toBe("── abc …")
+    expect(rule("Compaction done", 10, "─")).toBe("── Compa …")
     expect(rule("Today", 0, "╌")).toBe("")
     expect(rule("Today", Number.NaN, "╌")).toBe("")
   })
@@ -194,8 +200,12 @@ describe("rule", () => {
     expect(rule("今日", 37, "╌")).toBe(`╌╌ 今日 ${"╌".repeat(29)}`)
     expect(rule("コンテキストを手動で圧縮 · 7:33", 37, "─")).toBe("── コンテキストを手動で圧縮 · 7:33 ──")
     expect(rule("컨텍스트 수동 압축됨 · 오후 7:34", 37, "─")).toBe("── 컨텍스트 수동 압축됨 · 오후 7:34 ─")
-    // Cut between characters, never through one; the fill makes up the column a wide one would not fit.
+    // With no space in what fits, cut between characters, never through one; the fill makes up the
+    // column a wide one would not fit.
     expect(rule("コンテキストを手動で圧縮 · 7:33", 20, "─")).toBe("── コンテキストを …─")
+    // With one, at the last space, as in English.
+    expect(rule("コンテキストを手動で圧縮 · 7:33", 33, "─")).toBe("── コンテキストを手動で圧縮 …────")
+    expect(rule("컨텍스트 수동 압축됨 · 오후 7:34", 21, "─")).toBe("── 컨텍스트 수동 …───")
     expect(rule("上下文已手动压缩", 6, "─")).toBe("── …──")
   })
 })
