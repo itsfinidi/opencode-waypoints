@@ -1,0 +1,157 @@
+import { describe, expect, test } from "vitest"
+import { buildModel } from "../src/model/build"
+import type { Marks } from "../src/model/marks"
+import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
+import { MIN_SLOTS } from "../src/model/window"
+import { cellWidth, gridLayout, gridRows, type GridCell, type GridLine } from "../src/tui/grid"
+
+const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
+/** Noon of a local day of December 2026: a day line falls where `day` changes. */
+const at = (day: number, minute: number) => new Date(2026, 11, day, 12, minute).getTime()
+
+/** `count` messages; message n is on `dayOf(n)` (all on the 20th unless said). */
+function users(count: number, dayOf: (n: number) => number = () => 20, over: Record<number, Partial<UserInput>> = {}): UserInput[] {
+  return Array.from({ length: count }, (_, index) => ({ id: id(index + 1), created: at(dayOf(index + 1), index), text: `message ${index + 1}`, files: 0, ...over[index + 1] }))
+}
+
+function model(list: readonly UserInput[], compactions: readonly CompactionInput[] = [], pending: readonly PendingInput[] = []): Model {
+  return buildModel({ users: list, compactions, pending, child: false })
+}
+
+const NO_MARKS: Marks = { version: 1, marks: {} }
+const never = () => false
+
+/** One text per line: the labels of a row joined, or a line's kind. */
+const show = (lines: readonly GridLine[]) => lines.map((line) => (line.kind === "cells" ? line.cells.map((cell) => cell.label).join("") : `-${line.kind}-`))
+const cells = (lines: readonly GridLine[]) => lines.flatMap((line) => (line.kind === "cells" ? line.cells : []))
+const waypoint = (cell: GridCell | undefined) => (cell?.kind === "waypoint" ? cell : undefined)
+
+describe("cellWidth", () => {
+  test("two digits at least, the brackets around them", () => {
+    expect(cellWidth(5)).toBe(4)
+    expect(cellWidth(99)).toBe(4)
+    expect(cellWidth(230)).toBe(5)
+    expect(cellWidth(1000)).toBe(6)
+  })
+})
+
+describe("gridLayout", () => {
+  test("160×45 sidebar fits 230 squares at 7 per row", () => {
+    // Measured in notas.local/evidencia/2026-12-21-spike-tui/02-long-grid-full.txt (160×45): the sidebar's
+    // content starts at column 120, and seven 5-column cells `[  1]` wrapped before an eighth, so the slot is
+    // narrower than 40; 38 is the 42-column sidebar less its padding (36b-narrow-sidebar-toggled.txt agrees:
+    // content from column 60 of 100). The slot runs from the header (row 8) to row 42, above the sidebar's footer.
+    const layout = gridLayout(38, 35, 230)
+    expect(layout.perRow).toBe(7)
+    expect(layout.slots).toBe(231)
+    expect(layout.slots).toBeGreaterThanOrEqual(230)
+  })
+
+  test("4-digit numbers widen every cell", () => {
+    expect(gridLayout(38, 35, 999).perRow).toBe(7)
+    const layout = gridLayout(38, 35, 1000)
+    expect(layout.perRow).toBe(6)
+    expect(layout.slots).toBe(6 * 33)
+    // Every label is as wide as the widest number, so no cell is cut.
+    const lines = gridRows(model(users(1000)), NO_MARKS, false, 999, layout, never)
+    for (const cell of cells(lines)) expect(cell.label).toHaveLength(6)
+    for (const line of lines) if (line.kind === "cells") expect(line.cells.length * 6).toBeLessThanOrEqual(38)
+    expect(show(lines).at(-1)).toMatch(/\[1000\]$/)
+    expect(cells(lines)[0]!.label).toBe("[   1]")
+  })
+
+  test("tiny sidebar still gives MIN_SLOTS", () => {
+    expect(gridLayout(3, 2, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
+    expect(gridLayout(0, 0, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
+    expect(gridLayout(Number.NaN, Number.NaN, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
+    expect(gridLayout(-5, -5, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
+  })
+})
+
+describe("gridRows", () => {
+  const roomy = { perRow: 7, slots: 100 }
+
+  test("fills rows of perRow", () => {
+    expect(show(gridRows(model(users(9)), NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never))).toEqual(["[ 1][ 2][ 3][ 4]", "[ 5][ 6][ 7][ 8]", "[ 9]"])
+  })
+
+  test("a day line breaks the row", () => {
+    const m = model(users(6, (n) => (n <= 2 ? 20 : 21)))
+    const lines = gridRows(m, NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never)
+    expect(show(lines)).toEqual(["[ 1][ 2]", "-day-", "[ 3][ 4][ 5][ 6]"])
+    expect(lines[1]).toEqual({ kind: "day", created: at(21, 2) })
+  })
+
+  test("a compaction line breaks the row", () => {
+    const list = users(5)
+    const m = model(list, [{ id: "msg_c", created: list[3]!.created - 1, status: "completed", reason: "auto" }])
+    const lines = gridRows(m, NO_MARKS, false, 0, { perRow: 7, slots: 100 }, never)
+    expect(show(lines)).toEqual(["[ 1][ 2][ 3]", "-compaction-", "[ 4][ 5]"])
+    expect(lines[1]).toEqual({ kind: "compaction", status: "completed", reason: "auto", created: list[3]!.created - 1 })
+  })
+
+  test("a line at a row's end leaves no empty row", () => {
+    const m = model(users(8, (n) => (n <= 4 ? 20 : 21)))
+    expect(show(gridRows(m, NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never))).toEqual(["[ 1][ 2][ 3][ 4]", "-day-", "[ 5][ 6][ 7][ 8]"])
+  })
+
+  test("pending squares have no number", () => {
+    const m = model(users(3), [], [{ id: "msg_p", delivery: "queue", text: "later" }])
+    const lines = gridRows(m, NO_MARKS, false, 0, roomy, never)
+    expect(show(lines)).toEqual(["[ 1][ 2][ 3][ ·]"])
+    const pending = cells(lines).at(-1)!
+    expect(pending).toEqual({ kind: "pending", id: "msg_p", label: "[ ·]" })
+    expect("number" in pending).toBe(false)
+    // Three-digit cells: the dot keeps the width.
+    const wide = gridRows(model(users(150), [], [{ id: "msg_p", delivery: "steer", text: "now" }]), NO_MARKS, false, 149, { perRow: 7, slots: 9 }, never)
+    expect(cells(wide).at(-1)).toEqual({ kind: "pending", id: "msg_p", label: "[ · ]" })
+  })
+
+  test("gap cell keeps the cell width", () => {
+    const lines = gridRows(model(users(230)), NO_MARKS, false, 229, { perRow: 7, slots: 14 }, never)
+    expect(show(lines)).toEqual(["[  1][ … ][219][220][221][222][223]", "[224][225][226][227][228][229][230]"])
+    const gap = cells(lines)[1]!
+    expect(gap).toEqual({ kind: "gap", from: 2, to: 218, target: expect.any(Number), label: "[ … ]" })
+    for (const cell of cells(lines)) expect(cell.label).toHaveLength(cellWidth(230))
+    // Two-digit and four-digit cells.
+    expect(cells(gridRows(model(users(50)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("[ …]")
+    expect(cells(gridRows(model(users(1200)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("[  … ]")
+  })
+
+  test("gap target moves the window", () => {
+    const m = model(users(230))
+    const layout = { perRow: 7, slots: 14 }
+    const gap = cells(gridRows(m, NO_MARKS, false, 229, layout, never)).find((cell) => cell.kind === "gap")
+    expect(gap?.kind).toBe("gap")
+    if (gap?.kind !== "gap") return
+    const moved = show(gridRows(m, NO_MARKS, false, gap.target, layout, never))
+    expect(moved.join("")).toContain("[213]")
+    expect(moved.join("")).not.toContain("[219]")
+  })
+
+  test("only marked keeps their numbers", () => {
+    const m = model(users(120))
+    const marks: Marks = { version: 1, marks: { [id(7)]: "red", [id(42)]: "blue", [id(118)]: "green" } }
+    const lines = gridRows(m, marks, true, 0, roomy, never)
+    expect(show(lines)).toEqual(["[  7][ 42][118]"])
+    expect(cells(lines).map((cell) => waypoint(cell)?.color)).toEqual(["red", "blue", "green"])
+    expect(cells(lines).map((cell) => waypoint(cell)?.number)).toEqual([7, 42, 118])
+  })
+
+  test("marked squares carry their colour, others none", () => {
+    const lines = gridRows(model(users(3)), { version: 1, marks: { [id(2)]: "purple" } }, false, 0, roomy, never)
+    expect(cells(lines).map((cell) => waypoint(cell)?.color)).toEqual([undefined, "purple", undefined])
+  })
+
+  test("attachment-only waypoint is dim", () => {
+    const m = model(users(4, undefined, { 2: { text: "", files: 1 } }))
+    const empty = (key: string) => m.waypoints.get(key)?.preview === ""
+    const lines = gridRows(m, NO_MARKS, false, 0, roomy, empty)
+    expect(cells(lines).map((cell) => waypoint(cell)?.dim)).toEqual([false, true, false, false])
+    expect(waypoint(cells(lines)[1])).toEqual({ kind: "waypoint", id: id(2), number: 2, label: "[ 2]", dim: true })
+  })
+
+  test("an empty session has no lines", () => {
+    expect(gridRows(model([]), NO_MARKS, false, 0, roomy, never)).toEqual([])
+  })
+})
