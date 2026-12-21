@@ -227,7 +227,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 
 - **Waypoints: 스트립 표시 또는 숨기기**
 - **Waypoints: 돌아가기**
-- **Waypoints: 스트립으로 이동**은 키보드를 스트립으로 옮깁니다.
+- **Waypoints: 스트립으로 이동**은 키보드 포커스를 스트립으로 옮깁니다.
 - **Waypoints: 진단**은 플러그인이 앱의 어떤 부분을 찾았는지 보여 줍니다. 버그를 보고할 때 그 내용을 함께 보내 주세요.
 
 단축키가 지정된 명령은 없습니다. **설정 › 단축키**에서 지정하세요.

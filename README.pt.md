@@ -96,7 +96,7 @@ Uma linha pontilhada para um novo dia, uma contínua para uma compactação.
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 ```
 
-Ative-o quando o OpenCode Desktop perguntar; não pede nenhuma permissão. **npm:** brevemente (a versão mais recente no npm ainda é a 0.4.0).
+Ative-o quando o OpenCode Desktop perguntar; o plugin não pede nenhuma permissão adicional. **npm:** brevemente (a versão mais recente no npm ainda é a 0.4.0).
 
 <details>
 <summary><strong>Pasta local, ZIP ou à mão</strong></summary>

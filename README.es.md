@@ -201,7 +201,7 @@ Las marcas se guardan por sesión y siguen al mensaje, no a su número. OpenCode
 
 #### Volver a usar
 
-El menú de un cuadrado y el de tus mensajes en la conversación tienen también **Volver a usar**. Pone el texto de ese mensaje en el cuadro donde escribes, donde esté el cursor, y pone allí el foco del teclado, para que puedas cambiarlo antes de enviarlo. Si lo que tenías escrito no acaba en un espacio o un salto de línea, se añade delante un salto de línea. Waypoints nunca envía nada ni sustituye o borra lo que tenías escrito. Los adjuntos no se copian; si el mensaje los tenía, la opción dice **Volver a usar (sin adjuntos)**. Si era un comando, recibes lo que tecleaste. Si el mensaje no se puede leer, un aviso breve lo dice.
+El menú de un cuadrado y el de tus mensajes en la conversación tienen también **Volver a usar**. Pone el texto de ese mensaje en el cuadro donde escribes, donde esté el cursor, y lleva allí el foco del teclado, para que puedas cambiarlo antes de enviarlo. Si lo que tenías escrito no acaba en un espacio o un salto de línea, se añade delante un salto de línea. Waypoints nunca envía nada ni sustituye o borra lo que tenías escrito. Los adjuntos no se copian; si el mensaje los tenía, la opción dice **Volver a usar (sin adjuntos)**. Si era un comando, recibes lo que tecleaste. Si el mensaje no se puede leer, un aviso breve lo dice.
 
 Solo funciona en la sesión que estás viendo: en el menú de un cuadrado, la opción aparece desactivada cuando no se puede usar. Un mensaje que solo lleva adjuntos no tiene texto que volver a usar: su menú en la conversación no tiene esa opción, y en el menú de su cuadrado aparece desactivada. Con los ajustes abiertos, la opción del menú de un cuadrado no hace nada; cierra antes los ajustes.
 
