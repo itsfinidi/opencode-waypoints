@@ -29,6 +29,8 @@
 //               first language's profile).
 //   --keep      Stops everything but keeps the profile folders, and prints their paths.
 //
+// When a scene fails, the window's last state is saved as /tmp/opencode/waypoints-screenshots/<lang>-failed.png.
+//
 // Each language gets its own profile, and each profile downloads the app's browser engine
 // (about 600 MB) on its first launch. Pictures are cut and optimized by dev/crop.py (Pillow).
 //
@@ -50,6 +52,8 @@ import { startCompositor } from "./real/compositor.mjs"
 import { CLI } from "./real/profile.mjs"
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..")
+// Where a failed scene's last shot goes: outside the checkout, so it never joins the pictures.
+const FAILED_SHOTS = "/tmp/opencode/waypoints-screenshots"
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const until = async (probe, timeout = 10_000, every = 200) => {
   const end = Date.now() + timeout
@@ -764,7 +768,10 @@ async function run(language, opts, report, labels) {
   try {
     await take(language, opts, report, labels, dir, files)
   } catch (error) {
-    rmSync(dir, { recursive: true, force: true })
+    // A failure to clean up must not hide the error, nor its profileCheck tag.
+    try {
+      rmSync(dir, { recursive: true, force: true })
+    } catch {}
     throw error
   }
   rmSync(final, { recursive: true, force: true })
@@ -826,8 +833,16 @@ async function take(language, opts, report, labels, dir, files) {
             await preview(c, sessions.demo.id, dir, files)
             await days(c, language, sessions, dir, files)
           } catch (error) {
-            // What the window showed when it went wrong, next to where the pictures would have gone.
-            await shot(c, "failed").then((path) => copyFileSync(path, join(opts.out, `${language}-failed.png`))).catch(() => {})
+            // What the window showed when it went wrong, kept outside the checkout so that it never
+            // lands among the published pictures (the profile itself is deleted).
+            await shot(c, "failed")
+              .then((path) => {
+                mkdirSync(FAILED_SHOTS, { recursive: true })
+                const kept = join(FAILED_SHOTS, `${language}-failed.png`)
+                copyFileSync(path, kept)
+                console.error(`failed shot: ${kept}`)
+              })
+              .catch(() => {})
             console.error(`state: ${JSON.stringify(await c.helper.order("state").catch((caught) => caught.message))}`)
             throw error
           }
