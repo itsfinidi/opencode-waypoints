@@ -1974,7 +1974,7 @@ function has2(object, key) {
 }
 
 // src/tui/index.tsx
-var VERSION = true ? "0.5.0" : "dev";
+var VERSION = true ? "0.6.0" : "dev";
 var GROUP = "Waypoints";
 var index_default = Plugin.define({
   id: "opencode-waypoints",

@@ -22,7 +22,7 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.5 braucht OpenCode Desktop 2.6.1 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.6 braucht OpenCode Desktop 2.6.1 oder neuer, im Terminal OpenCode 2.6.6 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
 
 Ein inoffizielles Plugin für OpenCode Desktop und auch für OpenCode im Terminal: ein nummeriertes Quadrat für jede Nachricht, die du gesendet hast, damit die Frage von vor einer Stunde nur einen Klick entfernt ist. Es liest deine Sitzung nur; es sendet nichts, macht nichts rückgängig und löscht nichts.
 
@@ -88,27 +88,23 @@ Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprim
 </tr>
 </table>
 
-## Installation · v0.5.0
+## Installation · v0.6.0
 
-**Waypoints schon installiert?** Bei npm genügt `opencode plugin update opencode-waypoints`. Bei einem GitHub-Tag entferne es zuerst mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`.
-
-```sh
-opencode plugin add opencode-waypoints
-```
-
-Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. Oder, um genau diese Version festzulegen:
+**Waypoints schon installiert?** Entferne es zuerst: bei npm mit `opencode plugin remove opencode-waypoints`, bei einem GitHub-Tag mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`. Dann:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
+
+Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. **npm:** folgt in Kürze (die neueste Version auf npm ist noch 0.5.0).
 
 <details>
 <summary><strong>Lokaler Ordner, ZIP oder von Hand</strong></summary>
 
-1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.5.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
+1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
 
    ```sh
-   git clone --branch v0.5.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.6.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Führe in diesem Ordner das Installationsprogramm aus (Node.js 24 oder neuer). Prüfe die Vorschau und bestätige.
@@ -138,7 +134,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr, und Waypoints 0.5 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
+OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr, und Waypoints 0.6 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -154,10 +150,17 @@ Ein globaler Eintrag fügt das Plugin jedem Fenster hinzu. Ersetze zum Deinstall
 
 Ein GitHub-Eintrag bleibt auf seinem Tag. Um ihn auf eine neuere Version umzustellen, entferne ihn und füge das neue Tag hinzu.
 
-Ein npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst:
+Ein npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst. Version 0.6.0 ist noch nicht auf npm: Dieser Befehl behält vorerst 0.5.0 und stellt den Eintrag auf 0.6.0 um, sobald sie dort veröffentlicht ist.
 
 ```sh
 opencode plugin update opencode-waypoints
+```
+
+Wenn du 0.6.0 schon heute willst, entferne den npm-Eintrag und füge den von GitHub hinzu:
+
+```sh
+opencode plugin remove opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.json(c)`. Nach einem Update kann OpenCode Desktop erneut fragen, ob das Plugin aktiviert werden soll; der Dialog nennt nur die Oberfläche und den reinen Lesezugriff, die jedes Plugin hat.
@@ -244,9 +247,9 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tas
 <details>
 <summary><strong>Kompatibilität, Grenzen und was geprüft wurde</strong></summary>
 
-Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4 und 2.6.6; die Prüfungen dieser Version liefen mit 2.6.6. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Diese Version wurde außerdem in einem Wegwerfprofil über npm und über ihr GitHub-Tag installiert, wobei Zustimmungsdialog, Leiste, Uhrzeit unter den Antworten und **Erneut verwenden** geprüft wurden, bei npm auch `opencode plugin remove`; und über ihr GitHub-Tag im eigenen Profil des Maintainers. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
+Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4 und 2.6.6; die Prüfungen dieser Version liefen mit 2.6.6. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
 
-Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
+Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, abgezweigte Sitzungen, die Installation von GitHub, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
 
 Die Plugin-Schnittstelle von OpenCode Desktop ist noch experimentell, und Waypoints liest die Nachrichten über die eigene API des Servers, die nicht dazugehört. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App. Alle nicht englischen Anleitungen, auch diese, wurden ohne muttersprachliche Durchsicht übersetzt; Korrekturen sind willkommen.
 

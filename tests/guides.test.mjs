@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 // that line again, and in all ten guides also rewrites the plain text the version checks cannot
 // see: the "coming soon" note on npm and "npm still has 0.5.0" under the install command, and
 // "this command keeps 0.5.0 for now" and "To have 0.6.0 today" in the update section.
-const npmHasVersion = true
+const npmHasVersion = false
 // Guide → the interface dictionary its reader sees. OpenCode has no European Portuguese
 // interface, so that guide quotes the Brazilian labels.
 const guides = { "": "en", es: "es", fr: "fr", de: "de", it: "it", pt: "br", br: "br", zh: "zh", ja: "ja", ko: "ko" }

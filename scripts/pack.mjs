@@ -33,6 +33,8 @@ requests of its own.
 
 It works in OpenCode 2.6.6 or later in the terminal too: a grid of numbered
 squares in the sidebar, \`/wp 7\` to jump to a message and \`/wp-mark 7\` to mark it.
+The entry above loads it there as well, without asking: the terminal has no
+consent dialog for plugins. "Waypoints: show or hide the grid" hides the grid.
 
 On OpenCode Desktop 2.5.1, stay on Waypoints 0.2.1:
 \`opencode plugin add ${name}@0.2.1\`.

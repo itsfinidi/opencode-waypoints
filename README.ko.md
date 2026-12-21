@@ -22,7 +22,7 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.5에는 OpenCode Desktop 2.6.1 이상이 필요합니다.** OpenCode Desktop 2.5.1을 쓴다면 [Waypoints 0.2.1을 유지하세요](#desktop-2-5-1).
+> **Waypoints 0.6에는 OpenCode Desktop 2.6.1 이상이, 터미널에서는 OpenCode 2.6.6 이상이 필요합니다.** OpenCode Desktop 2.5.1을 쓴다면 [Waypoints 0.2.1을 유지하세요](#desktop-2-5-1).
 
 OpenCode Desktop용 비공식 플러그인이며, 터미널의 OpenCode에서도 쓸 수 있습니다. 내가 보낸 메시지마다 번호가 붙은 사각형이 하나씩 생겨서, 한 시간 전에 한 질문도 클릭 한 번이면 다시 찾을 수 있습니다. 세션을 읽기만 할 뿐, 아무것도 보내거나 되돌리거나 삭제하지 않습니다.
 
@@ -88,27 +88,23 @@ OpenCode Desktop용 비공식 플러그인이며, 터미널의 OpenCode에서도
 </tr>
 </table>
 
-## 설치 · v0.5.0
+## 설치 · v0.6.0
 
-**이미 Waypoints를 쓰고 있나요?** npm으로 설치했다면 대신 `opencode plugin update opencode-waypoints`를 실행하세요. GitHub 태그나 로컬 사본이라면 먼저 제거하세요. 사용한 명령에서 `add`를 `remove`로 바꿔 실행하거나, `opencode.json(c)`에서 그 경로를 지우면 됩니다.
-
-```sh
-opencode plugin add opencode-waypoints
-```
-
-OpenCode Desktop이 물으면 플러그인을 활성화하세요. 어떤 권한도 요청하지 않습니다. 또는 이 릴리스로 고정하려면:
+**이미 Waypoints를 쓰고 있나요?** 먼저 제거하세요. npm으로 설치했다면 `opencode plugin remove opencode-waypoints`를 실행하고, GitHub 태그로 설치했다면 사용한 명령에서 `add`를 `remove`로 바꿔 실행하고, 로컬 사본이라면 `opencode.json(c)`에서 그 경로를 지우세요. 그런 다음:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
+
+OpenCode Desktop이 물으면 플러그인을 활성화하세요. 어떤 권한도 요청하지 않습니다. **npm:** 곧 제공됩니다(npm의 최신 버전은 아직 0.5.0입니다).
 
 <details>
 <summary><strong>로컬 폴더, ZIP 또는 직접 설정</strong></summary>
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.5.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 `npm install`을 실행할 필요가 없습니다.
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 `npm install`을 실행할 필요가 없습니다.
 
    ```sh
-   git clone --branch v0.5.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.6.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 해당 폴더에서 설치 프로그램을 실행하세요(Node.js 24 이상). 미리 보기를 확인한 후 확정하세요.
@@ -138,7 +134,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6은 Waypoints 0.2.1 및 이전 버전을 더 이상 불러오지 않고, Waypoints 0.5는 OpenCode Desktop 2.5.1에서 불러와지지 않습니다. 2.5.1에서는 다른 Waypoints 항목을 모두 지우고, 아래 명령 중 **하나**로 버전 0.2.1을 고정한 뒤 그 항목은 업데이트하지 마세요.
+OpenCode Desktop 2.6은 Waypoints 0.2.1 및 이전 버전을 더 이상 불러오지 않고, Waypoints 0.6은 OpenCode Desktop 2.5.1에서 불러와지지 않습니다. 2.5.1에서는 다른 Waypoints 항목을 모두 지우고, 아래 명령 중 **하나**로 버전 0.2.1을 고정한 뒤 그 항목은 업데이트하지 마세요.
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -154,10 +150,17 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 GitHub 항목은 해당 태그에 고정됩니다. 새 릴리스로 옮기려면 항목을 제거하고 새 태그를 추가하세요.
 
-npm 항목은 다음 명령으로 업데이트할 때까지 설치된 버전으로 유지됩니다.
+npm 항목은 업데이트할 때까지 설치된 버전으로 유지됩니다. 버전 0.6.0은 아직 npm에 없어서, 지금은 이 명령을 실행해도 0.5.0이 유지되며, npm에 게시된 뒤에 실행하면 0.6.0으로 바뀝니다.
 
 ```sh
 opencode plugin update opencode-waypoints
+```
+
+지금 바로 0.6.0을 쓰려면 npm 항목을 제거하고 GitHub 항목을 추가하세요.
+
+```sh
+opencode plugin remove opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 로컬 사본에서 전환할 때는 먼저 `opencode.json(c)`에서 그 경로를 지우세요. 업데이트한 뒤 OpenCode Desktop이 플러그인을 사용할지 다시 물을 수도 있습니다. 대화 상자에는 모든 플러그인이 가진 인터페이스와 읽기 전용 접근만 나옵니다.
@@ -244,9 +247,9 @@ opencode plugin update opencode-waypoints
 <details>
 <summary><strong>호환성, 한계, 확인한 내용</strong></summary>
 
-Linux에서 일회용 프로필과, 가짜 모델이 응답하는 예시 세션으로 확인했습니다. 보조 플러그인과 앱 자체의 검사 인터페이스가 실제 앱 안에서 여러 검사를 실행했습니다. 처음에는 OpenCode Desktop 2.6.1에서, 이어서 2.6.4와 2.6.6에서 다시 실행했고, 이번 버전의 검사는 2.6.6에서 실행했습니다. 검사 대상은 사이드 패널과 설정 옆의 스트립, 불러온 메시지와 불러오지 않은 메시지로의 이동, 같은 메시지로 두 번 이동하기, 돌아가기, 키보드, 두 메뉴로 붙인 마크와 다시 시작한 뒤의 마크, **★** 필터, 응답 아래에 답하는 메시지의 시각과 함께 나오는 **↑ #7**(오늘인 경우와 날짜가 붙는 다른 날의 경우, 영어와 스페인어), 두 메뉴에서 실행한 **다시 사용**(써 둔 내용 유지, 텍스트가 별도 줄에 들어감, 아무것도 보내지 않음, 첨부 파일이 있는 메시지의 항목), 설정이 열린 상태에서의 **다시 사용**, 압축, 되돌린 뒤 다시 보내기, 대기열의 메시지, 첨부 파일 하나만 있는 메시지, 서브에이전트 세션, 이틀에 걸친 세션, 세션을 빠르게 바꾸기, 두 스위치, 네 가지 명령(모두 명령 팔레트에 표시되고, 그중 하나는 팔레트에서 골라 실행), 밝은 테마와 어두운 테마, 메시지 230개와 3000개인 세션에서의 부드러운 스크롤, 일회용 로컬 npm 레지스트리에서의 패키지 설치와 그 동의 대화 상자, `opencode.json`에 적은 로컬 폴더 불러오기(직접 추가와 설치 프로그램 모두)입니다. 또한 명령줄에서 그 레지스트리를 대상으로 `opencode plugin update`와 `opencode plugin remove`를 시험했습니다. 이번 버전은 일회용 프로필에 npm과 GitHub 태그로도 설치해 동의 대화 상자, 스트립, 응답 아래의 시각, **다시 사용**을 확인했고, npm으로 설치한 것은 `opencode plugin remove`도 시험했습니다. 메인테이너 본인의 프로필에도 GitHub 태그로 설치했습니다. 조작은 시뮬레이션이었고 사람이 직접 한 것이 아닙니다. 그 밖의 모든 것은 앱을 시뮬레이션하는 자동 테스트로 확인합니다.
+Linux에서 일회용 프로필과, 가짜 모델이 응답하는 예시 세션으로 확인했습니다. 보조 플러그인과 앱 자체의 검사 인터페이스가 실제 앱 안에서 여러 검사를 실행했습니다. 처음에는 OpenCode Desktop 2.6.1에서, 이어서 2.6.4와 2.6.6에서 다시 실행했고, 이번 버전의 검사는 2.6.6에서 실행했습니다. 검사 대상은 사이드 패널과 설정 옆의 스트립, 불러온 메시지와 불러오지 않은 메시지로의 이동, 같은 메시지로 두 번 이동하기, 돌아가기, 키보드, 두 메뉴로 붙인 마크와 다시 시작한 뒤의 마크, **★** 필터, 응답 아래에 답하는 메시지의 시각과 함께 나오는 **↑ #7**(오늘인 경우와 날짜가 붙는 다른 날의 경우, 영어와 스페인어), 두 메뉴에서 실행한 **다시 사용**(써 둔 내용 유지, 텍스트가 별도 줄에 들어감, 아무것도 보내지 않음, 첨부 파일이 있는 메시지의 항목), 설정이 열린 상태에서의 **다시 사용**, 압축, 되돌린 뒤 다시 보내기, 대기열의 메시지, 첨부 파일 하나만 있는 메시지, 서브에이전트 세션, 이틀에 걸친 세션, 세션을 빠르게 바꾸기, 두 스위치, 네 가지 명령(모두 명령 팔레트에 표시되고, 그중 하나는 팔레트에서 골라 실행), 밝은 테마와 어두운 테마, 메시지 230개와 3000개인 세션에서의 부드러운 스크롤, 일회용 로컬 npm 레지스트리에서의 패키지 설치와 그 동의 대화 상자, `opencode.json`에 적은 로컬 폴더 불러오기(직접 추가와 설치 프로그램 모두)입니다. 또한 명령줄에서 그 레지스트리를 대상으로 `opencode plugin update`와 `opencode plugin remove`를 시험했습니다. 조작은 시뮬레이션이었고 사람이 직접 한 것이 아닙니다. 그 밖의 모든 것은 앱을 시뮬레이션하는 자동 테스트로 확인합니다.
 
-확인하지 않은 것: 실제 프로필에서의 일상적인 사용, 실제 모델이 응답하는 세션, Windows, macOS, 여러 서버, 오른쪽에서 왼쪽으로 쓰는 언어, 분기한 세션, 업데이트한 사본을 앱에서 실행하기, 앱 기본 밝은 테마와 어두운 테마 이외의 테마. Windows와 macOS에서는 자동 테스트만 실행합니다.
+확인하지 않은 것: 실제 프로필에서의 일상적인 사용, 실제 모델이 응답하는 세션, Windows, macOS, 여러 서버, 오른쪽에서 왼쪽으로 쓰는 언어, 분기한 세션, GitHub에서 설치하기, 업데이트한 사본을 앱에서 실행하기, 앱 기본 밝은 테마와 어두운 테마 이외의 테마. Windows와 macOS에서는 자동 테스트만 실행합니다.
 
 OpenCode Desktop의 플러그인 인터페이스는 아직 실험 단계이며, Waypoints는 서버 자체의 API로 메시지를 읽는데 이 API는 플러그인 인터페이스에 속하지 않습니다. OpenCode를 업데이트한 뒤 일부가 작동하지 않을 수 있습니다. 그 부분은 숨겨지고 나머지는 계속 작동하며, **Waypoints: 진단**이 어느 부분인지 알려 줍니다. 플러그인 화면은 영어, 스페인어, 프랑스어, 독일어, 이탈리아어, 포르투갈어(브라질), 중국어 간체, 일본어, 한국어로 제공되며 앱의 언어를 따릅니다. 영어가 아닌 언어의 안내서는 원어민 검토 없이 번역했습니다. 수정 제안을 환영합니다.
 
