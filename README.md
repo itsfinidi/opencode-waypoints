@@ -120,7 +120,7 @@ Right-click a square and choose one of five colours under **Mark**. In the conve
 
 Marks are kept for each session and follow the message, not its number. OpenCode Desktop stores them on this computer for every window, and they are not copied to a forked session. Marks made with Waypoints 0.2 do not carry over to 0.4.
 
-The menu of a square and the menu of your messages in the conversation also have **Use again**: it puts the text of that message where the cursor is in the box where you type and moves the keyboard there, so you can change it before you send it. It never sends anything and never deletes what you had written. Attachments are not copied; for a message that had some, the row reads **Use again (without attachments)**. For a command, you get what you typed. It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used, for example while Settings is open. A message with only attachments has no text to use again. If the message cannot be read, a short notice says so.
+The menu of a square and the menu of your messages in the conversation also have **Use again**: it puts the text of that message where the cursor is in the box where you type and moves the keyboard there, so you can change it before you send it. It never sends anything and never deletes what you had written. Attachments are not copied; for a message that had some, the row reads **Use again (without attachments)**. For a command, you get what you typed. It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used. A message with only attachments has no text to use again. If the message cannot be read, a short notice says so.
 
 ### Compaction
 

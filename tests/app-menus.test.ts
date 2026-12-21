@@ -161,7 +161,7 @@ test("menu offers to use a question again", async () => {
   ])
   fake.services.Composer.Text.mockReturnValue("Sample draft")
   await row(fake, "Use again").run(msgID(2), context(msgID(2)))
-  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question"]])
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["\nSample question"]])
   expect(fake.services.Composer.Focus).toHaveBeenCalledTimes(1)
   expect(fake.services.Composer.SetText).not.toHaveBeenCalled()
 })

@@ -1829,6 +1829,8 @@ function trackReplies(ctx, session) {
 }
 
 // src/app/reuse.ts
+var onItsOwnLine = (draft, text) => draft === "" || /\s$/.test(draft) ? text : `
+${text}`;
 function createReuse(ctx, deps) {
   const { feed, session, request, toast, t } = deps;
   const composer = () => ctx.GetService("Composer");
@@ -1850,8 +1852,16 @@ function createReuse(ctx, deps) {
     }
     if (!writable(current.id)) return;
     const box = composer();
-    box.InsertText(message.text);
+    box.InsertText(onItsOwnLine(draftOf(box), message.text));
     box.Focus();
+  }
+  function draftOf(box) {
+    try {
+      const text = box.Text();
+      return typeof text === "string" ? text : "";
+    } catch {
+      return "";
+    }
   }
   return {
     state: (sessionID, id) => guard(

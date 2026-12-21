@@ -101,13 +101,44 @@ test("reuse inserts the message's text at the caret and focuses the composer, ne
   fake.services.Composer.Text.mockReturnValue("Sample draft")
   await reuse.run(SESSION, msgID(1))
   const composer = fake.services.Composer
-  expect(composer.InsertText.mock.calls).toEqual([["Sample question"]])
+  // On its own line after a draft that does not end in a space or a line break.
+  expect(composer.InsertText.mock.calls).toEqual([["\nSample question"]])
   expect(composer.Focus).toHaveBeenCalledTimes(1)
   expect(composer.InsertText.mock.invocationCallOrder[0]!).toBeLessThan(composer.Focus.mock.invocationCallOrder[0]!)
   expect(composer.SetText).not.toHaveBeenCalled()
   expect(toast).not.toHaveBeenCalled()
   // Asked for at the moment, from the session's own server.
   expect(fake.server.paths.at(-1)).toEqual({ server: "local", path: `/api/session/${SESSION}/message/${msgID(1)}` })
+})
+
+test("reuse starts a new line only after a draft that does not already end in white space", async () => {
+  const cases: [draft: unknown, inserted: string][] = [
+    ["", "Sample question"],
+    ["Sample draft", "\nSample question"],
+    ["Sample draft\n", "Sample question"],
+    ["Sample draft ", "Sample question"],
+    ["Sample draft\t", "Sample question"],
+    // A composer that gives no text is taken as empty.
+    [undefined, "Sample question"],
+  ]
+  for (const [draft, inserted] of cases) {
+    const { fake, reuse } = await opened()
+    fake.services.Composer.Text.mockReturnValue(draft)
+    await reuse.run(SESSION, msgID(1))
+    expect(fake.services.Composer.InsertText.mock.calls).toEqual([[inserted]])
+    expect(fake.services.Composer.SetText).not.toHaveBeenCalled()
+  }
+})
+
+test("reuse still inserts the text when the composer cannot tell its draft", async () => {
+  const { fake, reuse, toast } = await opened()
+  fake.services.Composer.Text.mockImplementation(() => {
+    throw new Error("no text")
+  })
+  await reuse.run(SESSION, msgID(1))
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question"]])
+  expect(fake.services.Composer.Focus).toHaveBeenCalledTimes(1)
+  expect(toast).not.toHaveBeenCalled()
 })
 
 test("reuse inserts what the user typed for a command, not its expansion", async () => {

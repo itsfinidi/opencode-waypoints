@@ -1,6 +1,7 @@
-// "Use again": puts the text of one of the user's messages back in the composer, at the caret,
-// for them to edit and send. Never sends, never replaces the draft, never touches attachments,
-// model or agent. The text is read from the server only when it is wanted, and kept nowhere.
+// "Use again": puts the text of one of the user's messages back in the composer, at the caret
+// (on a new line after a draft that does not end in white space), for them to edit and send.
+// Never sends, never replaces the draft, never touches attachments, model or agent. The text is
+// read from the server only when it is wanted, and kept nowhere.
 import type { MessageID } from "../model/types"
 import type { Feed } from "../source/feed"
 import { fetchUserText, safeID, shape, type Request } from "../source/messages"
@@ -29,6 +30,9 @@ export interface ReuseDeps {
   toast: (text: string) => void
   t: (key: string) => string
 }
+
+/** After a draft that does not end in white space, the text starts a line of its own. */
+const onItsOwnLine = (draft: string, text: string) => (draft === "" || /\s$/.test(draft) ? text : `\n${text}`)
 
 export function createReuse(ctx: WindowContext, deps: ReuseDeps): Reuse {
   const { feed, session, request, toast, t } = deps
@@ -59,8 +63,18 @@ export function createReuse(ctx: WindowContext, deps: ReuseDeps): Reuse {
     // The user may have gone to another session, or to Settings, while the server answered.
     if (!writable(current.id)) return
     const box = composer()
-    box.InsertText(message.text)
+    box.InsertText(onItsOwnLine(draftOf(box), message.text))
     box.Focus()
+  }
+
+  /** What is written in the composer now, or "" when it cannot say. Only ever compared, never kept. */
+  function draftOf(box: ReturnType<typeof composer>): string {
+    try {
+      const text: unknown = box.Text()
+      return typeof text === "string" ? text : ""
+    } catch {
+      return ""
+    }
   }
 
   return {

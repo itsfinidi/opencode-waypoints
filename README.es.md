@@ -120,7 +120,7 @@ Haz clic derecho en un cuadrado y elige uno de los cinco colores en **Marcar**. 
 
 Las marcas se guardan por sesión y siguen al mensaje, no a su número. OpenCode Desktop las almacena en este equipo para todas sus ventanas, y no se copian a una sesión bifurcada. Las marcas hechas con Waypoints 0.2 no pasan a la 0.4.
 
-El menú de un cuadrado y el de tus mensajes en la conversación tienen también **Volver a usar**: pone el texto de ese mensaje donde está el cursor en el cuadro donde escribes y lleva allí el teclado, para que lo cambies antes de enviarlo. Nunca envía nada ni borra lo que tenías escrito. Los adjuntos no se copian; si el mensaje los tenía, la fila dice **Volver a usar (sin adjuntos)**. Si era un comando, recibes lo que tecleaste. Solo funciona en la sesión que estás viendo: en el menú de un cuadrado la fila aparece desactivada cuando no se puede usar, por ejemplo con los ajustes abiertos. Un mensaje que solo lleva adjuntos no tiene texto que volver a usar. Si el mensaje no se puede leer, un aviso breve lo dice.
+El menú de un cuadrado y el de tus mensajes en la conversación tienen también **Volver a usar**: pone el texto de ese mensaje donde está el cursor en el cuadro donde escribes y lleva allí el teclado, para que lo cambies antes de enviarlo. Nunca envía nada ni borra lo que tenías escrito. Los adjuntos no se copian; si el mensaje los tenía, la fila dice **Volver a usar (sin adjuntos)**. Si era un comando, recibes lo que tecleaste. Solo funciona en la sesión que estás viendo: en el menú de un cuadrado la fila aparece desactivada cuando no se puede usar. Un mensaje que solo lleva adjuntos no tiene texto que volver a usar. Si el mensaje no se puede leer, un aviso breve lo dice.
 
 ### Compactación
 

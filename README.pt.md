@@ -120,7 +120,7 @@ Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marc
 
 As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop guarda-as neste computador para todas as suas janelas, e não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para a 0.4.
 
-O menu de um quadrado e o das suas mensagens na conversa têm também **Usar de novo**: põe o texto dessa mensagem onde está o cursor, na caixa onde escreve, e passa-lhe o teclado, para que o possa alterar antes de o enviar. Nunca envia nada nem apaga o que já tinha escrito. Os anexos não são copiados; numa mensagem que os tinha, a linha diz **Usar de novo (sem anexos)**. Num comando, recebe o que escreveu. Só funciona na sessão que está a ver: no menu de um quadrado, a linha fica desativada quando não pode ser usada, por exemplo com as configurações abertas. Uma mensagem só com anexos não tem texto para usar de novo. Se a mensagem não puder ser lida, um aviso breve di-lo.
+O menu de um quadrado e o das suas mensagens na conversa têm também **Usar de novo**: põe o texto dessa mensagem onde está o cursor, na caixa onde escreve, e passa-lhe o teclado, para que o possa alterar antes de o enviar. Nunca envia nada nem apaga o que já tinha escrito. Os anexos não são copiados; numa mensagem que os tinha, a linha diz **Usar de novo (sem anexos)**. Num comando, recebe o que escreveu. Só funciona na sessão que está a ver: no menu de um quadrado, a linha fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo. Se a mensagem não puder ser lida, um aviso breve di-lo.
 
 ### Compactação
 

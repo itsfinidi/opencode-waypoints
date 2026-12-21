@@ -116,7 +116,7 @@ test("picking Use again on a square inserts its question at the caret, keeping t
   fake.services.Composer.Text.mockReturnValue("Sample draft")
   fake.services.Menu.OpenAsync.mockResolvedValueOnce("reuse")
   await menuOf(fake, 2)
-  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question"]])
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["\nSample question"]])
   expect(fake.services.Composer.Focus).toHaveBeenCalledTimes(1)
   expect(fake.services.Composer.SetText).not.toHaveBeenCalled()
   expect([...problems().keys()].filter((part) => part.startsWith("rail") || part.startsWith("reuse"))).toEqual([])
