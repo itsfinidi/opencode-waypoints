@@ -126,3 +126,26 @@ export function rule(label: string, width: number, fill: string): string {
   const text = label.length + 1 <= room ? `${label} ` : `${label.slice(0, Math.max(0, room - 1)).trimEnd()} …`.slice(0, room)
   return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`
 }
+
+/** The screen height taken when the renderer gives none that is usable. */
+const SCREEN_ROWS = 24
+/** The size assumed until the grid's own box has been laid out: 40 columns, the screen less 4 rows. */
+const ASSUMED_WIDTH = 40
+const ASSUMED_SPARE_ROWS = 4
+/**
+ * Rows of the screen below the grid it may not count on: the sidebar's footer (2.6.6: a blank row,
+ * the folder, a blank row) less the spare row `gridLayout` keeps. Measured at 160×45 and 160×24.
+ */
+const FOOTER_ROWS = 2
+
+/**
+ * The columns and rows `gridLayout` gets. The grid's own box gives its width and the row it starts
+ * on (`top`, 0-based on screen); its height is only its content, so the rows are what is left of the
+ * `screen` below `top`, above the sidebar's footer. A top off the screen is clamped to it.
+ */
+export function gridSize(screen: number, box: { width: number; top: number } | undefined): { width: number; rows: number } {
+  const height = whole(screen) > 0 && Number.isFinite(screen) ? whole(screen) : SCREEN_ROWS
+  if (box === undefined) return { width: ASSUMED_WIDTH, rows: height - ASSUMED_SPARE_ROWS }
+  const top = Math.min(height, whole(box.top))
+  return { width: whole(box.width), rows: Math.max(0, height - top - FOOTER_ROWS) }
+}

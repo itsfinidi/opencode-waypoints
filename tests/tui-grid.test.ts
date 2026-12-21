@@ -3,7 +3,7 @@ import { buildModel } from "../src/model/build"
 import type { Marks } from "../src/model/marks"
 import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
 import { MIN_SLOTS } from "../src/model/window"
-import { cellWidth, focusOf, gridLayout, gridRows, rule, type GridCell, type GridLine } from "../src/tui/grid"
+import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, type GridCell, type GridLine } from "../src/tui/grid"
 
 const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
 /** Noon of a local day of December 2026: a day line falls where `day` changes. */
@@ -183,5 +183,40 @@ describe("rule", () => {
     expect(rule("Context compacted automatically", 12, "─")).toBe("── Context …")
     expect(rule("Today", 0, "╌")).toBe("")
     expect(rule("Today", Number.NaN, "╌")).toBe("")
+  })
+})
+
+describe("gridSize", () => {
+  test("measured: the rows from the grid's top down to the sidebar's footer", () => {
+    // Seen in the terminal (2.6.6): at 160×45 the grid starts on row 8 (0-based) and 35 rows fill it
+    // exactly with gridLayout's spare row; at 160×24, 14.
+    expect(gridSize(45, { width: 37, top: 8 })).toEqual({ width: 37, rows: 35 })
+    expect(gridSize(24, { width: 37, top: 8 })).toEqual({ width: 37, rows: 14 })
+    expect(gridLayout(38, gridSize(45, { width: 38, top: 8 }).rows, 230).slots).toBeGreaterThanOrEqual(230)
+  })
+
+  test("content growing above the grid takes its rows", () => {
+    expect(gridSize(45, { width: 37, top: 13 })).toEqual({ width: 37, rows: 30 })
+    expect(gridSize(45, { width: 37, top: 3 })).toEqual({ width: 37, rows: 40 })
+  })
+
+  test("not measured yet: 40 columns and the screen less 4 rows", () => {
+    expect(gridSize(45, undefined)).toEqual({ width: 40, rows: 41 })
+  })
+
+  test("a screen height that is not a number is 24 rows", () => {
+    for (const screen of [Number.NaN, 0, -3, Number.POSITIVE_INFINITY]) {
+      expect(gridSize(screen, undefined), String(screen)).toEqual({ width: 40, rows: 20 })
+      expect(gridSize(screen, { width: 37, top: 8 }), String(screen)).toEqual({ width: 37, rows: 14 })
+    }
+  })
+
+  test("a top off the screen is clamped, and rows never go below 0", () => {
+    // Scrolled up past the top: as if at the top.
+    expect(gridSize(45, { width: 37, top: -6 })).toEqual({ width: 37, rows: 43 })
+    expect(gridSize(24, { width: 37, top: 30 })).toEqual({ width: 37, rows: 0 })
+    expect(gridSize(24, { width: 37, top: 23 })).toEqual({ width: 37, rows: 0 })
+    expect(gridSize(24, { width: 37, top: Number.NaN })).toEqual({ width: 37, rows: 22 })
+    expect(gridSize(45.7, { width: 37.9, top: 8.4 })).toEqual({ width: 37, rows: 35 })
   })
 })

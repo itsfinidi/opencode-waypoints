@@ -489,13 +489,20 @@ function rule(label2, width, fill) {
   const text = label2.length + 1 <= room ? `${label2} ` : `${label2.slice(0, Math.max(0, room - 1)).trimEnd()} …`.slice(0, room);
   return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`;
 }
+var SCREEN_ROWS = 24;
+var ASSUMED_WIDTH = 40;
+var ASSUMED_SPARE_ROWS = 4;
+var FOOTER_ROWS = 2;
+function gridSize(screen, box) {
+  const height = whole2(screen) > 0 && Number.isFinite(screen) ? whole2(screen) : SCREEN_ROWS;
+  if (box === void 0) return { width: ASSUMED_WIDTH, rows: height - ASSUMED_SPARE_ROWS };
+  const top = Math.min(height, whole2(box.top));
+  return { width: whole2(box.width), rows: Math.max(0, height - top - FOOTER_ROWS) };
+}
 
 // src/tui/GridView.tsx
 var LEFT = 0;
 var RIGHT = 2;
-var WIDTH = 40;
-var SPARE_ROWS = 4;
-var FOOTER_ROWS = 2;
 function Grid(props) {
   const app = props.app;
   const theme = () => app.context.theme;
@@ -516,6 +523,40 @@ function Grid(props) {
   const resized = () => measure(node);
   guard("tui.grid.size", () => app.context.renderer.on("resize", resized), void 0);
   onCleanup(() => guard("tui.grid.size", () => app.context.renderer.off("resize", resized), void 0));
+  let scheduled = false;
+  let gone = false;
+  const afterPaint = () => {
+    if (scheduled || gone) return;
+    scheduled = true;
+    setTimeout(
+      () => guard(
+        "tui.grid.size",
+        () => {
+          scheduled = false;
+          if (!gone) measure(node);
+        },
+        void 0
+      )
+    );
+  };
+  const attach = (value) => guard(
+    "tui.grid.size",
+    () => {
+      node = value;
+      value.onLifecyclePass = () => guard("tui.grid.size", afterPaint, void 0);
+      onCleanup(
+        () => guard(
+          "tui.grid.size",
+          () => {
+            gone = true;
+            value.onLifecyclePass = null;
+          },
+          void 0
+        )
+      );
+    },
+    void 0
+  );
   createEffect(() => {
     const sessionID = props.sessionID;
     guard("tui.grid.feed", () => app.openFeed(sessionID), void 0);
@@ -528,13 +569,7 @@ function Grid(props) {
   };
   const marks = () => app.state.marks(props.sessionID);
   const onlyMarked = () => app.state.onlyMarked();
-  const size = createMemo(() => {
-    const measured = box();
-    const height = Number.isFinite(screen()) && screen() > 0 ? screen() : 24;
-    if (measured === void 0) return { width: WIDTH, rows: height - SPARE_ROWS };
-    const top = Math.max(0, Math.min(height, measured.top));
-    return { width: measured.width, rows: height - top - FOOTER_ROWS };
-  });
+  const size = createMemo(() => guard("tui.grid.size", () => gridSize(screen(), box()), gridSize(Number.NaN, void 0)));
   createEffect(() => {
     const current = size();
     guard("tui.grid.size", () => app.measured(current), void 0);
@@ -589,9 +624,7 @@ function Grid(props) {
       <box
     flexDirection="column"
     flexShrink={0}
-    ref={(value) => {
-      node = value;
-    }}
+    ref={attach}
     onSizeChange={function() {
       measure(this);
     }}

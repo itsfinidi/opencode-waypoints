@@ -11,7 +11,7 @@ import type { MessageID } from "../model/types"
 import type { FeedState } from "../source/feed"
 import { compactionHelp, dayHelp, type Texts } from "../view/texts"
 import { MARK_HEX } from "../view/colors"
-import { cellWidth, focusOf, gridLayout, gridRows, rule, type GridCell, type GridLine } from "./grid"
+import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, type GridCell, type GridLine } from "./grid"
 import type { Jumper } from "./jump"
 import type { TuiState } from "./state"
 
@@ -35,14 +35,6 @@ export interface GridApp {
  */
 const LEFT = 0
 const RIGHT = 2
-/** The size assumed until the grid's own box has been laid out: 40 columns, the screen less 4 rows. */
-const WIDTH = 40
-const SPARE_ROWS = 4
-/**
- * Rows of the screen below the grid it may not count on: the sidebar's footer (2.6.6: a blank row,
- * the folder, a blank row) less the spare row `gridLayout` keeps. Measured at 160×45 and 160×24.
- */
-const FOOTER_ROWS = 2
 
 export function Grid(props: { sessionID: string; app: GridApp }) {
   const app = props.app
@@ -67,6 +59,49 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
   const resized = () => measure(node)
   guard("tui.grid.size", () => app.context.renderer.on("resize", resized), undefined)
   onCleanup(() => guard("tui.grid.size", () => app.context.renderer.off("resize", resized), undefined))
+  /**
+   * The grid's own box. `onSizeChange` fires only when its size changes; when a section above it in
+   * the sidebar grows or shrinks, the box only moves. The terminal's native scene (2.6.6) refuses a
+   * "layout-changed" listener on a box ("Native scene does not support layout-changed hooks"), so the
+   * box uses its own lifecycle pass, which the scene runs at every paint, before that paint's layout:
+   * the pass only asks for one measurement right after the paint, when the box is where it was drawn.
+   * The signals change only when the box has moved, which paints once more and then settles.
+   */
+  let scheduled = false
+  let gone = false
+  const afterPaint = () => {
+    if (scheduled || gone) return
+    scheduled = true
+    setTimeout(() =>
+      guard(
+        "tui.grid.size",
+        () => {
+          scheduled = false
+          if (!gone) measure(node)
+        },
+        undefined,
+      ),
+    )
+  }
+  const attach = (value: BoxRenderable) =>
+    guard(
+      "tui.grid.size",
+      () => {
+        node = value
+        value.onLifecyclePass = () => guard("tui.grid.size", afterPaint, undefined)
+        onCleanup(() =>
+          guard(
+            "tui.grid.size",
+            () => {
+              gone = true
+              value.onLifecyclePass = null
+            },
+            undefined,
+          ),
+        )
+      },
+      undefined,
+    )
 
   createEffect(() => {
     const sessionID = props.sessionID
@@ -83,13 +118,7 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
   const onlyMarked = () => app.state.onlyMarked()
 
   /** Columns and rows the grid has: measured once laid out, assumed before. */
-  const size = createMemo(() => {
-    const measured = box()
-    const height = Number.isFinite(screen()) && screen() > 0 ? screen() : 24
-    if (measured === undefined) return { width: WIDTH, rows: height - SPARE_ROWS }
-    const top = Math.max(0, Math.min(height, measured.top))
-    return { width: measured.width, rows: height - top - FOOTER_ROWS }
-  })
+  const size = createMemo(() => guard("tui.grid.size", () => gridSize(screen(), box()), gridSize(Number.NaN, undefined)))
   createEffect(() => {
     const current = size()
     guard("tui.grid.size", () => app.measured(current), undefined)
@@ -156,9 +185,7 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
       <box
         flexDirection="column"
         flexShrink={0}
-        ref={(value: BoxRenderable) => {
-          node = value
-        }}
+        ref={attach}
         onSizeChange={function (this: BoxRenderable) {
           measure(this)
         }}
