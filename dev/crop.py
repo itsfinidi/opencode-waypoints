@@ -93,6 +93,8 @@ def busy(argv):
     image = Image.open(argv[0]).convert("RGB")
     x, y, w, h = (float(value) * k for value in argv[1:5])
     box = (max(0, int(x)), max(0, int(y)), min(image.width, int(round(x + w))), min(image.height, int(round(y + h))))
+    if box[2] <= box[0] or box[3] <= box[1]:
+        sys.exit(f"--busy: empty rectangle {argv[1:5]} in a {image.width}x{image.height} image")
     piece = image.crop(box)
     common = max(piece.getcolors(piece.width * piece.height))[1]
     plain = Image.new("RGB", piece.size, common)

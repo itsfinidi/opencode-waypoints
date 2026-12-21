@@ -24,7 +24,7 @@ export async function startCompositor(profile, { size = SIZE, scale = 1, name = 
   let bus = ""
   try {
     for (let i = 0; i < 300; i++) {
-      if (child.exitCode !== null) throw new Error(`gnome-shell exited (${child.exitCode}); see ${join(profile.root, "logs/compositor.log")}`)
+      if (child.exitCode !== null) throw new Error(`gnome-shell exited (${child.exitCode}); see ${join(profile.root, "logs", `${name ? `compositor-${name}` : "compositor"}.log`)}`)
       if (!bus && existsSync(busFile)) bus = readFileSync(busFile, "utf8")
       if (bus && existsSync(socket) && (await screenshotReady(profile, bus))) {
         const env = { WAYLAND_DISPLAY: display, DBUS_SESSION_BUS_ADDRESS: bus, XDG_SESSION_TYPE: "wayland" }

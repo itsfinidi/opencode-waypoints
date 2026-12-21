@@ -34,7 +34,7 @@
 // by the fake model provider. The profile is always closed and deleted, and the real OpenCode
 // profile is compared before and after.
 import { execFile } from "node:child_process"
-import { copyFileSync, mkdirSync } from "node:fs"
+import { copyFileSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
@@ -375,8 +375,21 @@ async function scheme(c, name) {
   }
 }
 
-/** A real pointer over the middle of `rect` (window points; the screen is 32 points lower: gnome-shell's top bar) for `seconds`. */
-const hover = (c, rect, seconds) => c.tool("input.py", "hover", Math.round(rect[0] + rect[2] / 2), Math.round(rect[1] + rect[3] / 2 + 32), seconds)
+/**
+ * A real pointer over the middle of `rect` (window points; the screen is 32 points lower:
+ * gnome-shell's top bar) for `seconds`, while the caller looks at the window. The promise never
+ * rejects, so a fast failure of input.py is not left unhandled: it resolves to the error, and
+ * `hovered` throws it once the caller is done.
+ */
+const hover = (c, rect, seconds) =>
+  c.tool("input.py", "hover", Math.round(rect[0] + rect[2] / 2), Math.round(rect[1] + rect[3] / 2 + 32), seconds).then(
+    () => null,
+    (error) => error,
+  )
+async function hovered(hovering) {
+  const error = await hovering
+  if (error) throw new Error(`the pointer could not hover: ${error.message}`)
+}
 
 /**
  * Both heroes start the same way: a launch in English to pick the colour scheme by its English
@@ -446,7 +459,7 @@ async function preview(c, sessionId, dir, files) {
     const shadow = [box[0] - 6, box[1] - 4, box[2] + 12, box[3] + 12]
     files["preview.png"] = await framed(c, path, all, sessionId, [shadow, stripRect(s)], "center", join(dir, "preview.png"))
   } finally {
-    await hovering
+    await hovered(hovering)
   }
   await c.tool("input.py", "move", ...c.compositor.focus)
   await sleep(800)
@@ -556,7 +569,8 @@ async function days(c, language, sessions, dir, files) {
     const bar = shown.all.find((each) => each.key === "scroll-bar" && each.path.includes(`scroll-${sid}`) && each.rect[2] > 0)?.rect
     const right = Math.min(s.column[0], bar ? bar[0] : s.column[0])
     const under = [shown.tip[0] - 4, shown.tip[1] - 4, Math.max(0, Math.min(shown.tip[2] + 8, right - (shown.tip[0] - 4))), shown.tip[3] + 8]
-    const inked = await busy(c, shown.before, under)
+    // Nothing left of the bar to check (the help sits over the bar alone): nothing covered.
+    const inked = under[2] > 0 && under[3] > 0 ? await busy(c, shown.before, under) : 0
     const covered = inked ? conversationLines(shown.all).filter((each) => each.rect[0] + each.rect[2] < s.column[0] && overlaps(each.rect, under)) : []
     if (inked && !covered.length) covered.push({ key: "drawing", text: `${inked} pixels`, rect: under })
     let placed
@@ -593,7 +607,7 @@ async function showHelp(c, day) {
     }
     return undefined
   } finally {
-    await hovering
+    await hovered(hovering)
     await c.tool("input.py", "move", ...c.compositor.focus)
     await sleep(500)
   }
@@ -641,12 +655,27 @@ async function readLabels(c) {
  * One disposable profile: the demo and two-day sessions in `language`, the app in that language,
  * the heroes in a wide window and the feature pictures in a narrow one (two compositors, one
  * after the other, both at scale 2); then, with `labels`, the app's words in every language. Each
- * language gets its own profile, so the app shows no tab of another language.
+ * language gets its own profile, so the app shows no tab of another language. The pictures go to
+ * a folder next to <lang>/ that replaces it only once the whole language succeeded, the profile's
+ * own checks included: a language that fails part way leaves its old pictures untouched.
  */
 async function run(language, opts, report, labels) {
-  const dir = join(opts.out, language)
+  const final = join(opts.out, language)
+  const dir = join(opts.out, `.${language}.partial`)
+  rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   const files = (report.files[language] = {})
+  try {
+    await take(language, opts, report, labels, dir, files)
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true })
+    throw error
+  }
+  rmSync(final, { recursive: true, force: true })
+  renameSync(dir, final)
+}
+
+async function take(language, opts, report, labels, dir, files) {
   await inProfile(
     async (profile) => {
       const mock = await startMock(profile.ports.mock)
@@ -731,6 +760,13 @@ async function main() {
     } catch (error) {
       console.error(`${language}: ERROR ${error.message}`)
       failed.push(language)
+      // A profile that could not be kept apart (made, deleted, or the real profile changed): no
+      // further profile starts. A scene that failed lets the next language run.
+      if (error?.profileCheck) {
+        const rest = opts.only.slice(index + 1)
+        console.error(`stopping: the profile check failed${rest.length ? `; not run: ${rest.join(", ")}` : ""}`)
+        break
+      }
     }
   }
   // The guides' limits: a picture over them is written, and reported.

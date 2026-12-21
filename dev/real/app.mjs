@@ -81,15 +81,27 @@ function held(root) {
 
 const SIGNALS = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 }
 
+/** Marks an error as one about keeping the profile apart from the real one. */
+function profileCheck(error) {
+  const tagged = error instanceof Error ? error : new Error(String(error))
+  tagged.profileCheck = true
+  return tagged
+}
+
 /**
  * Runs `body(profile, untilStopped)` in a new disposable profile. However the run ends (the body returns
  * or throws, an error escapes it, or SIGINT, SIGTERM or SIGHUP arrives), the profile is closed and
  * deleted and the real profile is compared with a snapshot taken before the profile existed.
  * `untilStopped(file)` waits for a signal or for `file` to appear; a signal while waiting is a normal stop.
+ * An error about keeping the profile apart (it could not be made or deleted, or the real profile
+ * changed) carries `profileCheck: true`, so a caller running several profiles can stop at once.
  */
 export async function inProfile(body, { keep = false } = {}) {
-  const before = await snapshotRealHome()
+  const before = await snapshotRealHome().catch((caught) => {
+    throw profileCheck(caught)
+  })
   const creating = createProfile()
+  let creationFailed = false
   let profile = null
   let waiting = false
   let signalled = null
@@ -100,21 +112,26 @@ export async function inProfile(body, { keep = false } = {}) {
 
   async function finish(error) {
     const problems = error ? [error] : []
+    // What went wrong keeping the profile apart, as opposed to what went wrong in the body.
+    const apart = []
     profile ??= await creating.catch(() => null) // a profile that failed to build has removed itself
     try {
       await profile?.close({ keep })
     } catch (caught) {
-      problems.push(caught)
+      apart.push(caught)
     }
     if (profile && keep) console.log(`profile stopped and kept for inspection: ${profile.root} (delete it with rm -rf when done)`)
-    else if (profile && existsSync(profile.root)) problems.push(new Error(`Profile still there: ${profile.root}`))
+    else if (profile && existsSync(profile.root)) apart.push(new Error(`Profile still there: ${profile.root}`))
     else if (profile) console.log(`profile closed and removed: ${profile.root}`)
     try {
       await assertRealHomeUnchanged(before)
     } catch (caught) {
-      problems.push(caught)
+      apart.push(caught)
     }
-    if (problems.length) throw new Error(problems.map((problem) => problem?.message ?? String(problem)).join("\n"))
+    problems.push(...apart)
+    if (!problems.length) return
+    const thrown = new Error(problems.map((problem) => problem?.message ?? String(problem)).join("\n"))
+    throw apart.length || creationFailed ? profileCheck(thrown) : thrown
   }
 
   const onSignal = (signal) => {
@@ -147,7 +164,10 @@ export async function inProfile(body, { keep = false } = {}) {
   process.on("unhandledRejection", onCrash)
   let error = null
   try {
-    profile = await creating
+    profile = await creating.catch((caught) => {
+      creationFailed = true
+      throw caught
+    })
     await body(profile, untilStopped)
   } catch (caught) {
     error = caught
