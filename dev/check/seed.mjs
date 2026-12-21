@@ -3,6 +3,7 @@
 // `seed(api, profile, { names, big })` seeds them in parallel and returns their ids by name.
 import { writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { demo } from "../demo.mjs"
 import { CLI } from "../real/profile.mjs"
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -61,6 +62,17 @@ export async function seed(api, profile, { names = DESKTOP_SEEDS, big = false } 
         await many(sessions.thirty, 1, 15, (i) => `thirty ${i}`)
         await compact(sessions.thirty)
         await many(sessions.thirty, 16, 30, (i) => `thirty ${i}`)
+      }),
+    // dev/demo.mjs's English sample: replies in markdown (inline code, lists), and a compaction
+    // after 5 whose summary is the fake provider's long one. The terminal lays these out after its
+    // store has the pages, unlike the one-line replies above (T15).
+    markdown: () =>
+      timed("markdown (10, compaction after 5)", async () => {
+        sessions.markdown = (await create(demo.en.title)).id
+        for (const [index, [question]] of demo.en.turns.entries()) {
+          await prompt(sessions.markdown, question)
+          if (index === 4) await compact(sessions.markdown)
+        }
       }),
     pending: () =>
       timed("pending (5)", async () => {

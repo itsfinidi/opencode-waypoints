@@ -32,6 +32,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { promisify } from "node:util"
 import { apiClient } from "./check.mjs"
 import { seed } from "./check/seed.mjs"
+import { demo } from "./demo.mjs"
 import { serve as serveRegistry } from "./local-registry.mjs"
 import { start as startMock } from "./mock-provider.mjs"
 import { inProfile } from "./real/app.mjs"
@@ -704,6 +705,43 @@ const STEPS = [
       return { status: "PASS", detail: `"${diagnose}" and "${toggle}", no "${c.texts.en["tui.command.toggle"]}"` }
     },
   },
+  {
+    id: "T15",
+    title: "first jump",
+    run: async (c) => {
+      // The first jump in a terminal just opened: its store gets the session's pages then, and the
+      // terminal lays out markdown replies and the compaction summary after that. Seen in 0.6.0 at
+      // 517042e: each of these four landed on the wrong message, silently (question 1, or inside the
+      // summary). Each case gets a fresh terminal and one jump; the screen is read once it has been
+      // quiet, at least SETTLED_AFTER ms after the jump.
+      const SETTLED_AFTER = 3000
+      const { turns } = demo.en
+      const cases = [["click", 4], ["click", 7], ["wp", 9], ["click", 2]]
+      const results = []
+      const wrong = []
+      for (let round = 1; round <= 3; round++) {
+        for (const [how, n] of cases) {
+          await c.term.open("markdown", { fresh: true, ready: /Waypoints · 10\b/ })
+          const want = atTop(turns[n - 1][0].slice(0, 24))
+          const started = Date.now()
+          const first = how === "click" ? await clickSquare(c, n, want, { timeout: SETTLED_AFTER }) : await slashJump(c, n, want, SETTLED_AFTER)
+          const rest = SETTLED_AFTER - (Date.now() - started)
+          if (rest > 0) await sleep(rest)
+          const screen = await c.term.screen()
+          const name = `t15-r${round}-${how}-${n}`
+          const right = want.test(screen.text)
+          if (!right) {
+            await c.term.dump(name, `T15: round ${round}, first ${how} on ${n}, WRONG`)
+            const top = screen.lines.slice(1, 6).map((line) => line.slice(0, 60).trim()).find((line) => /^┃\s+\S/.test(line))
+            wrong.push(`r${round} ${how} ${n} → ${top ? `"${top.slice(0, 40)}"` : "no question at the top"}`)
+          } else if (round === 1) await c.term.dump(name, `T15: round ${round}, first ${how} on ${n}`)
+          results.push(`${how === "wp" ? "/wp" : "click"} ${n}: ${right ? (first === null ? "late" : `${first.toFixed(2)} s`) : "WRONG"}`)
+        }
+      }
+      expect(wrong.length === 0, `${wrong.length} of 12 first jumps landed wrong: ${wrong.join("; ")}`)
+      return { status: "PASS", detail: `12 of 12 first jumps right (time until the target first showed at the top): ${results.join(", ")}` }
+    },
+  },
 ]
 
 const FINAL = {
@@ -890,8 +928,8 @@ async function main() {
               return
             }
             console.log("seeding…")
-            c.sessions = await seed(c.api, profile, { names: ["long", "thirty", "attachments", "subagent", "yesterday", "pending"] })
-            c.ids = await idsOf(c, ["long", "thirty", "attachments", "parent", "child", "yesterday"])
+            c.sessions = await seed(c.api, profile, { names: ["long", "thirty", "attachments", "subagent", "yesterday", "pending", "markdown"] })
+            c.ids = await idsOf(c, ["long", "thirty", "attachments", "parent", "child", "yesterday", "markdown"])
             c.pkg = packageFolder(c)
             await configure(c, "cli.json")
             await runSteps([...STEPS, FINAL], c, opts, results)
