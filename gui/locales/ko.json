@@ -63,5 +63,6 @@
   "tui.jump.unknown": "메시지 {{number}}번이 없습니다.",
   "tui.loading": "Waypoints · …",
   "tui.mark.title": "메시지 {{number}}",
-  "tui.title": "Waypoints"
+  "tui.title": "Waypoints",
+  "tui.unavailable": "Waypoints는 이 터미널에서 실행할 수 없습니다. 이유는 {{command}}에서 확인하세요."
 }

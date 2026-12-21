@@ -63,5 +63,6 @@
   "tui.jump.unknown": "There is no message {{number}}.",
   "tui.loading": "Waypoints · …",
   "tui.mark.title": "Message {{number}}",
-  "tui.title": "Waypoints"
+  "tui.title": "Waypoints",
+  "tui.unavailable": "Waypoints can't run in this terminal. {{command}} says why."
 }

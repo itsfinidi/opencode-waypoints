@@ -160,6 +160,16 @@ function describe(error) {
   }
 }
 
+// src/tui/commands.ts
+async function whenLive(live, name, run, unavailable) {
+  const part = guard(name, live, void 0);
+  if (part === void 0) {
+    guard(name, unavailable, void 0);
+    return;
+  }
+  await guard(name, async () => void await run(part), Promise.resolve());
+}
+
 // src/model/marks.ts
 var MARK_COLORS = ["red", "orange", "green", "blue", "purple"];
 function setMark(marks, id, color) {
@@ -955,7 +965,8 @@ var en = {
   "tui.jump.unknown": "There is no message {{number}}.",
   "tui.jump.timeline": "Waypoints can't go to message {{number}} directly. Pick it in Jump to message.",
   "tui.mark.title": "Message {{number}}",
-  "tui.diagnose.missing": "This terminal lacks {{what}}. Waypoints needs OpenCode 2.6.6 or later."
+  "tui.diagnose.missing": "This terminal lacks {{what}}. Waypoints needs OpenCode 2.6.6 or later.",
+  "tui.unavailable": "Waypoints can't run in this terminal. {{command}} says why."
 };
 var es = {
   "rail.label": "Tus mensajes",
@@ -1022,7 +1033,8 @@ var es = {
   "tui.jump.unknown": "No existe el mensaje {{number}}.",
   "tui.jump.timeline": "Waypoints no puede ir directamente al mensaje {{number}}. Elígelo en Jump to message.",
   "tui.mark.title": "Mensaje {{number}}",
-  "tui.diagnose.missing": "A esta terminal le falta lo siguiente: {{what}}. Waypoints necesita OpenCode 2.6.6 o posterior."
+  "tui.diagnose.missing": "A esta terminal le falta lo siguiente: {{what}}. Waypoints necesita OpenCode 2.6.6 o posterior.",
+  "tui.unavailable": "Waypoints no puede funcionar en esta terminal. {{command}} explica por qué."
 };
 var fr = {
   "rail.label": "Vos messages",
@@ -1089,7 +1101,8 @@ var fr = {
   "tui.jump.unknown": "Il n’y a pas de message {{number}}.",
   "tui.jump.timeline": "Waypoints ne peut pas aller directement au message {{number}}. Choisissez-le dans Jump to message.",
   "tui.mark.title": "Message {{number}}",
-  "tui.diagnose.missing": "Il manque {{what}} à ce terminal. Waypoints nécessite OpenCode 2.6.6 ou une version ultérieure."
+  "tui.diagnose.missing": "Il manque {{what}} à ce terminal. Waypoints nécessite OpenCode 2.6.6 ou une version ultérieure.",
+  "tui.unavailable": "Waypoints ne peut pas fonctionner dans ce terminal. {{command}} indique pourquoi."
 };
 var de = {
   "rail.label": "Deine Nachrichten",
@@ -1156,7 +1169,8 @@ var de = {
   "tui.jump.unknown": "Es gibt keine Nachricht {{number}}.",
   "tui.jump.timeline": "Waypoints kann nicht direkt zu Nachricht {{number}} springen. Wähle sie in Jump to message aus.",
   "tui.mark.title": "Nachricht {{number}}",
-  "tui.diagnose.missing": "Diesem Terminal fehlt Folgendes: {{what}}. Waypoints braucht OpenCode 2.6.6 oder neuer."
+  "tui.diagnose.missing": "Diesem Terminal fehlt Folgendes: {{what}}. Waypoints braucht OpenCode 2.6.6 oder neuer.",
+  "tui.unavailable": "Waypoints kann in diesem Terminal nicht laufen. {{command}} zeigt, warum."
 };
 var it = {
   "rail.label": "I tuoi messaggi",
@@ -1223,7 +1237,8 @@ var it = {
   "tui.jump.unknown": "Il messaggio {{number}} non esiste.",
   "tui.jump.timeline": "Waypoints non può andare direttamente al messaggio {{number}}. Sceglilo in Jump to message.",
   "tui.mark.title": "Messaggio {{number}}",
-  "tui.diagnose.missing": "Questo terminale non ha {{what}}. Waypoints richiede OpenCode 2.6.6 o successivo."
+  "tui.diagnose.missing": "Questo terminale non ha {{what}}. Waypoints richiede OpenCode 2.6.6 o successivo.",
+  "tui.unavailable": "Waypoints non può funzionare in questo terminale. {{command}} spiega perché."
 };
 var br = {
   "rail.label": "Suas mensagens",
@@ -1290,7 +1305,8 @@ var br = {
   "tui.jump.unknown": "Não existe a mensagem {{number}}.",
   "tui.jump.timeline": "O Waypoints não consegue ir direto para a mensagem {{number}}. Escolha-a em Jump to message.",
   "tui.mark.title": "Mensagem {{number}}",
-  "tui.diagnose.missing": "Este terminal não tem {{what}}. O Waypoints precisa do OpenCode 2.6.6 ou posterior."
+  "tui.diagnose.missing": "Este terminal não tem {{what}}. O Waypoints precisa do OpenCode 2.6.6 ou posterior.",
+  "tui.unavailable": "O Waypoints não consegue funcionar neste terminal. {{command}} explica o motivo."
 };
 var zh = {
   "rail.label": "你的消息",
@@ -1357,7 +1373,8 @@ var zh = {
   "tui.jump.unknown": "没有编号为 {{number}} 的消息。",
   "tui.jump.timeline": "Waypoints 无法直接跳转到消息 {{number}}，请在 Jump to message 中选择该消息。",
   "tui.mark.title": "消息 {{number}}",
-  "tui.diagnose.missing": "此终端缺少 {{what}}。Waypoints 需要 OpenCode 2.6.6 或更高版本。"
+  "tui.diagnose.missing": "此终端缺少 {{what}}。Waypoints 需要 OpenCode 2.6.6 或更高版本。",
+  "tui.unavailable": "Waypoints 无法在此终端中运行。{{command}} 会说明原因。"
 };
 var ja = {
   "rail.label": "あなたのメッセージ",
@@ -1424,7 +1441,8 @@ var ja = {
   "tui.jump.unknown": "メッセージ {{number}} はありません。",
   "tui.jump.timeline": "Waypoints はメッセージ {{number}} に直接移動できません。Jump to message で選んでください。",
   "tui.mark.title": "メッセージ {{number}}",
-  "tui.diagnose.missing": "このターミナルには {{what}} がありません。Waypoints には OpenCode 2.6.6 以降が必要です。"
+  "tui.diagnose.missing": "このターミナルには {{what}} がありません。Waypoints には OpenCode 2.6.6 以降が必要です。",
+  "tui.unavailable": "Waypoints はこのターミナルでは動作できません。理由は {{command}} で確認できます。"
 };
 var ko = {
   "rail.label": "내 메시지",
@@ -1491,7 +1509,8 @@ var ko = {
   "tui.jump.unknown": "메시지 {{number}}번이 없습니다.",
   "tui.jump.timeline": "Waypoints는 메시지 {{number}}번으로 바로 이동할 수 없습니다. Jump to message에서 선택하세요.",
   "tui.mark.title": "메시지 {{number}}",
-  "tui.diagnose.missing": "이 터미널에는 {{what}}이(가) 없습니다. Waypoints를 쓰려면 OpenCode 2.6.6 이상이 필요합니다."
+  "tui.diagnose.missing": "이 터미널에는 {{what}}이(가) 없습니다. Waypoints를 쓰려면 OpenCode 2.6.6 이상이 필요합니다.",
+  "tui.unavailable": "Waypoints는 이 터미널에서 실행할 수 없습니다. 이유는 {{command}}에서 확인하세요."
 };
 var messages = { en, es, fr, de, it, br, zh, ja, ko };
 
@@ -2101,7 +2120,8 @@ function setup(context) {
     if (target === void 0) return void toast(texts.t("tui.jump.unknown", { number: text.trim().slice(0, 12) }));
     await fn(sessionID, target.id, target.number);
   };
-  const enabled = () => live !== void 0;
+  const unavailable = () => toast(texts.t("tui.unavailable", { command: texts.t("command.diagnose") }));
+  const command = (name, run) => (...args) => guardAsync(name, () => whenLive(() => live, name, (part) => run(part, ...args), unavailable));
   context.keymap.layer(() => ({
     mode: "global",
     commands: [
@@ -2111,8 +2131,7 @@ function setup(context) {
         group: GROUP,
         palette: true,
         slash: { name: "wp", arguments: true },
-        enabled,
-        run: (input) => guardAsync("tui.command.jump", () => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => live?.jumper.jump(sessionID, id, number)))
+        run: command("tui.command.jump", (part, input) => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => part.jumper.jump(sessionID, id, number)))
       },
       {
         id: "waypoints.mark",
@@ -2120,18 +2139,16 @@ function setup(context) {
         group: GROUP,
         palette: true,
         slash: { name: "wp-mark", arguments: true },
-        enabled,
-        run: (input) => guardAsync("tui.command.mark", () => withList(input, texts.t("tui.command.mark"), (sessionID, id) => live?.openMark(sessionID, id)))
+        run: command("tui.command.mark", (part, input) => withList(input, texts.t("tui.command.mark"), (sessionID, id) => part.openMark(sessionID, id)))
       },
       {
         id: "waypoints.back",
         title: texts.t("tui.command.back"),
         group: GROUP,
         palette: true,
-        enabled,
-        run: () => guardAsync("tui.command.back", () => {
-          const sessionID = live?.routed();
-          if (sessionID !== void 0 && live?.shown() !== void 0) return live.jumper.back(sessionID);
+        run: command("tui.command.back", (part) => {
+          const sessionID = part.routed();
+          if (sessionID !== void 0 && part.shown() !== void 0) return part.jumper.back(sessionID);
         })
       },
       {
@@ -2139,8 +2156,7 @@ function setup(context) {
         title: texts.t("tui.command.toggle"),
         group: GROUP,
         palette: true,
-        enabled,
-        run: () => guardAsync("tui.command.toggle", () => live?.state.toggleGrid())
+        run: command("tui.command.toggle", (part) => part.state.toggleGrid())
       },
       { id: "waypoints.diagnose", title: texts.t("command.diagnose"), group: GROUP, palette: true, run: () => diagnose() }
     ]

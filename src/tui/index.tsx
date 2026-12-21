@@ -11,6 +11,7 @@ import type { MessageID } from "../model/types"
 import { SAFE_ID } from "../source/messages"
 import type { FeedState } from "../source/feed"
 import type { Texts } from "../view/texts"
+import { whenLive } from "./commands"
 import { diagnoseLines } from "./dialogs"
 import { Grid, type GridApp } from "./GridView"
 import { createJumper, morePages, targetOf, type Jumper, type StoreMessage } from "./jump"
@@ -96,7 +97,10 @@ function setup(context: Context): () => void {
     await fn(sessionID, target.id, target.number)
   }
 
-  const enabled = () => live !== undefined
+  // Enabled whenever the plugin is loaded: when the part can't run, a command only says so (commands.ts).
+  const unavailable = () => toast(texts.t("tui.unavailable", { command: texts.t("command.diagnose") }))
+  const command = <A extends unknown[]>(name: string, run: (live: Live, ...args: A) => unknown) => (...args: A) =>
+    guardAsync(name, () => whenLive(() => live, name, (part) => run(part, ...args), unavailable))
   context.keymap.layer(() => ({
     mode: "global",
     commands: [
@@ -106,8 +110,7 @@ function setup(context: Context): () => void {
         group: GROUP,
         palette: true,
         slash: { name: "wp", arguments: true },
-        enabled,
-        run: (input?: string) => guardAsync("tui.command.jump", () => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => live?.jumper.jump(sessionID, id, number))),
+        run: command("tui.command.jump", (part, input?: string) => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => part.jumper.jump(sessionID, id, number))),
       },
       {
         id: "waypoints.mark",
@@ -115,28 +118,24 @@ function setup(context: Context): () => void {
         group: GROUP,
         palette: true,
         slash: { name: "wp-mark", arguments: true },
-        enabled,
-        run: (input?: string) => guardAsync("tui.command.mark", () => withList(input, texts.t("tui.command.mark"), (sessionID, id) => live?.openMark(sessionID, id))),
+        run: command("tui.command.mark", (part, input?: string) => withList(input, texts.t("tui.command.mark"), (sessionID, id) => part.openMark(sessionID, id))),
       },
       {
         id: "waypoints.back",
         title: texts.t("tui.command.back"),
         group: GROUP,
         palette: true,
-        enabled,
-        run: () =>
-          guardAsync("tui.command.back", () => {
-            const sessionID = live?.routed()
-            if (sessionID !== undefined && live?.shown() !== undefined) return live.jumper.back(sessionID)
-          }),
+        run: command("tui.command.back", (part) => {
+          const sessionID = part.routed()
+          if (sessionID !== undefined && part.shown() !== undefined) return part.jumper.back(sessionID)
+        }),
       },
       {
         id: "waypoints.toggle",
         title: texts.t("tui.command.toggle"),
         group: GROUP,
         palette: true,
-        enabled,
-        run: () => guardAsync("tui.command.toggle", () => live?.state.toggleGrid()),
+        run: command("tui.command.toggle", (part) => part.state.toggleGrid()),
       },
       { id: "waypoints.diagnose", title: texts.t("command.diagnose"), group: GROUP, palette: true, run: () => diagnose() },
     ],

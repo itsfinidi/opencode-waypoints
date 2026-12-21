@@ -63,5 +63,6 @@
   "tui.jump.unknown": "没有编号为 {{number}} 的消息。",
   "tui.loading": "Waypoints · …",
   "tui.mark.title": "消息 {{number}}",
-  "tui.title": "Waypoints"
+  "tui.title": "Waypoints",
+  "tui.unavailable": "Waypoints 无法在此终端中运行。{{command}} 会说明原因。"
 }
