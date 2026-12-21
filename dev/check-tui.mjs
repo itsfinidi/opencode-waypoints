@@ -221,6 +221,37 @@ class Screen {
   cell(number) {
     return this.grid()?.cells.find((cell) => cell.number === number) ?? null
   }
+  /**
+   * The one line of text in the box where you type, or null when the box is not where 2.6.6 draws
+   * it: three rows above its bottom edge (╹▀▀…), under a padding row and over the agent's row.
+   */
+  promptText() {
+    const y = this.lines.findIndex((line) => /^\s*╹▀/.test(line))
+    if (y < 3) return null
+    const match = this.lines[y - 3].match(/^\s*┃(?: {1,3}(.*?))?(?:\s{3,}|\s*$)/)
+    return match ? (match[1] ?? "").trim() : null
+  }
+  /** The palette is open and its search holds exactly `query` (2.6.6: the search row ends in "esc"). */
+  paletteHolds(query) {
+    const re = new RegExp(`\\s{3}${escape(query)}\\s{2,}esc(?:\\s|$)`)
+    return this.lines.some((line) => re.test(line))
+  }
+  /** The palette is open, with nothing typed in it. */
+  paletteOpen() {
+    return this.paletteHolds("Search commands")
+  }
+  /**
+   * A dialog's input holds exactly `text`: it stands alone in the middle of the screen (where 2.6.6
+   * centres its dialogs), and the box where you type does not hold it.
+   */
+  dialogHolds(text) {
+    const re = new RegExp(`(?:^|\\s{3})${escape(text)}(?:\\s{2}|\\s*$)`)
+    const middle = this.lines.some((line) => {
+      const match = re.exec(line)
+      return match !== null && match.index >= 30 && match.index < 110
+    })
+    return middle && this.promptText() !== text
+  }
 }
 
 // ---- The terminal in the profile.
@@ -277,10 +308,27 @@ function terminal(c) {
       enter: () => driver.call("write", { data: "\r", pump: 0.1 }),
       esc: () => driver.call("write", { data: "\x1b", pump: 0.2 }),
     },
-    /** Types a slash command, lets the completion settle, then Enter. */
+    /**
+     * Types a slash command, lets the completion settle, then Enter, but only once the box where
+     * you type holds exactly `text`: an Enter on anything else could send it as a message.
+     */
     async slash(text) {
       await term.type(text)
       await term.settle(0.4, 3)
+      await term.enterWhen((screen) => screen.promptText() === text, `the box where you type holds "${text}"`)
+    },
+    /**
+     * Presses Enter only when `holds(screen)`; otherwise Escape and a failure. Every Enter that runs
+     * a command typed by the check goes through here (N1 once sent "Waypoints: diagnostics" as a
+     * message: the palette had closed under it).
+     */
+    async enterWhen(holds, what) {
+      const screen = await term.screen({ settle: false })
+      if (!holds(screen)) {
+        await term.dump(`unsafe-enter-${Date.now()}`, `Enter not pressed: ${what} was not on screen`)
+        await term.key.esc()
+        throw new Failure(`Enter not pressed: ${what} was not on screen (prompt: ${JSON.stringify(screen.promptText())})`)
+      }
       await term.key.enter()
     },
     /** Opens the palette (ctrl+p) and types `query`. */
@@ -292,9 +340,10 @@ function terminal(c) {
     },
     /** Waypoints: diagnostics, from the palette: the lines of its dialog, then the dialog closed. */
     async diagnose(dump) {
-      await term.palette(c.texts.en["command.diagnose"])
+      const query = c.texts.en["command.diagnose"]
+      await term.palette(query)
       if (dump) await term.dump(`${dump}-palette`, "the palette before Enter")
-      await term.key.enter()
+      await term.enterWhen((screen) => screen.paletteHolds(query), `the palette holding "${query}"`)
       const seen = await term.wait(/Problems: /, 10_000)
       const screen = await term.screen()
       const lines = []
@@ -346,10 +395,11 @@ async function clickSquare(c, number, landed, { button = 0, timeout = 5000, sett
 }
 
 async function slashJump(c, number, landed, timeout = 5000) {
-  await c.term.type(`/wp ${number}`)
+  const text = `/wp ${number}`
+  await c.term.type(text)
   await c.term.settle(0.4, 3)
   const started = Date.now()
-  await c.term.key.enter()
+  await c.term.enterWhen((screen) => screen.promptText() === text, `the box where you type holding "${text}"`)
   const found = await c.term.wait(landed, timeout)
   return found === null ? null : (Date.now() - started) / 1000
 }
@@ -360,9 +410,10 @@ async function chooseMark(c, number, color) {
   const open = await c.term.wait(new RegExp(`${escape(title)}\\s`), 5000)
   expect(open !== null, `the mark dialog "${title}" did not open`)
   await c.term.settle()
-  await c.term.type(c.texts.en[`mark.${color}`])
+  const name = c.texts.en[`mark.${color}`]
+  await c.term.type(name)
   await c.term.settle()
-  await c.term.key.enter()
+  await c.term.enterWhen((screen) => screen.dialogHolds(name), `the mark dialog holding "${name}"`)
   await c.term.settle()
 }
 
@@ -635,10 +686,9 @@ const STEPS = [
         await c.term.dump("t11-wp-3", "T11: /wp 3 while 7 waits")
         expect(took !== null, "/wp 3 did not land on pending 3")
         detail = `steer: "${grid.header.text}", squares ${grid.cells.map((cell) => cell.label).join(" ")}; pending fg ${dot.fg} vs ${one.fg}; /wp 3 in ${took.toFixed(2)} s`
-        // Every jump dispatches again once the terminal has laid out its rows: while the agent works
-        // its spinner keeps drawing, so that comes at the limit (SETTLE_LIMIT_MS in src/tui/settle.ts,
-        // 2 s). A queue prompt sent before then makes that second plan a mismatch, and it opens Jump to
-        // message. Let it pass first: nothing must open meanwhile, and the jump must stay where it landed.
+        // A jump dispatches once (src/tui/jump.ts). 0.6.0 at 67ccdde dispatched again up to 2 s later,
+        // and with a queue prompt sent meanwhile that opened Jump to message. Nothing may open after
+        // the landing, and the jump must stay where it landed.
         await sleep(2500)
         const after = await c.term.screen({ settle: false })
         expect(!after.has("Search timeline") && atTop("pending 3").test(after.text), "after the jump again, /wp 3 is no longer at pending 3, or Jump to message opened")
@@ -652,7 +702,7 @@ const STEPS = [
         await c.term.settle()
         await c.term.type("/wp 3")
         await c.term.settle(0.4, 3)
-        await c.term.key.enter()
+        await c.term.enterWhen((screen) => screen.promptText() === "/wp 3", 'the box where you type holding "/wp 3"')
         // Read without settling: the agent's spinner keeps the screen moving past the toast's life.
         const timeline = await c.term.wait(/Search timeline/, 5000)
         const refused = c.texts.en["tui.jump.timeline"].replace("{{number}}", "3").slice(0, 40)
@@ -747,6 +797,60 @@ const STEPS = [
       }
       expect(wrong.length === 0, `${wrong.length} of 12 first jumps landed wrong: ${wrong.join("; ")}`)
       return { status: "PASS", detail: `12 of 12 first jumps right (time until the target first showed at the top): ${results.join(", ")}` }
+    },
+  },
+  {
+    id: "T16",
+    title: "palette",
+    run: async (c) => {
+      // A jump must never dispatch into a dialog: at b163463 a jump's second dispatch closed the
+      // palette opened right after it had landed (N1), and what was typed next went to the box where
+      // you type. Each round, in a fresh terminal: (A) the palette opens right after the first jump to
+      // a far square, inside the wait for the layout; (B) then a second jump lands, and the palette
+      // opens as soon as it has. Both times it must still be open 2.5 s later. Nothing may be sent.
+      const { turns } = demo.en
+      const count = async () => (await c.api.messages(c.sessions.markdown)).length
+      const before = await count()
+      const rounds = []
+      const stillOpen = async (name, note) => {
+        await sleep(2500)
+        const screen = await c.term.screen({ settle: false })
+        await c.term.dump(name, note)
+        const open = screen.paletteOpen()
+        await c.term.key.esc()
+        await c.term.settle()
+        expect(open, `${note}: the palette was closed (prompt: ${JSON.stringify(screen.promptText())})`)
+        expect(!(await c.term.screen()).paletteOpen(), `${note}: Escape did not close the palette`)
+      }
+      for (let round = 1; round <= 3; round++) {
+        await c.term.open("markdown", { fresh: true, ready: /Waypoints · 10\b/ })
+        const two = (await c.term.screen()).cell(2)
+        expect(two, "square 2 is not on screen")
+        await c.term.click(two.x + Math.floor(two.width / 2), two.y)
+        await c.term.write("\x10")
+        await stillOpen(`t16-r${round}-a`, `round ${round} (A), Ctrl+P right after a first click on 2`)
+        const seven = atTop(turns[6][0].slice(0, 24))
+        const took = await clickSquare(c, 7, seven)
+        expect(took !== null, `round ${round} (B): a click on 7 did not land`)
+        await c.term.write("\x10")
+        await stillOpen(`t16-r${round}-b`, `round ${round} (B), Ctrl+P as soon as a click on 7 had landed`)
+        rounds.push(`round ${round}: open 2.5 s after (A) and (B)`)
+      }
+      // A jump picked in the palette still lands: the jump starts once its number dialog has closed.
+      await c.term.open("markdown", { fresh: true, ready: /Waypoints · 10\b/ })
+      const query = c.texts.en["tui.command.jump"]
+      await c.term.palette(query)
+      await c.term.enterWhen((screen) => screen.paletteHolds(query), `the palette holding "${query}"`)
+      await c.term.settle()
+      await c.term.type("7")
+      await c.term.settle()
+      await c.term.enterWhen((screen) => screen.dialogHolds("7"), 'the number dialog holding "7"')
+      const landed = await c.term.wait(atTop(turns[6][0].slice(0, 24)), 5000)
+      await c.term.dump("t16-palette-jump", `T16: ${query} 7`)
+      expect(landed !== null, `${query} 7 did not land on message 7`)
+      const after = await count()
+      expect(after === before, `the session has ${after} messages, not ${before}: something was sent`)
+      return { status: "PASS", detail: `${rounds.join("; ")}; "${query}" 7 landed in ${landed.toFixed(2)} s; ${after} messages before and after` }
     },
   },
 ]
