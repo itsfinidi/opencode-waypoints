@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { problems } from "../src/app/guard"
 import { startWindow } from "../src/app/window"
 import { assistant, childSession, msgID, rootSession, transcript, unreachable } from "./fixtures/api"
 import { fakeCtx, session } from "./fixtures/ctx"
@@ -143,41 +144,60 @@ test("footer keeps the number alone when the app cannot write the time", async (
   expect(footer(fake, msgID(2, "a"))!.content).toBe("↑ #2")
 })
 
-test("footer midnight: the time gains its date when the day changes, without another event", async () => {
-  vi.setSystemTime(onDay(0, 23, 59, 30))
-  const fake = fakeCtx()
-  // The footer's own signal: the one created last before its slot is added.
-  const raw = fake.ctx as unknown as { CreateSignal: () => { Version(): number }; AddSlot: (spec: { id: string }) => unknown }
-  const create = raw.CreateSignal
-  const add = raw.AddSlot
-  let last: { Version(): number } | undefined
-  let changed: { Version(): number } | undefined
-  raw.CreateSignal = () => (last = create())
-  raw.AddSlot = (spec) => {
-    if (spec.id === "answer") changed = last
-    return add(spec)
-  }
-  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [] })
-  fake.route(session(SESSION))
-  startWindow(fake.ctx, fake.host)
-  fake.loadTranscript(SESSION, transcript(3))
+test("footer day: the time gains its date within a minute of the day changing, without another event", async () => {
+  vi.setSystemTime(onDay(0, 23, 55))
+  const fake = opened()
   await fake.clock.flush()
+  const changed = fake.signalOf("answer")!
   expect(footer(fake, msgID(2, "a"))!.content).toBe(`↑ #2 · ${time(2)}`)
 
-  const before = changed!.Version()
-  vi.setSystemTime(onDay(1, 0, 0, 1))
-  await fake.clock.advance(30)
-  expect(changed!.Version()).toBe(before)
-  await fake.clock.advance(1)
-  expect(changed!.Version()).toBe(before + 1)
-  expect(footer(fake, msgID(2, "a"))!.content).toBe(`↑ #2 · ${time(2, "year")}`)
+  // Minutes go by on the same day: nothing to draw again.
+  const before = changed.Version()
+  for (let minute = 1; minute <= 4; minute++) {
+    vi.setSystemTime(onDay(0, 23, 55 + minute))
+    await fake.clock.advance(60)
+  }
+  expect(changed.Version()).toBe(before)
 
-  // It schedules the next midnight after each one, and stops when the window goes.
-  vi.setSystemTime(onDay(2, 0, 0, 1))
-  await fake.clock.advance(86_400)
-  expect(changed!.Version()).toBe(before + 2)
+  // Midnight passes: the next check, at most a minute later, draws again, once.
+  vi.setSystemTime(onDay(1, 0, 0, 1))
+  await fake.clock.advance(60)
+  expect(changed.Version()).toBe(before + 1)
+  expect(footer(fake, msgID(2, "a"))!.content).toBe(`↑ #2 · ${time(2, "year")}`)
+  await fake.clock.advance(5 * 60)
+  expect(changed.Version()).toBe(before + 1)
+})
+
+test("footer day: after sleeping through several midnights, or a clock set back, it draws again", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  const changed = fake.signalOf("answer")!
+  const before = changed.Version()
+  // The machine slept for days: its timers did not count them, the next check sees the new day.
+  vi.setSystemTime(onDay(3, 9))
+  await fake.clock.advance(60)
+  expect(changed.Version()).toBe(before + 1)
+  // The clock or the time zone goes back a day.
+  vi.setSystemTime(onDay(2, 23))
+  await fake.clock.advance(60)
+  expect(changed.Version()).toBe(before + 2)
+  // Back on the day of the question: the time stands alone again.
+  vi.setSystemTime(onDay(0, 18))
+  await fake.clock.advance(60)
+  expect(changed.Version()).toBe(before + 3)
+  expect(footer(fake, msgID(2, "a"))!.content).toBe(`↑ #2 · ${time(2)}`)
+})
+
+test("footer day: no check after the window goes", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  const changed = fake.signalOf("answer")!
+  const before = changed.Version()
+  const pending = fake.clock.pending()
   fake.Disposing.emit()
-  vi.setSystemTime(onDay(3, 0, 0, 1))
-  await fake.clock.advance(86_400 * 2)
-  expect(changed!.Version()).toBe(before + 2)
+  expect(fake.clock.pending()).toBeLessThan(pending)
+  vi.setSystemTime(onDay(1, 9))
+  await fake.clock.advance(60 * 60)
+  expect(changed.Version()).toBe(before)
+  expect([...problems().keys()].filter((part) => part.startsWith("footer"))).toEqual([])
 })

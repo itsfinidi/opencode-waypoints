@@ -38,7 +38,11 @@ export function createReuse(ctx: WindowContext, deps: ReuseDeps): Reuse {
   const { feed, session, request, toast, t } = deps
   // The services are asked for at each use: one that is missing makes reuse unavailable, not the window.
   const composer = () => ctx.GetService("Composer")
-  /** The composer on screen is the one of `sessionID`: not Settings, not a draft, not another session. */
+  /**
+   * The session on screen is `sessionID` and has a composer: not a draft, not another session.
+   * The plugin cannot see Settings: with Settings open the composer stays active and the session
+   * routed, and the app drops an insert made then.
+   */
   const writable = (sessionID: string) => composer().Active() === true && safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID
 
   async function reuse(sessionID: string, id: MessageID): Promise<void> {
@@ -55,13 +59,14 @@ export function createReuse(ctx: WindowContext, deps: ReuseDeps): Reuse {
     } catch {
       message = undefined
     }
+    // The user may have gone to another session while the server answered: nothing to say or
+    // insert there. (Settings cannot be seen from here; the app drops an insert made under it.)
+    if (!writable(current.id)) return
     // Empty or blank is as good as unreadable: there would be nothing to see in the composer.
     if (message === undefined || message.text.trim() === "") {
       toast(t("reuse.failed"))
       return
     }
-    // The user may have gone to another session, or to Settings, while the server answered.
-    if (!writable(current.id)) return
     const box = composer()
     box.InsertText(onItsOwnLine(draftOf(box), message.text))
     box.Focus()

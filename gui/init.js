@@ -804,41 +804,43 @@ function addFooter(ctx, deps) {
   replies.onChange(fire);
   settingsValue(store).Changed.Connect(fire);
   i18n.Changed.Connect(fire);
-  let midnight2;
+  let tick;
   let disposed = false;
-  const schedule = () => guard(
-    "footer.midnight",
-    () => {
-      if (disposed) return;
-      const at = new Date(now());
-      const next = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1).getTime();
-      const seconds = Math.max(1, Math.ceil((next - at.getTime()) / 1e3) + 1);
-      if (!Number.isFinite(seconds)) return;
-      midnight2 = delay(
-        seconds,
-        () => guard(
-          "footer.midnight",
-          () => {
-            fire();
-            schedule();
-          },
-          void 0
-        )
-      );
-    },
-    void 0
-  );
-  schedule();
+  let drawn = guard("footer.day", () => dayOf(now()), 0);
   ctx.Disposing.Connect(
     () => guard(
       "footer.dispose",
       () => {
         disposed = true;
-        midnight2?.cancel();
+        tick?.cancel();
       },
       void 0
     )
   );
+  const check = () => guard(
+    "footer.day",
+    () => {
+      if (disposed) return;
+      const today = dayOf(now());
+      if (today !== drawn) {
+        drawn = today;
+        fire();
+      }
+    },
+    void 0
+  );
+  const schedule = () => guard(
+    "footer.day",
+    () => {
+      if (disposed) return;
+      tick = delay(60, () => {
+        check();
+        schedule();
+      });
+    },
+    void 0
+  );
+  schedule();
   ctx.AddSlot({
     id: "answer",
     at: "session.message.footer",
@@ -1846,11 +1848,11 @@ function createReuse(ctx, deps) {
     } catch {
       message = void 0;
     }
+    if (!writable(current.id)) return;
     if (message === void 0 || message.text.trim() === "") {
       toast(t("reuse.failed"));
       return;
     }
-    if (!writable(current.id)) return;
     const box = composer();
     box.InsertText(onItsOwnLine(draftOf(box), message.text));
     box.Focus();

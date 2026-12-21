@@ -256,6 +256,9 @@ export function fakeCtx(options: FakeOptions = {}) {
     }
   }
   const Disposing = fakeSignal()
+  // Each signal the plugin creates; a slot's is the one created last before the slot is added.
+  const signals: ReturnType<typeof scriptSignal>[] = []
+  const slotSignals = new Map<string, ReturnType<typeof scriptSignal> | undefined>()
   const ctx = {
     id: "opencode-waypoints",
     half: "window",
@@ -266,8 +269,15 @@ export function fakeCtx(options: FakeOptions = {}) {
       if (!(name in services)) throw new Error(`no service ${name}`)
       return services[name]
     },
-    CreateSignal: () => scriptSignal(),
-    AddSlot: (spec: (typeof slots)[number]) => contribution(slots, spec),
+    CreateSignal: () => {
+      const signal = scriptSignal()
+      signals.push(signal)
+      return signal
+    },
+    AddSlot: (spec: (typeof slots)[number]) => {
+      slotSignals.set(spec.id, signals.at(-1))
+      return contribution(slots, spec)
+    },
     AddCommand: (spec: unknown) => contribution(added.commands, spec),
     AddMenuItem: (spec: unknown) => contribution(added.menuItems, spec),
     AddSettingsPage: (spec: unknown) => contribution(added.settings, spec),
@@ -357,6 +367,8 @@ export function fakeCtx(options: FakeOptions = {}) {
       turns.set(sessionID, loaded)
       ;(services.Timeline as { Changed: ReturnType<typeof fakeSignal> }).Changed.emit()
     },
+    /** The signal slot `id` draws again on: the one the plugin created last before adding it. */
+    signalOf: (id: string) => slotSignals.get(id),
     /** What the slot `id` draws now. */
     render(id: string, props: Record<string, unknown>) {
       const slot = slots.find((each) => each.id === id)

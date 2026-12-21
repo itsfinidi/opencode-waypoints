@@ -1,5 +1,5 @@
 // "↑ #7 · 16:37" under each reply: the number of the question it answers, and when it was asked.
-import { formatTime, type DateText } from "../dates"
+import { dayOf, formatTime, type DateText } from "../dates"
 import type { Feed, FeedDeps } from "../source/feed"
 import type { Ui } from "../view/ui"
 import { guard } from "./guard"
@@ -23,8 +23,8 @@ export interface FooterDeps {
  * complete list numbers the question the reply answers, and the app has loaded both (`Replies`):
  * not while loading or failing, not in a subagent's session (its list numbers nothing), not for
  * another session, not for a reply whose question is not loaded. The time is written as the strip
- * writes it: the date joins it once the day of the question is over, so the footer draws again at
- * each local midnight.
+ * writes it: the date joins it once the day of the question is over, so the footer draws again when
+ * the local day changes.
  */
 export function addFooter(ctx: WindowContext, deps: FooterDeps): void {
   const { ui, feed, session, store, replies, now, delay } = deps
@@ -38,42 +38,48 @@ export function addFooter(ctx: WindowContext, deps: FooterDeps): void {
   settingsValue(store).Changed.Connect(fire)
   i18n.Changed.Connect(fire)
 
-  // A second past the next local midnight, then the one after: a day is not always 24 hours.
-  let midnight: { cancel(): void } | undefined
+  // Once a minute, the local day is read again and the footer draws again only when it changed.
+  // Not one long wait until midnight: a machine asleep at midnight, a clock or time zone that
+  // changes, or a day of 23 or 25 hours would leave yesterday's times reading as today's.
+  let tick: { cancel(): void } | undefined
   let disposed = false
-  const schedule = () =>
-    guard(
-      "footer.midnight",
-      () => {
-        if (disposed) return
-        const at = new Date(now())
-        const next = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1).getTime()
-        const seconds = Math.max(1, Math.ceil((next - at.getTime()) / 1000) + 1)
-        if (!Number.isFinite(seconds)) return
-        midnight = delay(seconds, () =>
-          guard(
-            "footer.midnight",
-            () => {
-              fire()
-              schedule()
-            },
-            undefined,
-          ),
-        )
-      },
-      undefined,
-    )
-  schedule()
+  let drawn = guard("footer.day", () => dayOf(now()), 0)
   ctx.Disposing.Connect(() =>
     guard(
       "footer.dispose",
       () => {
         disposed = true
-        midnight?.cancel()
+        tick?.cancel()
       },
       undefined,
     ),
   )
+  const check = () =>
+    guard(
+      "footer.day",
+      () => {
+        if (disposed) return
+        const today = dayOf(now())
+        if (today !== drawn) {
+          drawn = today
+          fire()
+        }
+      },
+      undefined,
+    )
+  const schedule = (): void =>
+    guard(
+      "footer.day",
+      () => {
+        if (disposed) return
+        tick = delay(60, () => {
+          check()
+          schedule()
+        })
+      },
+      undefined,
+    )
+  schedule()
   ctx.AddSlot({
     id: "answer",
     at: "session.message.footer",

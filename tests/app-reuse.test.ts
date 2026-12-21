@@ -72,7 +72,7 @@ test("reuse is unavailable without text, a known question, the session or a comp
   expect(reuse.state(SESSION, msgID(1, "a"))).toBe("unavailable")
   expect(reuse.state(SESSION, msgID(99))).toBe("unavailable")
   expect(reuse.state(OTHER, msgID(1))).toBe("unavailable")
-  // No composer on this screen (Settings, a subagent's session).
+  // No composer on this screen, as in a subagent's session.
   fake.services.Composer.Active.mockReturnValue(false)
   expect(reuse.state(SESSION, msgID(1))).toBe("unavailable")
 })
@@ -207,6 +207,20 @@ test("reuse says it could not read a message when the server fails", async () =>
   fake.server.RequestAsync.mockRejectedValue(new Error("Sample question"))
   await expect(reuse.run(SESSION, msgID(1))).resolves.toBeUndefined()
   expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
+  expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
+  expect(reuseProblems()).toEqual([])
+})
+
+test("reuse says nothing about a failed read when the user went to another session meanwhile", async () => {
+  const { fake, reuse, toast } = await opened()
+  const release = holdMessage(fake)
+  // Rewound away after the menu opened, and the user moved on while the server answered.
+  const done = reuse.run(SESSION, msgID(99))
+  await fake.clock.flush()
+  fake.route(session(OTHER))
+  release()
+  await done
+  expect(toast).not.toHaveBeenCalled()
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
   expect(reuseProblems()).toEqual([])
 })
