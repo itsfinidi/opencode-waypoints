@@ -29,14 +29,21 @@ const hasText = (message: StoreMessage) => typeof message.text === "string" && m
  * How to reach `target` with the terminal's own commands: the number of "previous user message"
  * steps after "last user message", or why it can't be proved, so the timeline opens instead.
  * The store's user messages must be exactly the model's waypoints, in order: a staged revert, a
- * missing page or a message the model does not number all make them differ.
+ * missing page or a message the model does not number all make them differ. A prompt queued while
+ * the agent works is in the store too (2.6.6), and the terminal's navigation walks over it: one
+ * the model knows as pending is left out of the comparison and counted as a step.
  */
 export function planJump(model: Model, store: readonly StoreMessage[], target: MessageID): JumpPlan {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" }
   const waypoints: MessageID[] = []
-  for (const item of model.items) if (item.kind === "waypoint") waypoints.push(item.id)
+  const pending = new Set<string>()
+  for (const item of model.items) {
+    if (item.kind === "waypoint") waypoints.push(item.id)
+    else if (item.kind === "pending") pending.add(item.id)
+  }
   const storeUsers = store.filter((message) => typeof message === "object" && message !== null && message.type === "user")
-  if (storeUsers.length !== waypoints.length || storeUsers.some((message, index) => message.id !== waypoints[index]))
+  const numbered = storeUsers.filter((message) => !pending.has(message.id))
+  if (numbered.length !== waypoints.length || numbered.some((message, index) => message.id !== waypoints[index]))
     return { kind: "timeline", reason: "mismatch" }
   const at = storeUsers.findIndex((message) => message.id === target)
   const entry = storeUsers[at]

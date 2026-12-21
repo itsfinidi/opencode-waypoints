@@ -702,9 +702,14 @@ var hasText = (message) => typeof message.text === "string" && message.text.trim
 function planJump(model, store, target) {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" };
   const waypoints = [];
-  for (const item of model.items) if (item.kind === "waypoint") waypoints.push(item.id);
+  const pending = /* @__PURE__ */ new Set();
+  for (const item of model.items) {
+    if (item.kind === "waypoint") waypoints.push(item.id);
+    else if (item.kind === "pending") pending.add(item.id);
+  }
   const storeUsers = store.filter((message) => typeof message === "object" && message !== null && message.type === "user");
-  if (storeUsers.length !== waypoints.length || storeUsers.some((message, index) => message.id !== waypoints[index]))
+  const numbered = storeUsers.filter((message) => !pending.has(message.id));
+  if (numbered.length !== waypoints.length || numbered.some((message, index) => message.id !== waypoints[index]))
     return { kind: "timeline", reason: "mismatch" };
   const at = storeUsers.findIndex((message) => message.id === target);
   const entry = storeUsers[at];

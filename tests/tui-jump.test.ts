@@ -79,6 +79,25 @@ describe("planJump", () => {
     expect(planJump(m, store(list), id(2))).toEqual({ kind: "steps", steps: 2 })
   })
 
+  test("a queued prompt the store already lists is a step, not a mismatch", () => {
+    // Seen in the 2.6.6 terminal: a prompt queued while the agent works is in its store as a user
+    // message with its text, after the others, and the terminal's own navigation walks over it.
+    const list = users(4)
+    const pending: PendingInput[] = [{ id: "msg_9001", delivery: "queue", text: "later" }, { id: "msg_9002", delivery: "steer", text: "now" }]
+    const m = model(list, pending)
+    const one = [...store(list), { id: "msg_9001", type: "user", text: "later" }]
+    expect(planJump(m, one, id(2))).toEqual({ kind: "steps", steps: 3 })
+    const both = [...one, { id: "msg_9002", type: "user", text: "now" }]
+    expect(planJump(m, both, id(2))).toEqual({ kind: "steps", steps: 4 })
+    expect(planJump(m, both, id(4))).toEqual({ kind: "steps", steps: 2 })
+    // One without text is skipped by the terminal, so it is no step either.
+    const blank = [...one, { id: "msg_9002", type: "user", text: " " }]
+    expect(planJump(m, blank, id(2))).toEqual({ kind: "steps", steps: 3 })
+    // A user message the model has neither as a waypoint nor as pending still proves nothing.
+    expect(planJump(m, [...both, { id: "msg_9003", type: "user", text: "who" }], id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
+    expect(planJump(model(list), one, id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
+  })
+
   test("unknown target", () => {
     const list = users(4)
     expect(planJump(model(list), store(list), "msg_nope")).toEqual({ kind: "timeline", reason: "unknown" })
