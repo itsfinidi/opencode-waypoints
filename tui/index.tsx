@@ -1374,7 +1374,7 @@ var zh = {
   "tui.jump.timeline": "Waypoints 无法直接跳转到消息 {{number}}，请在 Jump to message 中选择该消息。",
   "tui.mark.title": "消息 {{number}}",
   "tui.diagnose.missing": "此终端缺少 {{what}}。Waypoints 需要 OpenCode 2.6.6 或更高版本。",
-  "tui.unavailable": "Waypoints 无法在此终端中运行。{{command}} 会说明原因。"
+  "tui.unavailable": "Waypoints 无法在此终端中运行，原因见 {{command}}。"
 };
 var ja = {
   "rail.label": "あなたのメッセージ",
@@ -1442,7 +1442,7 @@ var ja = {
   "tui.jump.timeline": "Waypoints はメッセージ {{number}} に直接移動できません。Jump to message で選んでください。",
   "tui.mark.title": "メッセージ {{number}}",
   "tui.diagnose.missing": "このターミナルには {{what}} がありません。Waypoints には OpenCode 2.6.6 以降が必要です。",
-  "tui.unavailable": "Waypoints はこのターミナルでは動作できません。理由は {{command}} で確認できます。"
+  "tui.unavailable": "Waypoints はこのターミナルでは動作しません。理由は {{command}} で確認できます。"
 };
 var ko = {
   "rail.label": "내 메시지",

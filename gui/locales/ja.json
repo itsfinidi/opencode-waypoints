@@ -64,5 +64,5 @@
   "tui.loading": "Waypoints · …",
   "tui.mark.title": "メッセージ {{number}}",
   "tui.title": "Waypoints",
-  "tui.unavailable": "Waypoints はこのターミナルでは動作できません。理由は {{command}} で確認できます。"
+  "tui.unavailable": "Waypoints はこのターミナルでは動作しません。理由は {{command}} で確認できます。"
 }
