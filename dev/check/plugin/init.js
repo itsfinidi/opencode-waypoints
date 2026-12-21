@@ -6,7 +6,8 @@
 // being read, the props the message slots get, Waypoints' console lines. Each order is a JSON
 // file `{ id, name, arg }` in cfg.orders; the answer is a JSON line `{ event: "reply", id, ok,
 // value | error }` appended to cfg.log (capability "process"). Ids and roles are logged, never
-// message text.
+// message text; the only text is the composer's, which the `composer` and `draft` orders read
+// back, and it is the made-up text of the profile's sample sessions.
 const plugin = require("@opencode/plugin")
 let cfg = {}
 try {
@@ -186,6 +187,32 @@ module.exports = plugin.defineWindow((ctx) => {
       const d = new Date(arg.ms)
       const I18n = S("I18n")
       return { offset: d.getTimezoneOffset(), local: [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()], app: I18n ? I18n.Date(arg.ms, "monthDayTime") : null }
+    },
+    // The time the footer under a reply should show for a question sent at `ms`, worked out apart
+    // from Waypoints: the app's own "time" today, day and month another day, the year another year.
+    timeText: (arg) => {
+      const I18n = S("I18n")
+      const d = new Date(arg.ms)
+      const now = new Date()
+      const style = d.getFullYear() !== now.getFullYear() ? "monthDayYearTime" : d.getMonth() === now.getMonth() && d.getDate() === now.getDate() ? "time" : "monthDayTime"
+      return { style, text: I18n ? I18n.Date(arg.ms, style) : null }
+    },
+    // The composer of the window. Its text is the sample text of the disposable profile's sessions.
+    composer: () => {
+      const Composer = S("Composer")
+      const routed = Sessions.Routed()
+      return { text: Composer.Text(), active: Composer.Active(), focused: typeof Composer.Focused === "function" ? Composer.Focused() : null, routed: (routed && routed.id) || null }
+    },
+    // Writes a draft as a user would have typed it. Only the check's disposable profile loads this plugin.
+    // Text() can lag a few frames behind SetText right after a session opens: wait up to 2 s for it.
+    draft: async (arg) => {
+      if (!cfg.orders) throw new Error("no check profile")
+      const Composer = S("Composer")
+      const text = String(arg.text)
+      Composer.SetText(text)
+      const end = Date.now() + 2000
+      while (Composer.Text() !== text && Date.now() < end) await task.wait()
+      return Composer.Text()
     },
     settings: () => Layout.OpenSettings(),
     focus: (arg) => Layout.Focus(arg.key),
