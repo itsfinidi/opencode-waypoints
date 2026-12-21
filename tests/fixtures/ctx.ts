@@ -110,11 +110,18 @@ export function fakeServer() {
   const RequestAsync = vi.fn(async (_method: string, path: string, _body?: unknown, options?: { server?: string }) => {
     const server = options?.server ?? "local"
     paths.push({ server, path })
-    const match = /^\/api\/session\/([^/?]+)(\/message\?.*|\/inbox)?$/.exec(path)
+    const match = /^\/api\/session\/([^/?]+)(\/message\?.*|\/message\/[^/?]+|\/inbox)?$/.exec(path)
     const id = decodeURIComponent(match?.[1] ?? "")
     const stored = sessions.get(`${server}/${id}`)
     if (!match || !stored) return { text: "", ...gone(path, id) }
     if (match[2] === "/inbox") return { ok: true, status: 200, json: { data: stored.inbox }, text: "" }
+    if (match[2]?.startsWith("/message/")) {
+      // One message; a missing one is a 404, which `RequestAsync` gives as status 0.
+      const messageID = decodeURIComponent(match[2].slice("/message/".length))
+      const message = stored.messages.find((each) => each.id === messageID)
+      if (!message) return { text: "", ok: false, status: 0, error: `GET ${path}: Message not found: ${messageID}: http status: 404` }
+      return { ok: true, status: 200, json: { data: message }, text: "" }
+    }
     if (match[2]) return { text: "", ...(await messageServer(id, () => stored.messages).request(path)) }
     return { ok: true, status: 200, json: { data: stored.data }, text: "" }
   })

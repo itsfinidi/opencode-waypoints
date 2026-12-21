@@ -127,6 +127,21 @@ function oldestFirst<T extends { id: MessageID }>(newestFirst: readonly T[]): re
   })
 }
 
+/**
+ * One of the user's messages, read again from `GET /api/session/<sessionID>/message/<messageID>`
+ * only when it is wanted, so no text is kept in memory: what the user typed (`displayText` for a
+ * command, not its expansion) and how many attachments it had. Nothing when the answer is not ok
+ * (a missing message comes as status 0, not 404), is not a user message, or is another message.
+ * It rejects only when `request` does; the caller handles that.
+ */
+export async function fetchUserText(request: Request, sessionID: string, messageID: MessageID): Promise<{ text: string; files: number } | undefined> {
+  const response = await request(`/api/session/${encodeURIComponent(sessionID)}/message/${encodeURIComponent(messageID)}`)
+  if (!response.ok) return undefined
+  const input = toUserInput(shape(response.json)?.data)
+  if (input === undefined || input.id !== messageID) return undefined
+  return { text: input.displayText ?? input.text, files: input.files }
+}
+
 /** A user message as Waypoints reads it, or nothing for any other message or an unusable one. */
 export function toUserInput(message: unknown): UserInput | undefined {
   const value = shape(message)

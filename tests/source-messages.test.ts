@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
-import { Cancelled, fetchAll, isGone, maxPages, PAGE_LIMITS, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
-import { assistant, compaction, gone, idle, inboxItem, messageServer, msgID, system, transcript, unreachable, user } from "./fixtures/api"
+import { Cancelled, fetchAll, fetchUserText, isGone, maxPages, PAGE_LIMITS, SessionGone, toCompactionInput, toPendingInput, toUserInput, type Request } from "../src/source/messages"
+import { assistant, compaction, gone, idle, inboxItem, messageServer, msgID, rootSession, system, transcript, unreachable, user } from "./fixtures/api"
+import { fakeServer } from "./fixtures/ctx"
 
 const SESSION = "ses_sample0000000000000000"
 const running = () => false
@@ -202,6 +203,72 @@ test("toCompactionInput reads a compaction and ignores anything else", () => {
   expect(toCompactionInput(compaction(msgID(1), 7, "running", "manual"))).toEqual({ id: msgID(1), created: 7, status: "running", reason: "manual" })
   expect(toCompactionInput(user(msgID(2), 1))).toBeUndefined()
   expect(toCompactionInput(compaction(msgID(3), 1, "odd", "auto"))).toBeUndefined()
+})
+
+/** The fake app's server with one session holding `messages`, as the `Request` the source gets. */
+function serving(messages: { id: string; type: string }[]) {
+  const server = fakeServer()
+  server.put("local", SESSION, { data: rootSession(SESSION), messages, inbox: [] })
+  const request: Request = (path) => server.RequestAsync("GET", path)
+  return { request, paths: () => server.paths.map((each) => each.path) }
+}
+
+test("fetchUserText reads one of the user's messages from its own path", async () => {
+  const server = serving([user(msgID(1), 5, "Sample question"), assistant(msgID(1, "a"), 6), user(msgID(2), 7, "Sample other question")])
+  expect(await fetchUserText(server.request, SESSION, msgID(1))).toEqual({ text: "Sample question", files: 0 })
+  expect(server.paths()).toEqual([`/api/session/${SESSION}/message/${msgID(1)}`])
+})
+
+test("fetchUserText encodes both ids in the path", async () => {
+  const paths: string[] = []
+  await fetchUserText(async (path) => (paths.push(path), unreachable(path)), "ses/a b", "msg?c")
+  expect(paths).toEqual(["/api/session/ses%2Fa%20b/message/msg%3Fc"])
+})
+
+test("fetchUserText gives the typed command, not its expansion", async () => {
+  const server = serving([user(msgID(1), 5, "Sample expanded prompt", { metadata: { displayText: "/review src" } })])
+  expect(await fetchUserText(server.request, SESSION, msgID(1))).toEqual({ text: "/review src", files: 0 })
+})
+
+test("fetchUserText counts the message's attachments", async () => {
+  const server = serving([user(msgID(1), 5, "Sample question", { files: [{}], metadata: { attachments: [{}] } })])
+  expect(await fetchUserText(server.request, SESSION, msgID(1))).toEqual({ text: "Sample question", files: 2 })
+})
+
+test("fetchUserText gives nothing when the answer is not ok", async () => {
+  // The message is gone (a rewind): the server's 404 comes as status 0.
+  const server = serving([user(msgID(1), 5)])
+  expect(await fetchUserText(server.request, SESSION, msgID(9))).toBeUndefined()
+  expect(await fetchUserText(async (path) => unreachable(path), SESSION, msgID(1))).toBeUndefined()
+  expect(await fetchUserText(async (path) => gone(path, SESSION), SESSION, msgID(1))).toBeUndefined()
+  expect(await fetchUserText(serving([]).request, "ses_sample_unknown", msgID(1))).toBeUndefined()
+  expect(await fetchUserText(async () => ({ ok: false, status: 500, json: { data: user(msgID(1), 5) } }), SESSION, msgID(1))).toBeUndefined()
+})
+
+test("fetchUserText gives nothing for a message that is not the user's", async () => {
+  const server = serving([user(msgID(1), 5), assistant(msgID(1, "a"), 6), compaction(msgID(2, "c"), 7)])
+  expect(await fetchUserText(server.request, SESSION, msgID(1, "a"))).toBeUndefined()
+  expect(await fetchUserText(server.request, SESSION, msgID(2, "c"))).toBeUndefined()
+  // Nor for an answer that is not a message.
+  for (const json of [undefined, null, {}, { data: null }, { data: "Sample" }, { data: [user(msgID(1), 5)] }])
+    expect(await fetchUserText(async () => ({ ok: true, status: 200, json }), SESSION, msgID(1))).toBeUndefined()
+})
+
+test("fetchUserText gives nothing when the server answers with another message", async () => {
+  const answer = async () => ({ ok: true, status: 200, json: { data: user(msgID(2), 5, "Sample other question") } })
+  expect(await fetchUserText(answer, SESSION, msgID(1))).toBeUndefined()
+})
+
+test("fetchUserText lets a failing request reject to its caller", async () => {
+  await expect(
+    fetchUserText(
+      async () => {
+        throw new Error("Sample failure")
+      },
+      SESSION,
+      msgID(1),
+    ),
+  ).rejects.toThrow("Sample failure")
 })
 
 test("toPendingInput reads a queued inbox prompt", () => {
