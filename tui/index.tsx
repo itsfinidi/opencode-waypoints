@@ -712,6 +712,7 @@ var LAST_USER = "session.messages_last_user";
 var PREVIOUS_USER = "session.message.user.previous";
 var TIMELINE = "session.timeline";
 var LAST = "session.last";
+var JUMP_AGAIN_AT = [400, 1200];
 var hasText = (message) => typeof message.text === "string" && message.text.trim() !== "";
 function planJump(model, store, target) {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" };
@@ -756,6 +757,28 @@ function createJumper(deps) {
     dispatch(TIMELINE);
     if (number !== void 0) toast(() => deps.texts.t("tui.jump.timeline", { number: deps.texts.number(number) }));
   };
+  const current = (ticket, sessionID) => ticket === latest && (deps.routed === void 0 || guard("tui.jump.routed", () => deps.routed(), void 0) === sessionID);
+  const planNow = (sessionID, target) => {
+    const model = guard("tui.jump", () => deps.model(sessionID), void 0);
+    if (model === void 0) return { kind: "timeline", reason: "not-loaded" };
+    const store = guard("tui.jump.store", () => deps.store(sessionID), []);
+    return guard("tui.jump", () => planJump(model, store, target), { kind: "timeline", reason: "mismatch" });
+  };
+  const burst = (steps) => dispatch(LAST_USER, ...Array.from({ length: steps }, () => PREVIOUS_USER));
+  async function again(ticket, sessionID, target, number) {
+    const settle = guard("tui.jump.settle", () => deps.settled?.(), void 0);
+    const waits = settle !== void 0 ? [() => settle] : deps.delay === void 0 ? [] : JUMP_AGAIN_AT.map((at, index) => () => deps.delay(at - (index === 0 ? 0 : JUMP_AGAIN_AT[index - 1])));
+    for (const wait of waits) {
+      await guard("tui.jump.settle", wait, Promise.resolve());
+      if (!current(ticket, sessionID)) return;
+      const plan = planNow(sessionID, target);
+      if (plan.kind === "timeline") {
+        timeline(number);
+        return;
+      }
+      if (!burst(plan.steps)) return;
+    }
+  }
   async function go(sessionID, target, number) {
     const ticket = ++latest;
     const loading = guard("tui.jump.load", () => {
@@ -773,15 +796,14 @@ function createJumper(deps) {
       timeline(number);
       return false;
     }
-    const model = guard("tui.jump", () => deps.model(sessionID), void 0);
-    const store = guard("tui.jump.store", () => deps.store(sessionID), []);
-    const doubtful = { kind: "timeline", reason: "mismatch" };
-    const plan = model === void 0 ? { kind: "timeline", reason: "not-loaded" } : guard("tui.jump", () => planJump(model, store, target), doubtful);
+    const plan = planNow(sessionID, target);
     if (plan.kind === "timeline") {
       timeline(number);
       return false;
     }
-    return dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER));
+    if (!burst(plan.steps)) return false;
+    guardAsync("tui.jump.again", () => again(ticket, sessionID, target, number));
+    return true;
   }
   return {
     jump: (sessionID, target, number) => guard("tui.jump", async () => {
@@ -805,6 +827,41 @@ function createJumper(deps) {
       dispatch(LAST);
     }, Promise.resolve())
   };
+}
+
+// src/tui/settle.ts
+var QUIET_MS = 175;
+var SETTLE_LIMIT_MS = 2e3;
+var TICK_MS = 25;
+function whenQuiet(frame, timers2) {
+  const read = () => guard("tui.jump.settle", () => {
+    const value = frame();
+    return typeof value === "number" && Number.isFinite(value) ? value : void 0;
+  }, void 0);
+  const first = read();
+  if (first === void 0) return void 0;
+  return new Promise((resolve) => {
+    const started = guard("tui.jump.settle", () => timers2.now(), Number.NaN);
+    let last = first;
+    let changed = started;
+    const step = () => {
+      const now = timers2.now();
+      const value = read();
+      if (value === void 0 || !Number.isFinite(now) || !Number.isFinite(started)) return false;
+      if (value !== last) {
+        last = value;
+        changed = now;
+      }
+      if (now - changed >= QUIET_MS || now - started >= SETTLE_LIMIT_MS) return false;
+      timers2.setTimeout(tick, TICK_MS);
+      return true;
+    };
+    function tick() {
+      if (!guard("tui.jump.settle", step, false)) resolve();
+    }
+    const scheduled = guard("tui.jump.settle", () => (timers2.setTimeout(tick, TICK_MS), true), false);
+    if (!scheduled) resolve();
+  });
 }
 
 // src/i18n.ts
@@ -1976,6 +2033,7 @@ function has2(object, key) {
 // src/tui/index.tsx
 var VERSION = true ? "0.6.0" : "dev";
 var GROUP = "Waypoints";
+var timers = { now: () => Date.now(), setTimeout: (fn, ms) => void setTimeout(fn, ms) };
 var index_default = Plugin.define({
   id: "opencode-waypoints",
   setup: (context) => guard("tui.setup", () => setup(context), void 0)
@@ -2153,7 +2211,10 @@ function start(context, texts, cleanups, parts, measured) {
     },
     dispatch: (id) => context.keymap.dispatch(id),
     toast: (message) => context.ui.toast.show({ message }),
-    texts
+    texts,
+    // The renderer's own frame counter (OpenTUI's `frameId`): no frame for a while, the rows are laid out.
+    settled: () => whenQuiet(() => context.renderer.frameId, timers),
+    delay: (ms) => new Promise((resolve) => void setTimeout(resolve, ms))
   });
   const openMark = (sessionID, id) => {
     const now = feed.state();

@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest"
 import { problems } from "../src/guard"
 import { buildModel } from "../src/model/build"
 import type { Model, PendingInput, UserInput } from "../src/model/types"
-import { createJumper, planJump, targetOf, type JumpDeps, type StoreMessage } from "../src/tui/jump"
+import { createJumper, JUMP_AGAIN_AT, planJump, targetOf, type JumpDeps, type StoreMessage } from "../src/tui/jump"
+import { QUIET_MS, SETTLE_LIMIT_MS, TICK_MS, whenQuiet, type Timers } from "../src/tui/settle"
 import { createTexts } from "../src/tui/texts"
 
 const SESSION = "ses_sample0000000000000000"
@@ -306,6 +307,226 @@ describe("createJumper", () => {
     const broken = fakeTerminal(list, { routed: () => { throw new Error("boom") } })
     await createJumper(broken.deps).jump(SESSION, id(4), 4)
     expect(broken.dispatched()).toEqual([])
+  })
+})
+
+/** Lets the jumper's detached re-dispatch run up to its next wait. */
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+/** A settle signal the test resolves: each call is one wait. */
+function settleSignal() {
+  const waits: (() => void)[] = []
+  return {
+    waits,
+    settled: () => new Promise<void>((resolve) => void waits.push(resolve)),
+    async release(index = waits.length - 1) {
+      waits[index]!()
+      await flush()
+    },
+  }
+}
+
+describe("createJumper: jump again once the terminal has laid out the loaded messages", () => {
+  test("after the burst it waits for the terminal to settle, then dispatches the same navigation again", async () => {
+    const list = users(10)
+    const signal = settleSignal()
+    const { log, deps } = fakeTerminal(list, { settled: signal.settled })
+    await createJumper(deps).jump(SESSION, id(7), 7)
+    expect(log).toEqual(["loadAll", "session.messages_last_user", ...previous(3)])
+    expect(signal.waits).toHaveLength(1)
+    await signal.release()
+    expect(log).toEqual(["loadAll", "session.messages_last_user", ...previous(3), "session.messages_last_user", ...previous(3)])
+    // Once: no further wait.
+    expect(signal.waits).toHaveLength(1)
+  })
+
+  test("the steps are planned again on the store as it is then", async () => {
+    let list = users(10)
+    const signal = settleSignal()
+    const { deps, dispatched } = fakeTerminal(list, { model: () => model(list), store: () => store(list), settled: signal.settled })
+    await createJumper(deps).jump(SESSION, id(7), 7)
+    // A message arrives meanwhile: 7 is now 4 steps from the last.
+    list = users(11)
+    await signal.release()
+    expect(dispatched()).toEqual(["session.messages_last_user", ...previous(3), "session.messages_last_user", ...previous(4)])
+  })
+
+  test("a plan that is no longer steps opens Jump to message instead", async () => {
+    const list = users(10)
+    let shown = list
+    const signal = settleSignal()
+    const { log, deps, texts } = fakeTerminal(list, { store: () => store(shown), settled: signal.settled })
+    await createJumper(deps).jump(SESSION, id(7), 7)
+    shown = list.slice(-3)
+    log.length = 0
+    await signal.release()
+    expect(log).toEqual(["session.timeline", `toast ${texts.t("tui.jump.timeline", { number: texts.number(7) })}`])
+  })
+
+  test("a newer jump, a ↩ or a session switch cancels it", async () => {
+    const list = users(10)
+    // A newer jump.
+    const newer = settleSignal()
+    const a = fakeTerminal(list, { settled: newer.settled })
+    const jumper = createJumper(a.deps)
+    await jumper.jump(SESSION, id(3), 3)
+    await jumper.jump(SESSION, id(8), 8)
+    a.log.length = 0
+    await newer.release(0)
+    expect(a.dispatched()).toEqual([])
+    await newer.release(1)
+    expect(a.dispatched()).toEqual(["session.messages_last_user", ...previous(2)])
+    // ↩ to the end.
+    const back = settleSignal()
+    const b = fakeTerminal(list, { settled: back.settled })
+    const other = createJumper(b.deps)
+    await other.jump(SESSION, id(3), 3)
+    await other.back(SESSION)
+    b.log.length = 0
+    await back.release(0)
+    expect(b.dispatched()).toEqual([])
+    // A session switch.
+    let routed = SESSION
+    const away = settleSignal()
+    const d = fakeTerminal(list, { routed: () => routed, settled: away.settled })
+    await createJumper(d.deps).jump(SESSION, id(3), 3)
+    routed = "ses_other"
+    d.log.length = 0
+    await away.release()
+    expect(d.log).toEqual([])
+  })
+
+  test("↩ to a message jumps again too", async () => {
+    const list = users(10)
+    const signal = settleSignal()
+    const { log, deps, dispatched } = fakeTerminal(list, { settled: signal.settled })
+    const jumper = createJumper(deps)
+    await jumper.jump(SESSION, id(3), 3)
+    await jumper.jump(SESSION, id(9), 9)
+    await jumper.back(SESSION)
+    log.length = 0
+    await signal.release()
+    expect(dispatched()).toEqual(["session.messages_last_user", ...previous(7)])
+  })
+
+  test("without a settle signal it jumps again at fixed times after the burst", async () => {
+    const list = users(10)
+    const delays: { ms: number; resolve: () => void }[] = []
+    const { log, deps, dispatched } = fakeTerminal(list, { settled: () => undefined, delay: (ms) => new Promise<void>((resolve) => void delays.push({ ms, resolve })) })
+    await createJumper(deps).jump(SESSION, id(7), 7)
+    log.length = 0
+    // +400 ms, then +1200 ms: 800 ms after the first.
+    expect(delays.map((delay) => delay.ms)).toEqual([JUMP_AGAIN_AT[0]])
+    delays[0]!.resolve()
+    await flush()
+    expect(dispatched()).toEqual(["session.messages_last_user", ...previous(3)])
+    expect(delays.map((delay) => delay.ms)).toEqual([400, 800])
+    delays[1]!.resolve()
+    await flush()
+    expect(dispatched()).toEqual(["session.messages_last_user", ...previous(3), "session.messages_last_user", ...previous(3)])
+    expect(delays).toHaveLength(2)
+    expect(JUMP_AGAIN_AT).toEqual([400, 1200])
+  })
+
+  test("a jump that opened Jump to message or failed does not jump again", async () => {
+    const list = users(10)
+    const signal = settleSignal()
+    const refused = fakeTerminal(list, { store: () => store(list.slice(-3)), settled: signal.settled })
+    await createJumper(refused.deps).jump(SESSION, id(2), 2)
+    const broken = fakeTerminal(list, { dispatch: () => { throw new Error("boom") }, settled: signal.settled })
+    await createJumper(broken.deps).jump(SESSION, id(2), 2)
+    expect(signal.waits).toHaveLength(0)
+  })
+
+  test("a settle signal or a delay that throws or rejects never reaches the terminal", async () => {
+    const list = users(10)
+    const throwing = fakeTerminal(list, { settled: () => { throw new Error("boom") }, delay: () => Promise.reject(new Error("boom")) })
+    await expect(createJumper(throwing.deps).jump(SESSION, id(7), 7)).resolves.toBeUndefined()
+    await flush()
+    await flush()
+    const rejecting = fakeTerminal(list, { settled: () => Promise.reject(new Error("boom")) })
+    await expect(createJumper(rejecting.deps).jump(SESSION, id(7), 7)).resolves.toBeUndefined()
+    await flush()
+    // A wait that failed still jumps again: it only came early.
+    expect(rejecting.dispatched()).toEqual(["session.messages_last_user", ...previous(3), "session.messages_last_user", ...previous(3)])
+    expect(problems().get("tui.jump.settle")).toBe("Error: failed")
+  })
+})
+
+describe("whenQuiet", () => {
+  /** A clock and timers the test moves by hand. */
+  function clock() {
+    let now = 0
+    const timers: { at: number; fn: () => void }[] = []
+    const timer: Timers = {
+      now: () => now,
+      setTimeout: (fn, ms) => void timers.push({ at: now + ms, fn }),
+    }
+    const advance = (ms: number) => {
+      const end = now + ms
+      for (;;) {
+        timers.sort((a, b) => a.at - b.at)
+        const next = timers[0]
+        if (next === undefined || next.at > end) break
+        timers.shift()
+        now = next.at
+        next.fn()
+      }
+      now = end
+    }
+    return { timer, advance }
+  }
+
+  test("resolves once no new frame has been drawn for the quiet time", async () => {
+    const { timer, advance } = clock()
+    let frame = 1
+    let done = false
+    void whenQuiet(() => frame, timer)!.then(() => void (done = true))
+    // Frames for 300 ms, then none.
+    for (let ms = 0; ms < 300; ms += 20) {
+      frame++
+      advance(20)
+    }
+    await flush()
+    expect(done).toBe(false)
+    advance(QUIET_MS + TICK_MS)
+    await flush()
+    expect(done).toBe(true)
+  })
+
+  test("resolves at the limit when frames never stop", async () => {
+    const { timer, advance } = clock()
+    let frame = 1
+    let done = false
+    void whenQuiet(() => frame, timer)!.then(() => void (done = true))
+    for (let ms = 0; ms < SETTLE_LIMIT_MS - 50; ms += 10) {
+      frame++
+      advance(10)
+    }
+    await flush()
+    expect(done).toBe(false)
+    for (let ms = 0; ms < 100; ms += 10) {
+      frame++
+      advance(10)
+    }
+    await flush()
+    expect(done).toBe(true)
+  })
+
+  test("no frame number to read: no signal; a read that throws later ends the wait", async () => {
+    const { timer, advance } = clock()
+    expect(whenQuiet(() => undefined, timer)).toBeUndefined()
+    expect(whenQuiet(() => { throw new Error("boom") }, timer)).toBeUndefined()
+    let fail = false
+    let done = false
+    void whenQuiet(() => {
+      if (fail) throw new Error("boom")
+      return 1
+    }, timer)!.then(() => void (done = true))
+    fail = true
+    advance(TICK_MS)
+    await flush()
+    expect(done).toBe(true)
   })
 })
 

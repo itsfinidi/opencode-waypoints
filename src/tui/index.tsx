@@ -14,6 +14,7 @@ import type { Texts } from "../view/texts"
 import { diagnoseLines } from "./dialogs"
 import { Grid, type GridApp } from "./GridView"
 import { createJumper, targetOf, type Jumper, type StoreMessage } from "./jump"
+import { whenQuiet, type Timers } from "./settle"
 import { languageFrom } from "./locale"
 import { openMarkDialog } from "./MarkDialog"
 import { createTuiFeed, eventFor, missingApi, REFRESH_EVENTS } from "./source"
@@ -26,6 +27,8 @@ const VERSION = typeof WAYPOINTS_VERSION === "string" ? WAYPOINTS_VERSION : "dev
 
 /** The terminal's own commands' group in the palette. */
 const GROUP = "Waypoints"
+/** The clock and timer of the wait for the terminal's layout (settle.ts). */
+const timers: Timers = { now: () => Date.now(), setTimeout: (fn, ms) => void setTimeout(fn, ms) }
 
 type Context = Plugin.Context
 
@@ -243,6 +246,9 @@ function start(context: Context, texts: Texts, cleanups: (() => void)[], parts: 
     dispatch: (id) => context.keymap.dispatch(id),
     toast: (message) => context.ui.toast.show({ message }),
     texts,
+    // The renderer's own frame counter (OpenTUI's `frameId`): no frame for a while, the rows are laid out.
+    settled: () => whenQuiet(() => (context.renderer as unknown as { frameId?: unknown }).frameId, timers),
+    delay: (ms) => new Promise<void>((resolve) => void setTimeout(resolve, ms)),
   })
 
   const openMark = (sessionID: string, id: MessageID) => {
