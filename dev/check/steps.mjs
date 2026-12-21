@@ -1034,7 +1034,7 @@ export const STEPS = [
   },
   {
     id: "U1",
-    title: "Use again from the app's message menu: the draft stays, the text goes in at the caret, nothing is sent",
+    title: "Use again from the app's message menu: the draft stays, the text goes in on a line of its own, nothing is sent",
     run: async (c) => {
       const { id, texts } = await reuseSession(c)
       await open(c, id)
@@ -1069,8 +1069,7 @@ export const STEPS = [
       await sleep(2000)
       const count = (await c.api.messages(id)).length
       await shot(c, "u1-composer")
-      expect(after.text.includes(texts[1]), `the composer reads ${visible(after.text)}`)
-      expect(after.text.includes("Sample draft"), `the draft is gone: ${visible(after.text)}`)
+      expect(after.text === `Sample draft\n${texts[1]}`, `the composer reads ${visible(after.text)}, not the draft, a line break and the text`)
       expect(count === sent, `${count - sent} messages more in the session: something was sent`)
       await c.helper.order("draft", { text: "" })
       return pass(
@@ -1081,11 +1080,15 @@ export const STEPS = [
   },
   {
     id: "U2",
-    title: "Use again from a square's menu; with Settings open the row is disabled",
+    title: "Use again from a square's menu; with Settings open picking it inserts nothing and breaks nothing",
     run: async (c) => {
       const { id, texts } = await reuseSession(c)
       await open(c, id)
       await sleep(1000)
+      // Does Text() show InsertText at once (same task) on the conversation? Waypoints relies on it.
+      await c.helper.order("draft", { text: "" })
+      const probe = await c.helper.order("insertProbe", { text: "Sample probe" })
+      c.u2 = { probe }
       const draft = await c.helper.order("draft", { text: "Sample draft" })
       expect(draft === "Sample draft", `the draft reads ${visible(draft)}`)
       const sent = (await c.api.messages(id)).length
@@ -1113,40 +1116,39 @@ export const STEPS = [
       await sleep(2000)
       const count = (await c.api.messages(id)).length
       await shot(c, "u2-composer")
-      expect(after.text.includes(texts[1]), `the composer reads ${visible(after.text)}`)
-      expect(after.text.includes("Sample draft"), `the draft is gone: ${visible(after.text)}`)
+      expect(after.text === `Sample draft\n${texts[1]}`, `the composer reads ${visible(after.text)}, not the draft, a line break and the text`)
       expect(count === sent, `${count - sent} messages more in the session: something was sent`)
       await c.helper.order("draft", { text: "" })
-      // Settings: no composer on screen, the row is there but disabled.
+      // Settings: the app keeps the session's composer "active" under it, so the row is offered as
+      // the app decides; the plugin cannot see Settings. Picking it must insert nothing and break nothing.
       const settings = await openSettings(c)
       expect(settings, "Settings did not open")
       const inSettings = await composer(c)
-      let disabled
-      let picked = ""
+      c.u2.settingsProbe = await c.helper.order("insertProbe", { text: "Sample probe" })
+      let offered
+      let inside
       try {
-        disabled = await squareMenu(2)
+        offered = await squareMenu(2)
         await shot(c, "u2-square-menu-settings")
-        // Enabled where it should not be: what picking it does is the evidence.
-        if (disabled && !disabled.disabled) {
+        if (offered && !offered.disabled) {
           await c.app.ins.action("popup-item-reuse", "click")
           await sleep(2500)
-          const now = await composer(c)
-          picked = `; picked anyway: the composer then reads ${visible(now.text)} (active ${now.active}, focused ${now.focused}), Settings ${(await elements(c)).some((each) => each.key === "settings-page") ? "still open" : "closed"}`
-          if ((await elements(c)).some((each) => each.key === "settings-page")) await escape(c)
-          await sleep(1200)
-          const closed = await composer(c)
-          picked += `; once Settings closed it reads ${visible(closed.text)} (routed ${closed.routed === id ? "this session" : closed.routed})`
-          await c.helper.order("draft", { text: "" })
-        } else {
-          await escape(c)
-          await sleep(400)
-        }
+          inside = await composer(c)
+        } else await escape(c)
+        await sleep(400)
       } finally {
         if ((await elements(c)).some((each) => each.key === "settings-page")) await escape(c)
-        await sleep(800)
+        await sleep(1200)
       }
-      expect(disabled?.label === "Use again" && disabled.disabled, `in Settings: ${JSON.stringify(disabled)} (composer active ${inSettings.active}, focused ${inSettings.focused}, routed ${inSettings.routed === id ? "this session" : inSettings.routed})${picked}`)
-      return pass(`square 1 "${noteRow.label}"; square 2 "${row.label}" turned the draft into ${visible(after.text)} (focused: ${after.focused}); ${count} messages before and after; in Settings (composer active ${inSettings.active}) the row is "${disabled.label}", disabled`)
+      const closed = await composer(c)
+      const problems = await c.helper.order("console", { plugin: "opencode-waypoints" })
+      const noisy = problems.filter((line) => line.level !== "log" && line.level !== "info" && line.level !== "debug")
+      const probed = (p) => `same task ${visible(p.same)}, a frame later ${visible(p.frame)}`
+      const settingsNote = `in Settings (composer active ${inSettings.active}, routed ${inSettings.routed === id ? "this session" : inSettings.routed}) the row is "${offered?.label}" ${offered?.disabled ? "disabled" : "enabled"}${inside ? `; picked, the composer reads ${visible(inside.text)}` : ""}; after Settings closed it reads ${visible(closed.text)}; InsertText then Text(): conversation ${probed(c.u2.probe)}, Settings ${probed(c.u2.settingsProbe)}`
+      expect(offered?.label === "Use again", `no Use again row in Settings: ${JSON.stringify(offered)}`)
+      expect(closed.text === "" && (!inside || inside.text === ""), `something was inserted from Settings: ${settingsNote}`)
+      expect(!noisy.length, `console: ${noisy.map((line) => `${line.level}: ${line.message}`).join(" | ")}`)
+      return pass(`square 1 "${noteRow.label}"; square 2 "${row.label}" turned the draft into ${visible(after.text)} (focused: ${after.focused}); ${count} messages before and after; ${settingsNote}`)
     },
   },
   {

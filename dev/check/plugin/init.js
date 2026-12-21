@@ -204,6 +204,18 @@ module.exports = plugin.defineWindow((ctx) => {
       return { text: Composer.Text(), active: Composer.Active(), focused: typeof Composer.Focused === "function" ? Composer.Focused() : null, routed: (routed && routed.id) || null }
     },
     // Writes a draft as a user would have typed it. Only the check's disposable profile loads this plugin.
+    // Whether Text() shows InsertText at once, in the same task, and a frame later. Puts the old text back.
+    insertProbe: async (arg) => {
+      if (!cfg.orders) throw new Error("no check profile")
+      const Composer = S("Composer")
+      const before = Composer.Text()
+      Composer.InsertText(String(arg.text))
+      const same = Composer.Text()
+      await task.wait()
+      const frame = Composer.Text()
+      Composer.SetText(before)
+      return { before, same, frame }
+    },
     // Text() can lag a few frames behind SetText right after a session opens: wait up to 2 s for it.
     draft: async (arg) => {
       if (!cfg.orders) throw new Error("no check profile")
