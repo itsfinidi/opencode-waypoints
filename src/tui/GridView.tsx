@@ -11,7 +11,7 @@ import type { MessageID } from "../model/types"
 import type { FeedState } from "../source/feed"
 import { compactionHelp, dayHelp, type Texts } from "../view/texts"
 import { MARK_HEX } from "../view/colors"
-import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, watchBox, type GridCell, type GridLine } from "./grid"
+import { cellWidth, focusOf, gridLayout, themeColor, gridRows, gridSize, rule, watchBox, type GridCell, type GridLine } from "./grid"
 import type { Jumper } from "./jump"
 import type { TuiState } from "./state"
 
@@ -39,6 +39,8 @@ const RIGHT = 2
 export function Grid(props: { sessionID: string; app: GridApp }) {
   const app = props.app
   const theme = () => app.context.theme
+  // Every colour read goes through `guard`: a theme that can't give one draws a fixed grey instead.
+  const muted = () => themeColor(theme, (t) => t.text.muted, "muted")
   const [box, setBox] = createSignal<{ width: number; top: number } | undefined>(undefined, { equals: (a, b) => a?.width === b?.width && a?.top === b?.top })
   const [screen, setScreen] = createSignal(guard("tui.grid.size", () => app.context.renderer.height, 0))
 
@@ -136,8 +138,8 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
 
   const cellColor = (cell: GridCell) => {
     if (cell.kind === "waypoint" && cell.color !== undefined) return MARK_HEX[cell.color].fill
-    if (cell.kind === "pending" || (cell.kind === "waypoint" && cell.dim)) return theme().text.faint
-    return cell.kind === "gap" ? theme().text.muted : theme().text.base
+    if (cell.kind === "pending" || (cell.kind === "waypoint" && cell.dim)) return themeColor(theme, (t) => t.text.faint, "faint")
+    return cell.kind === "gap" ? muted() : themeColor(theme, (t) => t.text.base, "base")
   }
 
   const lineText = (line: Exclude<GridLine, { kind: "cells" }>) =>
@@ -162,12 +164,12 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
         }}
       >
         <box flexDirection="row" flexShrink={0}>
-          <text fg={theme().text.muted} wrapMode="none" selectable={false}>
+          <text fg={muted()} wrapMode="none" selectable={false}>
             {header()}
           </text>
           <Show when={ready() !== undefined}>
             <text
-              fg={onlyMarked() ? theme().text.feedback.warning.base : theme().text.muted}
+              fg={onlyMarked() ? themeColor(theme, (t) => t.text.feedback.warning.base, "warning") : muted()}
               wrapMode="none"
               selectable={false}
               onMouseUp={click("tui.filter", (event) => {
@@ -177,7 +179,7 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
               {" ★"}
             </text>
             <text
-              fg={theme().text.muted}
+              fg={muted()}
               wrapMode="none"
               selectable={false}
               onMouseUp={click("tui.back", (event) => {
@@ -201,7 +203,7 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
                 </For>
               </box>
             ) : (
-              <text fg={theme().text.muted} wrapMode="none" truncate selectable={false}>
+              <text fg={muted()} wrapMode="none" truncate selectable={false}>
                 {lineText(line)}
               </text>
             )

@@ -155,6 +155,25 @@ export function rule(label: string, width: number, fill: string): string {
   return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`
 }
 
+/** Colours the grid uses when the terminal's theme can't give its own: greys readable on dark and light. */
+export const FALLBACK_COLOR = { base: "#a8a8a8", muted: "#8a8a8a", faint: "#6e6e6e", warning: "#d7a000" } as const
+
+/**
+ * A colour of the terminal's theme, read through `guard`: when the theme or the colour can't be
+ * read, `FALLBACK_COLOR[fallback]` and the failure recorded under `tui.grid.color`.
+ */
+export function themeColor<T, C>(theme: () => T, read: (theme: T) => C | null | undefined, fallback: keyof typeof FALLBACK_COLOR): C | string {
+  return guard<C | string>(
+    "tui.grid.color",
+    () => {
+      const color = read(theme())
+      if (color === undefined || color === null) throw new TypeError(`no ${fallback} colour`)
+      return color
+    },
+    FALLBACK_COLOR[fallback],
+  )
+}
+
 /** The screen height taken when the renderer gives none that is usable. */
 const SCREEN_ROWS = 24
 /** The size assumed until the grid's own box has been laid out: 40 columns, the screen less 4 rows. */

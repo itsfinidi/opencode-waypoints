@@ -505,6 +505,18 @@ function rule(label2, width, fill) {
   const text = widthOf(label2) + 1 <= room ? `${label2} ` : cut === "" ? "…" : `${cut} …`;
   return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`;
 }
+var FALLBACK_COLOR = { base: "#a8a8a8", muted: "#8a8a8a", faint: "#6e6e6e", warning: "#d7a000" };
+function themeColor(theme, read, fallback) {
+  return guard(
+    "tui.grid.color",
+    () => {
+      const color = read(theme());
+      if (color === void 0 || color === null) throw new TypeError(`no ${fallback} colour`);
+      return color;
+    },
+    FALLBACK_COLOR[fallback]
+  );
+}
 var SCREEN_ROWS = 24;
 var ASSUMED_WIDTH = 40;
 var ASSUMED_SPARE_ROWS = 4;
@@ -561,6 +573,7 @@ var RIGHT = 2;
 function Grid(props) {
   const app = props.app;
   const theme = () => app.context.theme;
+  const muted = () => themeColor(theme, (t) => t.text.muted, "muted");
   const [box, setBox] = createSignal(void 0, { equals: (a, b) => a?.width === b?.width && a?.top === b?.top });
   const [screen, setScreen] = createSignal(guard("tui.grid.size", () => app.context.renderer.height, 0));
   const measure = (node) => guard(
@@ -637,8 +650,8 @@ function Grid(props) {
   });
   const cellColor = (cell) => {
     if (cell.kind === "waypoint" && cell.color !== void 0) return MARK_HEX[cell.color].fill;
-    if (cell.kind === "pending" || cell.kind === "waypoint" && cell.dim) return theme().text.faint;
-    return cell.kind === "gap" ? theme().text.muted : theme().text.base;
+    if (cell.kind === "pending" || cell.kind === "waypoint" && cell.dim) return themeColor(theme, (t) => t.text.faint, "faint");
+    return cell.kind === "gap" ? muted() : themeColor(theme, (t) => t.text.base, "base");
   };
   const lineText = (line) => guard(
     "tui.grid.line",
@@ -659,12 +672,12 @@ function Grid(props) {
     }}
   >
         <box flexDirection="row" flexShrink={0}>
-          <text fg={theme().text.muted} wrapMode="none" selectable={false}>
+          <text fg={muted()} wrapMode="none" selectable={false}>
             {header()}
           </text>
           <Show when={ready() !== void 0}>
             <text
-    fg={onlyMarked() ? theme().text.feedback.warning.base : theme().text.muted}
+    fg={onlyMarked() ? themeColor(theme, (t) => t.text.feedback.warning.base, "warning") : muted()}
     wrapMode="none"
     selectable={false}
     onMouseUp={click("tui.filter", (event) => {
@@ -674,7 +687,7 @@ function Grid(props) {
               {" ★"}
             </text>
             <text
-    fg={theme().text.muted}
+    fg={muted()}
     wrapMode="none"
     selectable={false}
     onMouseUp={click("tui.back", (event) => {
@@ -692,7 +705,7 @@ function Grid(props) {
                       {cell.label}
                     </text>}
                 </For>
-              </box> : <text fg={theme().text.muted} wrapMode="none" truncate selectable={false}>
+              </box> : <text fg={muted()} wrapMode="none" truncate selectable={false}>
                 {lineText(line)}
               </text>}
         </For>

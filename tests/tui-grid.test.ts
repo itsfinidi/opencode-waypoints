@@ -4,7 +4,7 @@ import { buildModel } from "../src/model/build"
 import type { Marks } from "../src/model/marks"
 import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
 import { MIN_SLOTS } from "../src/model/window"
-import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
+import { cellWidth, focusOf, FALLBACK_COLOR, gridLayout, gridRows, gridSize, rule, themeColor, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
 
 const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
 /** Noon of a local day of December 2026: a day line falls where `day` changes. */
@@ -332,5 +332,24 @@ describe("watchBox", () => {
     flush()
     expect(measured).toEqual(["a", "a"])
     expect(problems().get("tui.grid.size")).toBe("Error: failed")
+  })
+})
+
+describe("themeColor", () => {
+  const theme = { text: { muted: { r: 0.5 }, feedback: { warning: { base: { r: 1 } } } } }
+  test("the theme's colour", () => {
+    expect(themeColor(() => theme, (t) => t.text.muted, "muted")).toBe(theme.text.muted)
+    expect(themeColor(() => theme, (t) => t.text.feedback.warning.base, "warning")).toBe(theme.text.feedback.warning.base)
+  })
+  test("a fixed colour when the theme or the colour can't be read, and the failure is recorded", () => {
+    const missing = { text: {} } as unknown as typeof theme
+    expect(themeColor(() => missing, (t) => t.text.muted, "muted")).toBe(FALLBACK_COLOR.muted)
+    expect(themeColor(() => missing, (t) => t.text.feedback.warning.base, "warning")).toBe(FALLBACK_COLOR.warning)
+    expect(themeColor(() => { throw new Error("boom") }, (t: typeof theme) => t.text.muted, "base")).toBe(FALLBACK_COLOR.base)
+    expect(problems().get("tui.grid.color")).toBeDefined()
+    expect(themeColor(() => theme, () => null, "faint")).toBe(FALLBACK_COLOR.faint)
+  })
+  test("the fixed colours are hex colours", () => {
+    for (const color of Object.values(FALLBACK_COLOR)) expect(color).toMatch(/^#[0-9a-f]{6}$/)
   })
 })
