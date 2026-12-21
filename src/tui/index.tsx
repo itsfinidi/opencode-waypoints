@@ -246,6 +246,13 @@ function start(context: Context, texts: Texts, cleanups: (() => void)[], parts: 
     dispatch: (id) => context.keymap.dispatch(id),
     toast: (message) => context.ui.toast.show({ message }),
     texts,
+    mode: () => context.keymap.mode.current(),
+    // Not in the typed API, like `loadMore`: feature-detected and guarded; without it the jump waits.
+    more: (sessionID) => {
+      const message = context.data.session.message as unknown as { more?: unknown }
+      const more = message.more
+      return typeof more === "function" ? more.call(message, sessionID) === true : undefined
+    },
     // The renderer's own frame counter (OpenTUI's `frameId`): no frame for a while, the rows are laid out.
     settled: () => whenQuiet(() => (context.renderer as unknown as { frameId?: unknown }).frameId, timers),
     delay: (ms) => new Promise<void>((resolve) => void setTimeout(resolve, ms)),

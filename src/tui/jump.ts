@@ -5,13 +5,17 @@
 // A wrong count lands on a wrong message without any error, so when the count can't be proved the
 // jump opens the terminal's own "Jump to message" instead.
 //
-// The terminal scrolls by the heights its rows have when the steps run. Right after the pages load,
+// The terminal scrolls by the heights its rows have when the steps run. Right after pages load,
 // markdown replies and a compaction summary do not have their real heights yet (2.6.6: the first
-// jump in a terminal just opened landed on question 1 or inside the summary). So every jump
-// dispatches the same navigation again once the terminal has laid out its rows (`settled`), or at
-// fixed times (JUMP_AGAIN_AT) when it gives no way to tell. Going to the same place again changes
-// nothing when the first burst was right.
-import { guard, guardAsync } from "../guard"
+// jump in a terminal just opened landed on question 1 or inside the summary). So when pages were
+// missing, a jump waits until the terminal has laid them out (`settled`, or SETTLE_FALLBACK_MS when
+// it gives no way to tell) and only then plans and dispatches, once. When none were missing it
+// dispatches at once.
+//
+// A dispatch into a dialog acts on the dialog (2.6.6: "last user message" closed an open palette,
+// and what the user typed next went to the prompt). So a jump dispatches only while the terminal's
+// input mode is the one it started in; otherwise it is dropped without a word.
+import { guard } from "../guard"
 import { popBack, pushBack, type ReadingPoint } from "../model/back"
 import type { MessageID, Model } from "../model/types"
 import type { Texts } from "../view/texts"
@@ -29,8 +33,8 @@ const PREVIOUS_USER = "session.message.user.previous"
 const TIMELINE = "session.timeline"
 const LAST = "session.last"
 
-/** When the terminal can't say it has settled: the times, in ms after the burst, of the jumps again. */
-export const JUMP_AGAIN_AT = [400, 1200] as const
+/** When the terminal can't say it has settled: how long a jump waits after loading missing pages. */
+export const SETTLE_FALLBACK_MS = 1000
 
 /** The terminal's user-message navigation skips a message whose text is empty or only whitespace. */
 const hasText = (message: StoreMessage) => typeof message.text === "string" && message.text.trim() !== ""
@@ -95,10 +99,16 @@ export interface JumpDeps {
   dispatch(id: string): void
   toast(text: string): void
   texts: Pick<Texts, "t" | "number">
+  /** The terminal's input mode (`keymap.mode.current()`). A jump dispatches only into the mode it started in. */
+  mode(): string
   /**
-   * Resolves once the terminal has laid out what the jump loaded and scrolled (`whenQuiet`);
-   * `undefined` when it gives no way to tell, and then `delay` gives the times. Without either, a
-   * jump dispatches once.
+   * Whether the store lacks pages of the session (the untyped `message.more`). `undefined`, a
+   * throw or no function at all count as missing: the jump then waits for the layout.
+   */
+  more?(sessionID: string): boolean | undefined
+  /**
+   * Resolves once the terminal has laid out what the jump loaded (`whenQuiet`); `undefined` when it
+   * gives no way to tell, and then the jump waits SETTLE_FALLBACK_MS with `delay`.
    */
   settled?(): Promise<void> | undefined
   /** Resolves after `ms` milliseconds. */
@@ -133,9 +143,19 @@ export function createJumper(deps: JumpDeps): Jumper {
     if (number !== undefined) toast(() => deps.texts.t("tui.jump.timeline", { number: deps.texts.number(number) }))
   }
 
-  /** Whether the jump of `ticket` is still the newest and its session still on screen. */
-  const current = (ticket: number, sessionID: string) =>
-    ticket === latest && (deps.routed === undefined || guard("tui.jump.routed", () => deps.routed!(), undefined) === sessionID)
+  /** The input mode now, or undefined when it can't be read (which drops a jump). */
+  const modeNow = () => guard("tui.jump.mode", () => {
+    const mode = deps.mode()
+    if (typeof mode !== "string") throw new TypeError("mode")
+    return mode
+  }, undefined)
+
+  /**
+   * Whether the jump of `ticket` may still dispatch: it is the newest, its session is on screen and
+   * the input mode is the one it started in (no palette or dialog opened since).
+   */
+  const current = (ticket: number, sessionID: string, mode: string) =>
+    ticket === latest && (deps.routed === undefined || guard("tui.jump.routed", () => deps.routed!(), undefined) === sessionID) && modeNow() === mode
 
   /** How to reach `target` with the store as it is now. */
   const planNow = (sessionID: string, target: MessageID): JumpPlan => {
@@ -145,60 +165,45 @@ export function createJumper(deps: JumpDeps): Jumper {
     return guard("tui.jump", () => planJump(model, store, target), { kind: "timeline", reason: "mismatch" })
   }
 
-  const burst = (steps: number) => dispatch(LAST_USER, ...Array.from({ length: steps }, () => PREVIOUS_USER))
-
-  /**
-   * The same navigation again, planned on the store as it is then, once the terminal has laid out
-   * its rows. A newer jump, a ↩ or another session on screen cancels it.
-   */
-  async function again(ticket: number, sessionID: string, target: MessageID, number: number | undefined): Promise<void> {
-    const settle = guard("tui.jump.settle", () => deps.settled?.(), undefined)
-    const waits: (() => Promise<void>)[] =
-      settle !== undefined
-        ? [() => settle]
-        : deps.delay === undefined
-          ? []
-          : JUMP_AGAIN_AT.map((at, index) => () => deps.delay!(at - (index === 0 ? 0 : JUMP_AGAIN_AT[index - 1]!)))
-    for (const wait of waits) {
-      // A wait that fails only comes early.
-      await guard("tui.jump.settle", wait, Promise.resolve())
-      if (!current(ticket, sessionID)) return
-      const plan = planNow(sessionID, target)
-      if (plan.kind === "timeline") {
-        timeline(number)
-        return
-      }
-      if (!burst(plan.steps)) return
-    }
+  /** Until the terminal has laid out what was loaded. A wait that fails only ends early. */
+  const settle = async () => {
+    const signal = guard("tui.jump.settle", () => deps.settled?.(), undefined)
+    const wait = signal ?? guard("tui.jump.settle", () => deps.delay?.(SETTLE_FALLBACK_MS), undefined)
+    if (wait !== undefined) await guard("tui.jump.settle", () => wait, Promise.resolve())
   }
 
-  /** Lands on `target` and says whether it did. */
+  /** Lands on `target` and says whether it did. Dispatches once, or not at all. */
   async function go(sessionID: string, target: MessageID, number: number | undefined): Promise<boolean> {
     const ticket = ++latest
+    const mode = modeNow()
+    if (mode === undefined) return false
+    // Asked before the load: afterwards the store has them all.
+    const missing = guard("tui.jump.more", () => deps.more?.(sessionID), undefined) !== false
     // Boxed, so that `guard` does not take the promise as its own and hide a rejection.
     const loading = guard("tui.jump.load", () => {
       const promise = deps.loadAll(sessionID)
       return promise === undefined ? undefined : { promise }
     }, undefined)
     if (loading === undefined) {
-      timeline(number)
+      if (current(ticket, sessionID, mode)) timeline(number)
       return false
     }
     const loaded = await guard("tui.jump.load", async () => (await loading.promise, true), Promise.resolve(false))
-    if (ticket !== latest) return false
-    if (deps.routed !== undefined && guard("tui.jump.routed", () => deps.routed!(), undefined) !== sessionID) return false
+    if (!current(ticket, sessionID, mode)) return false
     if (!loaded) {
       timeline(number)
       return false
+    }
+    if (missing) {
+      await settle()
+      if (!current(ticket, sessionID, mode)) return false
     }
     const plan = planNow(sessionID, target)
     if (plan.kind === "timeline") {
       timeline(number)
       return false
     }
-    if (!burst(plan.steps)) return false
-    guardAsync("tui.jump.again", () => again(ticket, sessionID, target, number))
-    return true
+    return dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER))
   }
 
   return {

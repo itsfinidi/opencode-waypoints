@@ -712,7 +712,7 @@ var LAST_USER = "session.messages_last_user";
 var PREVIOUS_USER = "session.message.user.previous";
 var TIMELINE = "session.timeline";
 var LAST = "session.last";
-var JUMP_AGAIN_AT = [400, 1200];
+var SETTLE_FALLBACK_MS = 1e3;
 var hasText = (message) => typeof message.text === "string" && message.text.trim() !== "";
 function planJump(model, store, target) {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" };
@@ -757,53 +757,52 @@ function createJumper(deps) {
     dispatch(TIMELINE);
     if (number !== void 0) toast(() => deps.texts.t("tui.jump.timeline", { number: deps.texts.number(number) }));
   };
-  const current = (ticket, sessionID) => ticket === latest && (deps.routed === void 0 || guard("tui.jump.routed", () => deps.routed(), void 0) === sessionID);
+  const modeNow = () => guard("tui.jump.mode", () => {
+    const mode = deps.mode();
+    if (typeof mode !== "string") throw new TypeError("mode");
+    return mode;
+  }, void 0);
+  const current = (ticket, sessionID, mode) => ticket === latest && (deps.routed === void 0 || guard("tui.jump.routed", () => deps.routed(), void 0) === sessionID) && modeNow() === mode;
   const planNow = (sessionID, target) => {
     const model = guard("tui.jump", () => deps.model(sessionID), void 0);
     if (model === void 0) return { kind: "timeline", reason: "not-loaded" };
     const store = guard("tui.jump.store", () => deps.store(sessionID), []);
     return guard("tui.jump", () => planJump(model, store, target), { kind: "timeline", reason: "mismatch" });
   };
-  const burst = (steps) => dispatch(LAST_USER, ...Array.from({ length: steps }, () => PREVIOUS_USER));
-  async function again(ticket, sessionID, target, number) {
-    const settle = guard("tui.jump.settle", () => deps.settled?.(), void 0);
-    const waits = settle !== void 0 ? [() => settle] : deps.delay === void 0 ? [] : JUMP_AGAIN_AT.map((at, index) => () => deps.delay(at - (index === 0 ? 0 : JUMP_AGAIN_AT[index - 1])));
-    for (const wait of waits) {
-      await guard("tui.jump.settle", wait, Promise.resolve());
-      if (!current(ticket, sessionID)) return;
-      const plan = planNow(sessionID, target);
-      if (plan.kind === "timeline") {
-        timeline(number);
-        return;
-      }
-      if (!burst(plan.steps)) return;
-    }
-  }
+  const settle = async () => {
+    const signal = guard("tui.jump.settle", () => deps.settled?.(), void 0);
+    const wait = signal ?? guard("tui.jump.settle", () => deps.delay?.(SETTLE_FALLBACK_MS), void 0);
+    if (wait !== void 0) await guard("tui.jump.settle", () => wait, Promise.resolve());
+  };
   async function go(sessionID, target, number) {
     const ticket = ++latest;
+    const mode = modeNow();
+    if (mode === void 0) return false;
+    const missing = guard("tui.jump.more", () => deps.more?.(sessionID), void 0) !== false;
     const loading = guard("tui.jump.load", () => {
       const promise = deps.loadAll(sessionID);
       return promise === void 0 ? void 0 : { promise };
     }, void 0);
     if (loading === void 0) {
-      timeline(number);
+      if (current(ticket, sessionID, mode)) timeline(number);
       return false;
     }
     const loaded = await guard("tui.jump.load", async () => (await loading.promise, true), Promise.resolve(false));
-    if (ticket !== latest) return false;
-    if (deps.routed !== void 0 && guard("tui.jump.routed", () => deps.routed(), void 0) !== sessionID) return false;
+    if (!current(ticket, sessionID, mode)) return false;
     if (!loaded) {
       timeline(number);
       return false;
+    }
+    if (missing) {
+      await settle();
+      if (!current(ticket, sessionID, mode)) return false;
     }
     const plan = planNow(sessionID, target);
     if (plan.kind === "timeline") {
       timeline(number);
       return false;
     }
-    if (!burst(plan.steps)) return false;
-    guardAsync("tui.jump.again", () => again(ticket, sessionID, target, number));
-    return true;
+    return dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER));
   }
   return {
     jump: (sessionID, target, number) => guard("tui.jump", async () => {
@@ -1848,7 +1847,9 @@ var NEEDS = [
   ["data.on", (context) => method(field(context, "data"), "on") !== void 0],
   ["storage.store", (context) => method(field(context, "storage"), "store") !== void 0],
   ["ui.slot", (context) => method(field(context, "ui"), "slot") !== void 0],
-  ["keymap.layer", (context) => method(field(context, "keymap"), "layer") !== void 0]
+  ["keymap.layer", (context) => method(field(context, "keymap"), "layer") !== void 0],
+  // A jump dispatches only into the input mode it started in (jump.ts).
+  ["keymap.mode", (context) => method(field(field(context, "keymap"), "mode"), "current") !== void 0]
 ];
 function missingApi(context) {
   return NEEDS.filter(([, has3]) => !has3(context)).map(([name]) => name);
@@ -2212,6 +2213,13 @@ function start(context, texts, cleanups, parts, measured) {
     dispatch: (id) => context.keymap.dispatch(id),
     toast: (message) => context.ui.toast.show({ message }),
     texts,
+    mode: () => context.keymap.mode.current(),
+    // Not in the typed API, like `loadMore`: feature-detected and guarded; without it the jump waits.
+    more: (sessionID) => {
+      const message = context.data.session.message;
+      const more = message.more;
+      return typeof more === "function" ? more.call(message, sessionID) === true : void 0;
+    },
     // The renderer's own frame counter (OpenTUI's `frameId`): no frame for a while, the rows are laid out.
     settled: () => whenQuiet(() => context.renderer.frameId, timers),
     delay: (ms) => new Promise((resolve) => void setTimeout(resolve, ms))

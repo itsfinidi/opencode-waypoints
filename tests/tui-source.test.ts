@@ -52,7 +52,7 @@ function fullContext() {
     data: { ...fakeData(rootSession(SESSION)).data, on: () => () => {} },
     storage: { store: () => [{}, async () => {}] },
     ui: { slot: () => () => {} },
-    keymap: { layer: () => {} },
+    keymap: { layer: () => {}, mode: { current: () => "base" } },
   }
 }
 
@@ -283,8 +283,11 @@ test("missingApi names what the terminal lacks", () => {
   expect(missingApi({ ...fullContext(), client: {} })).toEqual(["client.message.list"])
   expect(missingApi({ ...fullContext(), storage: {} })).toEqual(["storage.store"])
   expect(missingApi({ ...fullContext(), ui: { slot: "slot" } })).toEqual(["ui.slot"])
-  expect(missingApi({ ...fullContext(), keymap: {} })).toEqual(["keymap.layer"])
-  const everything = ["client.message.list", ...store, "storage.store", "ui.slot", "keymap.layer"]
+  expect(missingApi({ ...fullContext(), keymap: {} })).toEqual(["keymap.layer", "keymap.mode"])
+  // A jump dispatches only into the input mode it started in: without the mode it can't know.
+  expect(missingApi({ ...fullContext(), keymap: { layer: () => {} } })).toEqual(["keymap.mode"])
+  expect(missingApi({ ...fullContext(), keymap: { layer: () => {}, mode: {} } })).toEqual(["keymap.mode"])
+  const everything = ["client.message.list", ...store, "storage.store", "ui.slot", "keymap.layer", "keymap.mode"]
   for (const context of [{}, undefined, null, "context"]) expect(missingApi(context)).toEqual(everything)
 })
 

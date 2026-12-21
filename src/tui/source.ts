@@ -172,6 +172,8 @@ const NEEDS: readonly (readonly [string, (context: unknown) => boolean])[] = [
   ["storage.store", (context) => method(field(context, "storage"), "store") !== undefined],
   ["ui.slot", (context) => method(field(context, "ui"), "slot") !== undefined],
   ["keymap.layer", (context) => method(field(context, "keymap"), "layer") !== undefined],
+  // A jump dispatches only into the input mode it started in (jump.ts).
+  ["keymap.mode", (context) => method(field(field(context, "keymap"), "mode"), "current") !== undefined],
 ]
 
 /** The names of what the part needs and this terminal lacks; empty means the part can run. Never throws. */
