@@ -25,14 +25,15 @@ test.each(languages)("%s: ten turns, none empty", (language) => {
 test.each(languages)("%s: file names, commands, flags and code as in English, turn by turn", (language) => {
   demo.en.turns.forEach(([question, answer], index) => {
     const [translatedQuestion, translatedAnswer] = demo[language].turns[index]
-    for (const fragment of [...code(question), ...flags(question)]) expect(translatedQuestion).toContain(fragment)
-    for (const fragment of code(answer)) expect(translatedAnswer).toContain(fragment)
+    expect(code(translatedQuestion).sort()).toEqual(code(question).sort())
+    expect(flags(translatedQuestion).sort()).toEqual(flags(question).sort())
+    expect(code(translatedAnswer).sort()).toEqual(code(answer).sort())
   })
   const questions = (days) => [...days.first, ...days.second]
   questions(demoDays.en).forEach((question, index) => {
     const translated = questions(demoDays[language])[index]
-    for (const fragment of flags(question)) expect(translated).toContain(fragment)
-    for (const fragment of code(demoReply(question))) expect(demoReply(translated)).toContain(fragment)
+    expect(flags(translated).sort()).toEqual(flags(question).sort())
+    expect(code(demoReply(translated)).sort()).toEqual(code(demoReply(question)).sort())
   })
 })
 
