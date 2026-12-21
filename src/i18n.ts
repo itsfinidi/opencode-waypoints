@@ -56,9 +56,25 @@ const en = {
   "diagnose.problems": "Problems",
   "diagnose.none": "None",
   "diagnose.version": "Version",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: go to message…",
+  "tui.command.mark": "Waypoints: mark message…",
+  "tui.command.toggle": "Waypoints: show or hide the grid",
+  "tui.command.back": "Waypoints: go back",
+  "tui.jump.unknown": "There is no message {{number}}.",
+  "tui.jump.timeline": "Waypoints can't go to message {{number}} directly. Pick it in Jump to message.",
+  "tui.mark.title": "Message {{number}}",
+  "tui.diagnose.missing": "This terminal lacks {{what}}. Waypoints needs OpenCode 2.6.6 or later.",
 }
 
-const es: typeof en = {
+/** The terminal's texts. Until they are translated, only English has them and fills them in every language. */
+type Untranslated = Extract<keyof typeof en, `tui.${string}`>
+/** Every key of English; the terminal's untranslated ones may be missing. */
+type Dictionary = Omit<typeof en, Untranslated> & Partial<Pick<typeof en, Untranslated>>
+
+const es: Dictionary = {
   "rail.label": "Tus mensajes",
   "square.label": "Mensaje {{number}}",
   "square.pending.steer": "Se enviará en cuanto el agente pueda",
@@ -116,7 +132,7 @@ const es: typeof en = {
 }
 
 // French.
-const fr: typeof en = {
+const fr: Dictionary = {
   "rail.label": "Vos messages",
   "square.label": "Message {{number}}",
   "square.pending.steer": "Sera envoyé dès que l’agent pourra le recevoir",
@@ -174,7 +190,7 @@ const fr: typeof en = {
 }
 
 // German.
-const de: typeof en = {
+const de: Dictionary = {
   "rail.label": "Deine Nachrichten",
   "square.label": "Nachricht {{number}}",
   "square.pending.steer": "Wird gesendet, sobald der Agent sie annehmen kann",
@@ -232,7 +248,7 @@ const de: typeof en = {
 }
 
 // Italian.
-const it: typeof en = {
+const it: Dictionary = {
   "rail.label": "I tuoi messaggi",
   "square.label": "Messaggio {{number}}",
   "square.pending.steer": "Verrà inviato appena l’agente potrà riceverlo",
@@ -290,7 +306,7 @@ const it: typeof en = {
 }
 
 // Brazilian Portuguese; OpenCode has no European Portuguese interface.
-const br: typeof en = {
+const br: Dictionary = {
   "rail.label": "Suas mensagens",
   "square.label": "Mensagem {{number}}",
   "square.pending.steer": "Será enviada assim que o agente puder recebê-la",
@@ -348,7 +364,7 @@ const br: typeof en = {
 }
 
 // Simplified Chinese.
-const zh: typeof en = {
+const zh: Dictionary = {
   "rail.label": "你的消息",
   "square.label": "消息 {{number}}",
   "square.pending.steer": "智能体可以接收时会立即发送",
@@ -406,7 +422,7 @@ const zh: typeof en = {
 }
 
 // Japanese.
-const ja: typeof en = {
+const ja: Dictionary = {
   "rail.label": "あなたのメッセージ",
   "square.label": "メッセージ {{number}}",
   "square.pending.steer": "エージェントが受け取れるようになり次第送信されます",
@@ -464,7 +480,7 @@ const ja: typeof en = {
 }
 
 // Korean.
-const ko: typeof en = {
+const ko: Dictionary = {
   "rail.label": "내 메시지",
   "square.label": "메시지 {{number}}",
   "square.pending.steer": "에이전트가 받을 수 있게 되면 바로 전송됩니다",
@@ -522,3 +538,6 @@ const ko: typeof en = {
 }
 
 export const messages = { en, es, fr, de, it, br, zh, ja, ko }
+
+/** OpenCode's code of a language the plugin speaks. */
+export type Lang = keyof typeof messages
