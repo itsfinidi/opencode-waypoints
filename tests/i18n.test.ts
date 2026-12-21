@@ -41,6 +41,10 @@ test("the reply footer and the menu row show the number the strip shows", () => 
   }
 })
 
-test("the reply preview's word is gone with the reply preview", () => {
-  for (const dictionary of Object.values(messages)) expect(Object.keys(dictionary)).not.toContain("preview.reply")
+test("the two parts of the preview have distinct labels in every locale", () => {
+  for (const dictionary of Object.values(messages)) {
+    expect(dictionary["preview.user"]).toBeTruthy()
+    expect(dictionary["preview.reply"]).toBeTruthy()
+    expect(dictionary["preview.user"]).not.toBe(dictionary["preview.reply"])
+  }
 })

@@ -49,6 +49,50 @@ const draw = (fake: ReturnType<typeof fakeCtx>, props: Record<string, unknown> =
 const shownKeys = (root: FakeNode | null) => (root ? byKey(root, "list")!.children.map((child) => child.props.key as string) : [])
 const square = (n: number) => `sq:${msgID(n)}`
 
+test("hover opens only the current preview without reading the session again", async () => {
+  const fake = await shown(3)
+  const timeline = fake.services.Timeline
+  const answer = (text: string) => {
+    timeline.Turns.mockReturnValue([{ role: "user", messageId: msgID(1) }, { role: "assistant", messageId: msgID(1, "a"), text, completed: true }])
+    timeline.Changed.emit()
+  }
+  const button = (n: number) => byKey(draw(fake)!, square(n))!
+  const tip = (n: number) => walk(button(n)).find((node) => node.type === "tooltip")
+  answer("One")
+  expect(tip(1)).toBeUndefined()
+  button(1).props.onHover({ entered: true })
+  expect(walk(button(1)).some((node) => node.content === "One")).toBe(true)
+  answer("Updated")
+  expect(walk(button(1)).some((node) => node.content === "Updated")).toBe(true)
+  const before = timeline.Turns.mock.calls.length
+  const requests = fake.server.paths.length
+  expect(tip(1)?.props.open).toBe(true)
+  button(2).props.onHover({ entered: true })
+  button(1).props.onHover({ entered: false })
+  expect(tip(1)).toBeUndefined()
+  expect(tip(2)?.props.open).toBe(true)
+  button(2).props.onHover({ entered: false })
+  expect(tip(2)).toBeUndefined()
+  button(1).props.onHover({ entered: true })
+  expect(tip(1)?.props.open).toBe(true)
+  expect(timeline.Turns).toHaveBeenCalledTimes(before)
+  expect(fake.server.paths).toHaveLength(requests)
+})
+
+test("the square dismisses its preview when the menu takes the pointer without a leave", async () => {
+  const fake = await shown(3)
+  const target = () => byKey(draw(fake)!, square(2))!
+  const preview = () => walk(target()).some((n) => n.type === "tooltip")
+  target().props.onHover({ entered: true })
+  expect(preview()).toBe(true)
+  target().props.onContextMenu({ x: 800, y: 450 })
+  expect(fake.services.Menu.OpenAsync).toHaveBeenCalledOnce()
+  expect(preview()).toBe(false)
+  await fake.clock.flush()
+  target().props.onHover({ entered: true })
+  expect(preview()).toBe(true)
+})
+
 test("nothing drawn without a session", async () => {
   const fake = fakeCtx()
   startWindow(fake.ctx, fake.host)

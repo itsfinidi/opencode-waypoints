@@ -14,7 +14,7 @@ const waypoint = (number: number, preview = `Question ${number}`): Waypoint => (
 const waypoints = (count: number) => Array.from({ length: count }, (_, index) => waypoint(index + 1))
 const NO_MARKS: Marks = { version: 1, marks: {} }
 
-const actions = (): StripActions => ({ jump: vi.fn(), menu: vi.fn(), page: vi.fn(), back: vi.fn(), filter: vi.fn(), hover: vi.fn(), key: vi.fn() })
+const actions = (): StripActions => ({ jump: vi.fn(), menu: vi.fn(), page: vi.fn(), back: vi.fn(), filter: vi.fn(), hover: vi.fn(), previewHover: vi.fn(), key: vi.fn() })
 const model = (entries: readonly Entry[], extra: Partial<StripModel> = {}): StripModel => ({
   entries,
   marks: NO_MARKS,
@@ -42,7 +42,7 @@ test("strip draws 9 slots for 87 messages around the active one", () => {
   const root = draw(model(entries, { activeID: "msg_41" }))
   const list = byKey(root, "list")!
   expect(list.children.map((child) => child.props.key)).toEqual(["sq:msg_1", "gap:head", "sq:msg_39", "sq:msg_40", "sq:msg_41", "sq:msg_42", "sq:msg_43", "gap:tail", "sq:msg_87"])
-  expect(textOf(byKey(root, "sq:msg_41")!)).toBe("41")
+  expect(walk(byKey(root, "sq:msg_41")!).find((n) => n.type === "text")?.content).toBe("41")
   expect(byKey(root, "sq:msg_41")!.props.selected).toBe(true)
   expect(byKey(root, "sq:msg_40")!.props.selected).toBeFalsy()
 })
@@ -60,7 +60,41 @@ test("a square jumps on a press and opens the menu where the pointer is", () => 
   expect(a.jump).toHaveBeenCalledWith("msg_2")
   square.props.onContextMenu({ kind: "press", x: 812, y: 340 })
   expect(a.menu).toHaveBeenCalledWith("msg_2", 812, 340)
-  expect(square.props.help).toBe("#2 · 14:32 — Question 2")
+  expect(square.props.help).toBeUndefined()
+})
+
+test("scrolling builds no hidden cards, and hover builds only the current card", () => {
+  const entries = waypoints(9)
+  expect(walk(draw(model(entries))).filter((n) => n.type === "tooltip")).toHaveLength(0)
+  const hovered = draw(model(entries, { preview: { id: "msg_1", reply: undefined } }))
+  expect(walk(hovered).filter((n) => n.type === "tooltip")).toHaveLength(1)
+  expect(textOf(hovered)).toContain("Question 1")
+  expect(textOf(hovered)).not.toContain("Assistant")
+})
+
+test("the native preview keeps the square as its interactive anchor and limits both sections", () => {
+  const root = draw(model(waypoints(3), { preview: { id: "msg_2", reply: "Sample reply" } }))
+  const square = byKey(root, "sq:msg_2")!
+  const tip = walk(square).find((n) => n.type === "tooltip")
+  expect(tip?.props.side).toBe("left")
+  const card = tip!.children[1]!
+  expect(textOf(card)).toContain("You · #2")
+  expect(textOf(card)).toContain("14:32")
+  expect(textOf(card)).toContain("Assistant")
+  expect(walk(card).find((n) => n.content === "Question 2")?.props.maxLines).toBe(3)
+  expect(walk(card).find((n) => n.content === "Sample reply")?.props.maxLines).toBe(4)
+  expect(textOf(byKey(root, "sq:msg_1")!)).not.toContain("Assistant")
+})
+
+test("a prompt with only an attachment keeps the count and no empty text block", () => {
+  const root = draw(model([{ ...waypoint(1, ""), files: 1 }], { preview: { id: "msg_1", reply: undefined } }))
+  expect(textOf(root)).toContain("1 attachment")
+  expect(walk(root).some((n) => n.content === "")).toBe(false)
+})
+
+test("plain preview stays available without a tooltip component", () => {
+  const root = node(strip({ ...ui, tooltip: undefined }, x, model(waypoints(2)), actions()))
+  expect(byKey(root, "sq:msg_2")!.props.help).toBe("#2 · 14:32 — Question 2")
 })
 
 test("a gap pages to its target", () => {
@@ -212,7 +246,7 @@ test("keys never contain message text", () => {
   expect(all.length).toBeGreaterThan(entries.length)
   for (const key of all) {
     if (key === "strip" || key === "list") continue
-    expect(key).toMatch(/^(sq|gap|day|cmp|back|star):[A-Za-z0-9_-]*$/)
+    expect(key).toMatch(/^(sq|tip|gap|day|cmp|back|star):[A-Za-z0-9_-]*$/)
   }
   expect(new Set(all).size).toBe(all.length)
 })

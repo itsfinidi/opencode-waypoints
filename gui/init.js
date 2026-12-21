@@ -226,21 +226,36 @@ function visibleItems(model, marks, onlyMarked) {
 // src/model/build.ts
 var PREVIEW_MAX = 280;
 var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map() };
-function preview(text) {
-  const line = text.replace(/\s+/g, " ").trim();
-  if (line.length <= PREVIEW_MAX) return line;
+function preview(text, limit = PREVIEW_MAX) {
   const points = [];
-  for (const point of line) {
+  let space = false;
+  for (const point of text) {
+    if (/\s/.test(point)) {
+      space = points.length > 0;
+      continue;
+    }
+    if (space) points.push(" ");
+    space = false;
     points.push(point);
-    if (points.length > PREVIEW_MAX) break;
+    if (points.length > limit) break;
   }
-  if (points.length <= PREVIEW_MAX) return line;
-  let cut = PREVIEW_MAX;
-  while (cut > 0 && !cutsCleanly(points[cut - 1], points[cut])) cut--;
-  return `${points.slice(0, cut || PREVIEW_MAX).join("")}\u2026`;
+  if (points.length <= limit) return points.join("");
+  let cut = limit;
+  while (cut > 0 && !cutsCleanly(points, cut)) cut--;
+  return `${points.slice(0, cut || limit).join("").trimEnd()}\u2026`;
 }
 var ZWJ = "\u200D";
-var cutsCleanly = (before, after) => !joins(after) && before !== ZWJ;
+var regional = (point) => {
+  const code = point?.codePointAt(0) ?? 0;
+  return code >= 127462 && code <= 127487;
+};
+function cutsCleanly(points, cut) {
+  if (joins(points[cut]) || points[cut - 1] === ZWJ) return false;
+  if (!regional(points[cut])) return true;
+  let start = cut;
+  while (regional(points[start - 1])) start--;
+  return (cut - start) % 2 === 0;
+}
 var joins = (point) => {
   const code = point?.codePointAt(0) ?? 0;
   return code >= 768 && code <= 879 || code >= 6832 && code <= 6911 || code >= 8400 && code <= 8447 || code >= 65056 && code <= 65071 || code === 8205 || code === 65038 || code === 65039 || code >= 127995 && code <= 127999;
@@ -543,7 +558,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.3.2" : "dev";
+var VERSION = true ? "0.4.0" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {
@@ -613,6 +628,7 @@ function trackSession(ctx, feed) {
   let current;
   let events;
   const listeners = [];
+  const reverts = [];
   const server = guard("session.server", () => ctx.GetService("Server"), void 0);
   function follow(value) {
     const next = routedOf(value);
@@ -630,7 +646,9 @@ function trackSession(ctx, feed) {
             "session.event",
             () => {
               const value2 = shape(event);
-              if (shape(value2?.data)?.sessionID === next.id && typeof value2?.type === "string" && REFRESH_EVENTS.has(value2.type)) feed.refresh();
+              if (shape(value2?.data)?.sessionID !== next.id || typeof value2?.type !== "string" || !REFRESH_EVENTS.has(value2.type)) return;
+              if (value2.type.startsWith("session.revert.")) for (const listener of reverts) guard("session.revert", listener, void 0);
+              feed.refresh();
             },
             void 0
           )
@@ -643,6 +661,7 @@ function trackSession(ctx, feed) {
   return {
     current: () => current,
     onChange: (listener) => void listeners.push(listener),
+    onRevert: (listener) => void reverts.push(listener),
     start() {
       guard("session.routed", () => {
         const sessions = ctx.GetService("Sessions");
@@ -1136,11 +1155,36 @@ function stripHeight(entries) {
   }
   return height;
 }
+function previewCard(ui2, x, item, reply) {
+  const width = 320;
+  const line = { w: width, size: 13, lineHeight: 18, wrap: true, dir: "auto" };
+  const label = { size: 12, weight: "semibold" };
+  const time = formatTime(x.date, item.created, x.now());
+  const parts = [
+    ui2.row({ gap: 8, align: "center" }, [
+      ui2.text(`${x.t("preview.user")} \xB7 #${x.number(item.number)}`, { ...label, color: "status-info" }),
+      ...time ? [ui2.text(time, { size: 11, tabular: true, color: "text-muted" })] : []
+    ])
+  ];
+  if (item.preview) parts.push(ui2.text(item.preview, { ...line, weight: "medium", color: "text-strong", maxLines: 3 }));
+  if (item.files > 0) parts.push(ui2.text(x.t("preview.attachments", { count: item.files }), { size: 12, color: "text-muted" }));
+  if (reply) {
+    parts.push(
+      ui2.box({ w: width, h: 1, mt: 4, mb: 4, fill: "border-base" }),
+      ui2.text(x.t("preview.reply"), { ...label, color: "status-success" }),
+      ui2.text(reply, { ...line, maxLines: 4, color: "text-base" })
+    );
+  }
+  return ui2.col({ gap: 5, pad: 5 }, parts);
+}
 function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
+  const number = ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink });
+  const tooltip = !seeking && ui2.tooltip;
+  const tip = tooltip && m.preview?.id === item.id ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui2, x, item, m.preview.reply)]) : void 0;
   return ui2.frame(
     {
       key,
@@ -1152,8 +1196,7 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       role: "button",
       focusable: true,
       label: x.t("square.label", { number: x.number(item.number) }),
-      help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item),
-      helpSide: "left",
+      ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" },
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
@@ -1163,7 +1206,7 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
-    [ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })]
+    [tip ?? number]
   );
 }
 function gap(ui2, x, m, a, item, id, space, move) {
@@ -1336,6 +1379,7 @@ function addRail(ctx, deps) {
   let rawActive;
   let activeUser;
   let hovering = false;
+  let previewID;
   let pinned;
   let cursor;
   let onlyMarked = false;
@@ -1404,6 +1448,7 @@ function addRail(ctx, deps) {
     jumper.cancel();
     stopArrival();
     known = void 0;
+    previewID = void 0;
     sent = void 0;
     lookup = activeUser = pinned = cursor = void 0;
     onlyMarked = false;
@@ -1427,7 +1472,10 @@ function addRail(ctx, deps) {
       void 0
     )
   );
-  replies.onChange(() => guard("rail.replies", follow, void 0));
+  replies.onChange(() => guard("rail.replies", () => {
+    follow();
+    fire();
+  }, void 0));
   rawActive = guard("rail.active", () => timeline.ActiveMessage() ?? void 0, void 0);
   marks.onChange(fire);
   guard("rail.settings", () => settingsValue(store).Changed.Connect(() => fire()), void 0);
@@ -1467,6 +1515,10 @@ function addRail(ctx, deps) {
     const shown = shownSession();
     const number = lookup?.model.numbers.get(id);
     if (!shown || number === void 0) return;
+    if (previewID !== void 0) {
+      previewID = void 0;
+      fire();
+    }
     const current = marks.of(shown.key).marks[id];
     const picked = await menu.OpenAsync({
       x,
@@ -1497,7 +1549,15 @@ function addRail(ctx, deps) {
     hover: (inside) => guard("rail.hover", () => {
       hovering = inside;
       if (inside) return;
+      previewID = void 0;
       pinned = void 0;
+      fire();
+    }, void 0),
+    // Redraw even when the reading position stays put: Desktop needs a fresh tree
+    // to show the rich tooltip. A late leave must not close the next square's card.
+    previewHover: (id, inside) => guard("rail.preview", () => {
+      if (!inside && previewID !== id) return;
+      previewID = inside ? id : void 0;
       fire();
     }, void 0),
     key: (name) => guard("rail.key", () => key(name), void 0)
@@ -1522,12 +1582,14 @@ function addRail(ctx, deps) {
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
+    if (previewID && !keys.has(previewID)) previewID = void 0;
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
       texts,
       {
         entries,
+        ...previewID ? { preview: { id: previewID, reply: replies.previewOf(previewID) } } : {},
         ...activeUser !== void 0 ? { activeID: activeUser } : {},
         ...cursor !== void 0 ? { cursorID: cursor } : {},
         marks: book,
@@ -1583,39 +1645,98 @@ function addRail(ctx, deps) {
 }
 
 // src/source/turns.ts
-function questionsOfReplies(turns) {
+function readTurns(turns) {
   const questions = /* @__PURE__ */ new Map();
-  if (!Array.isArray(turns)) return questions;
+  const loaded = /* @__PURE__ */ new Set();
+  const conflicts = /* @__PURE__ */ new Set();
+  const previews = /* @__PURE__ */ new Map();
+  const result = { questions, loaded, previews, conflicts };
+  if (!Array.isArray(turns)) return result;
   let question;
   for (const item of turns) {
     const value = shape(item);
-    if (value?.role === "user") question = safeID(value.messageId);
-    else if (value?.role === "assistant") {
+    if (value?.role === "user") {
+      question = safeID(value.messageId);
+      if (question !== void 0) loaded.add(question);
+    } else if (value?.role === "assistant") {
       const reply = safeID(value.messageId);
-      if (reply !== void 0 && question !== void 0) questions.set(reply, question);
+      if (reply === void 0 || question === void 0 || conflicts.has(reply)) continue;
+      const previous = questions.get(reply);
+      if (previous !== void 0 && previous !== question) {
+        conflicts.add(reply);
+        questions.delete(reply);
+        if (previews.get(previous)?.reply === reply) previews.delete(previous);
+        continue;
+      }
+      questions.set(reply, question);
+      if (previews.has(question) || typeof value.text !== "string") continue;
+      const text = preview(value.text, 199);
+      if (text) previews.set(question, { reply, text, completed: value.completed === true });
     }
   }
-  return questions;
+  return result;
 }
 
 // src/app/replies.ts
 var same = (left, right) => left.size === right.size && [...left].every(([reply, question]) => right.get(reply) === question);
 function trackReplies(ctx, session) {
   let pairs = /* @__PURE__ */ new Map();
+  let visible = /* @__PURE__ */ new Map();
+  const history = /* @__PURE__ */ new Map();
+  const owners = /* @__PURE__ */ new Map();
+  let lastReply;
+  let beforeRevert;
   const listeners = [];
   const timeline = guard("replies.timeline", () => ctx.GetService("Timeline"), void 0);
-  function read() {
-    const sessionID = session.current()?.id;
-    const next = sessionID === void 0 || timeline === void 0 ? /* @__PURE__ */ new Map() : guard("replies.turns", () => questionsOfReplies(timeline.Turns(sessionID)), /* @__PURE__ */ new Map());
-    if (same(pairs, next)) return;
-    pairs = next;
+  function notify() {
     for (const listener of listeners) guard("replies.listener", listener, void 0);
   }
+  function read() {
+    const route = session.current();
+    let turns = route && timeline ? guard("replies.turns", () => timeline.Turns(route.id), void 0) : void 0;
+    if (route) {
+      const owner = owners.get(route.id);
+      if (owner !== void 0 && owner !== route.server && !(Array.isArray(turns) && turns.length === 0)) {
+        owners.set(route.id, null);
+        turns = void 0;
+      } else owners.set(route.id, route.server);
+    }
+    const { questions, loaded, previews, conflicts } = readTurns(turns);
+    for (const id of questions.keys()) lastReply = id;
+    if (beforeRevert !== void 0 && lastReply === beforeRevert) previews.clear();
+    else beforeRevert = void 0;
+    for (const [id, { reply }] of history) {
+      if (loaded.has(id) || questions.has(reply) || conflicts.has(reply)) history.delete(id);
+    }
+    const next = /* @__PURE__ */ new Map();
+    for (const [id, entry] of previews) {
+      next.set(id, entry.text);
+      if (!entry.completed) continue;
+      history.set(id, entry);
+      if (history.size > 100) history.delete(history.keys().next().value);
+    }
+    for (const [id, entry] of history) next.set(id, entry.text);
+    if (same(pairs, questions) && same(visible, next)) return;
+    pairs = questions;
+    visible = next;
+    notify();
+  }
   guard("replies.changed", () => timeline?.Changed.Connect(() => guard("replies.changed", read, void 0)), void 0);
-  session.onChange(read);
+  session.onChange(() => {
+    lastReply = beforeRevert = void 0;
+    history.clear();
+    read();
+  });
+  session.onRevert(() => {
+    beforeRevert = lastReply;
+    history.clear();
+    visible.clear();
+    notify();
+  });
   read();
   return {
     questionOf: (replyID) => pairs.get(replyID),
+    previewOf: (questionID) => visible.get(questionID),
     onChange: (listener) => void listeners.push(listener)
   };
 }

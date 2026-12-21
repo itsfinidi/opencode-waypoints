@@ -40,6 +40,8 @@
   "menu.number": "メッセージ #{{number}}",
   "preview.attachments.one": "添付ファイル {{count}} 件",
   "preview.attachments.other": "添付ファイル {{count}} 件",
+  "preview.reply": "アシスタント",
+  "preview.user": "あなた",
   "rail.label": "あなたのメッセージ",
   "settings.numbers": "各メッセージに番号を表示",
   "settings.rail": "メッセージバーを表示",

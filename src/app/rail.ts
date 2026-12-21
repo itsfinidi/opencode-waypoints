@@ -84,6 +84,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let rawActive: string | undefined
   let activeUser: MessageID | undefined
   let hovering = false
+  let previewID: MessageID | undefined
   /** The focus a gap, the keyboard or a hover set; undefined follows the message being read. */
   let pinned: number | undefined
   let cursor: MessageID | undefined
@@ -168,6 +169,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     jumper.cancel()
     stopArrival()
     known = undefined
+    previewID = undefined
     sent = undefined
     lookup = activeUser = pinned = cursor = undefined
     onlyMarked = false
@@ -194,7 +196,10 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     ),
   )
   // The app loaded or dropped part of the conversation: the reply being read may now have its question.
-  replies.onChange(() => guard("rail.replies", follow, undefined))
+  replies.onChange(() => guard("rail.replies", () => {
+    follow()
+    fire()
+  }, undefined))
   rawActive = guard("rail.active", () => timeline.ActiveMessage() ?? undefined, undefined)
   marks.onChange(fire)
   guard("rail.settings", () => settingsValue(store).Changed.Connect(() => fire()), undefined)
@@ -240,6 +245,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const shown = shownSession()
     const number = lookup?.model.numbers.get(id)
     if (!shown || number === undefined) return
+    // The popup can take the pointer without sending a leave to its square.
+    if (previewID !== undefined) {
+      previewID = undefined
+      fire()
+    }
     const current = marks.of(shown.key).marks[id]
     const picked = await menu.OpenAsync({
       x,
@@ -275,9 +285,17 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       guard("rail.hover", () => {
         hovering = inside
         if (inside) return
+        previewID = undefined
         pinned = undefined
         fire()
       }, undefined),
+    // Redraw even when the reading position stays put: Desktop needs a fresh tree
+    // to show the rich tooltip. A late leave must not close the next square's card.
+    previewHover: (id, inside) => guard("rail.preview", () => {
+      if (!inside && previewID !== id) return
+      previewID = inside ? id : undefined
+      fire()
+    }, undefined),
     key: (name) => guard("rail.key", () => key(name), undefined),
   }
 
@@ -302,12 +320,14 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const keys = new Map<MessageID, string>()
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys }
+    if (previewID && !keys.has(previewID)) previewID = undefined
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,
       texts,
       {
         entries,
+        ...(previewID ? { preview: { id: previewID, reply: replies.previewOf(previewID) } } : {}),
         ...(activeUser !== undefined ? { activeID: activeUser } : {}),
         ...(cursor !== undefined ? { cursorID: cursor } : {}),
         marks: book,

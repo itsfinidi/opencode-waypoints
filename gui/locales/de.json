@@ -40,6 +40,8 @@
   "menu.number": "Nachricht #{{number}}",
   "preview.attachments.one": "{{count}} Anhang",
   "preview.attachments.other": "{{count}} Anhänge",
+  "preview.reply": "Assistent",
+  "preview.user": "Du",
   "rail.label": "Deine Nachrichten",
   "settings.numbers": "Nummer an jeder Nachricht anzeigen",
   "settings.rail": "Nachrichtenleiste anzeigen",

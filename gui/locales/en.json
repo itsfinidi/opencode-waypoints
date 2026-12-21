@@ -40,6 +40,8 @@
   "menu.number": "Message #{{number}}",
   "preview.attachments.one": "{{count}} attachment",
   "preview.attachments.other": "{{count}} attachments",
+  "preview.reply": "Assistant",
+  "preview.user": "You",
   "rail.label": "Your messages",
   "settings.numbers": "Show the number on each message",
   "settings.rail": "Show the message strip",

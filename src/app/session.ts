@@ -16,6 +16,8 @@ export interface SessionTracker {
   current(): Routed | undefined
   /** Calls `listener` after the window routes another session, or none. */
   onChange(listener: () => void): void
+  /** The session's history has been rewound, restored or replaced. */
+  onRevert(listener: () => void): void
   /** Opens the session routed now and starts following the app. Call it once everything listens. */
   start(): void
 }
@@ -67,6 +69,7 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
   let current: Routed | undefined
   let events: Connection | undefined
   const listeners: (() => void)[] = []
+  const reverts: (() => void)[] = []
   const server = guard("session.server", () => ctx.GetService("Server"), undefined)
 
   function follow(value: unknown) {
@@ -88,7 +91,9 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
               "session.event",
               () => {
                 const value = shape(event)
-                if (shape(value?.data)?.sessionID === next.id && typeof value?.type === "string" && REFRESH_EVENTS.has(value.type)) feed.refresh()
+                if (shape(value?.data)?.sessionID !== next.id || typeof value?.type !== "string" || !REFRESH_EVENTS.has(value.type)) return
+                if (value.type.startsWith("session.revert.")) for (const listener of reverts) guard("session.revert", listener, undefined)
+                feed.refresh()
               },
               undefined,
             ),
@@ -102,6 +107,7 @@ export function trackSession(ctx: WindowContext, feed: Feed): SessionTracker {
   return {
     current: () => current,
     onChange: (listener) => void listeners.push(listener),
+    onRevert: (listener) => void reverts.push(listener),
     start() {
       guard("session.routed", () => {
         const sessions = ctx.GetService("Sessions")

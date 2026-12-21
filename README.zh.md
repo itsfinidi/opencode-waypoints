@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.3 需要 OpenCode Desktop 2.6.1 或更高版本。** OpenCode Desktop 2.6 不再加载 Waypoints 0.2.1 及更早的版本。如果你继续使用 OpenCode Desktop 2.5.1，请继续使用 Waypoints 0.2.1：下文安装部分的最后一节说明了做法。
+> **Waypoints 0.4 需要 OpenCode Desktop 2.6.1 或更高版本。** OpenCode Desktop 2.6 不再加载 Waypoints 0.2.1 及更早的版本。如果你继续使用 OpenCode Desktop 2.5.1，请继续使用 Waypoints 0.2.1：下文安装部分的最后一节说明了做法。
 
 会话很长，一小时前问的内容早已被顶到很上面？这款面向 OpenCode Desktop 的非官方插件会在窗口右边缘加一列编号方块，你发送的每条消息对应一个方块。点击方块，对话就会跳转到那条消息。每条回复下方的 **↑ #7** 表示它回答的是哪条消息，所以“7 号”在两处指的是同一条消息。Waypoints 只读取你的会话：它从不发送、撤销或删除任何内容。
 
@@ -32,7 +32,7 @@
 
 *示例会话。高亮的方块是正在阅读的消息；带颜色的方块是标记。*
 
-## 安装 · v0.3.2
+## 安装 · v0.4.0
 
 ### 桌面端
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (固定为此版本)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 OpenCode Desktop 第一次加载插件时会询问是否启用它，更新之后可能会再问一次。Waypoints 不请求任何特殊权限：对话框中只列出每个插件都有的界面和只读访问。
@@ -60,10 +60,10 @@ opencode plugin update opencode-waypoints
 
 ### 本地安装
 
-1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需用 npm 安装。
+1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需用 npm 安装。
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 在该文件夹中运行安装程序（需要 Node.js 24 或更高版本）。检查预览后确认。
@@ -90,7 +90,7 @@ opencode plugin update opencode-waypoints
 
 ### OpenCode Desktop 2.5.1
 
-Waypoints 0.3 无法在 OpenCode Desktop 2.5.1 中加载。在该版本中，请删除其他所有 Waypoints 条目，用下面 **其中一条** 命令固定到 0.2.1 版本，并且不要更新这个条目：
+Waypoints 0.4 无法在 OpenCode Desktop 2.5.1 中加载。在该版本中，请删除其他所有 Waypoints 条目，用下面 **其中一条** 命令固定到 0.2.1 版本，并且不要更新这个条目：
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -105,7 +105,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 - **跳转：** 点击一个方块。对话会转到那条消息，即使它位于很早以前、尚未加载的历史记录中也一样。Waypoints 查找消息时，该方块会闪烁；如果几秒内无法到达，会有一条简短的提示说明。
 - **返回：** 跳转之后，消息条顶部会出现一个 **↩** 方块。它会带你回到之前正在阅读的那条消息的开头，而不是屏幕上的确切位置。它会记住每个会话最近的 20 次跳转，直到你关闭窗口。
-- **预览：** 将指针停在方块上，会以纯文本显示消息编号、时间和你的消息开头，附件显示在第二行。
+- **预览：** 将指针停在方块上，即可查看消息编号、时间、你的消息开头和附件数量。如果 OpenCode 已加载回复，或 Waypoints 的内存中仍有回复摘录，卡片还会显示回复的开头。对于较早的消息，可能需要先跳转到该消息。
 - **键盘：** 在命令面板中运行 **Waypoints: 转到消息条**。然后用方向键、**Home** 和 **End** 在方块之间移动，按 **Enter** 跳转。Waypoints 会自己在键盘所在的方块周围画一个圈。
 
 ### 编号
@@ -118,7 +118,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 右键点击一个方块，在 **标记** 下从五种颜色中选一种。在对话中，右键点击你的一条消息，选择 **标记为红色** 这样的一行。方块会变成这种颜色。在任一菜单中选择 **移除标记** 即可清除。会话中有标记时，消息条底部会出现一个 **★** 方块，点击后只显示已标记的消息；再点一次即可显示全部。
 
-标记按会话保存，并跟随消息本身，而不是它的编号。OpenCode Desktop 把它们保存在这台计算机上，所有窗口共用，不会复制到分叉出的会话中。用 Waypoints 0.2 做的标记不会带到 0.3。
+标记按会话保存，并跟随消息本身，而不是它的编号。OpenCode Desktop 把它们保存在这台计算机上，所有窗口共用，不会复制到分叉出的会话中。用 Waypoints 0.2 做的标记不会带到 0.4。
 
 ### 压缩
 

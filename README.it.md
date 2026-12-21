@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.3 richiede OpenCode Desktop 2.6.1 o successivo.** OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti. Se resti su OpenCode Desktop 2.5.1, resta su Waypoints 0.2.1: l’ultima parte dell’installazione, più sotto, spiega come.
+> **Waypoints 0.4 richiede OpenCode Desktop 2.6.1 o successivo.** OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti. Se resti su OpenCode Desktop 2.5.1, resta su Waypoints 0.2.1: l’ultima parte dell’installazione, più sotto, spiega come.
 
 Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto più in alto? Questo plugin non ufficiale per OpenCode Desktop aggiunge una colonna di quadrati numerati sul bordo destro della finestra, uno per ogni messaggio che hai inviato. Fai clic su un quadrato e la conversazione salta a quel messaggio. Sotto ogni risposta, **↑ #7** indica il numero del messaggio a cui risponde, quindi “il 7” indica la stessa cosa in entrambi i punti. Waypoints si limita a leggere la tua sessione: non invia, non annulla e non elimina mai nulla.
 
@@ -32,7 +32,7 @@ Sessione lunga, e quello che hai chiesto un’ora fa è da qualche parte molto p
 
 *Sessione di esempio. Il quadrato evidenziato è il messaggio che si sta leggendo; i quadrati colorati sono contrassegni.*
 
-## Installazione · v0.3.2
+## Installazione · v0.4.0
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (fissato a questa versione)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 OpenCode Desktop chiede se attivare il plugin la prima volta che lo carica, e può chiederlo di nuovo dopo un aggiornamento. Waypoints non richiede permessi particolari: la finestra elenca solo l’interfaccia e l’accesso in sola lettura che ha qualsiasi plugin.
@@ -60,10 +60,10 @@ Per passare una voce GitHub a una versione più recente, rimuovila e aggiungi il
 
 ### Alternativa locale
 
-1. Estrai lo [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) in una cartella permanente o clona il repository. Il plugin compilato è incluso; non serve installare nulla con npm.
+1. Estrai lo [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) in una cartella permanente o clona il repository. Il plugin compilato è incluso; non serve installare nulla con npm.
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In quella cartella esegui il programma di installazione (Node.js 24 o successivo). Controlla l’anteprima e conferma.
@@ -90,7 +90,7 @@ Per passare una voce GitHub a una versione più recente, rimuovila e aggiungi il
 
 ### OpenCode Desktop 2.5.1
 
-Waypoints 0.3 non si carica in OpenCode Desktop 2.5.1. Lì, rimuovi ogni altra voce di Waypoints, fissa la versione 0.2.1 con **uno** di questi comandi e non aggiornare quella voce:
+Waypoints 0.4 non si carica in OpenCode Desktop 2.5.1. Lì, rimuovi ogni altra voce di Waypoints, fissa la versione 0.2.1 con **uno** di questi comandi e non aggiornare quella voce:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -105,7 +105,7 @@ Apri una sessione in cui hai inviato almeno due messaggi. La striscia è una col
 
 - **Saltare:** fai clic su un quadrato. La conversazione va a quel messaggio, anche quando si trova molto indietro, in una parte della cronologia non ancora caricata. Il quadrato lampeggia mentre Waypoints cerca il messaggio; se non riesce a raggiungerlo in pochi secondi, un breve avviso lo dice.
 - **Tornare indietro:** dopo un salto, in cima alla striscia compare un quadrato **↩**. Ti riporta all’inizio del messaggio che stavi leggendo, non al punto esatto dello schermo. Ricorda gli ultimi 20 salti di ogni sessione finché non chiudi la finestra.
-- **Anteprima:** tieni il puntatore su un quadrato per vedere, come testo semplice, il numero del messaggio, l’ora e l’inizio del tuo messaggio, con gli allegati su una seconda riga.
+- **Anteprima:** passa il puntatore su un quadrato per vedere il numero, l’ora, l’inizio del tuo messaggio e il numero di allegati. La scheda mostra anche l’inizio della risposta se OpenCode l’ha caricata o se Waypoints conserva ancora l’estratto in memoria. Per i messaggi più vecchi potresti dover prima saltare al messaggio.
 - **Tastiera:** esegui **Waypoints: vai alla striscia** dalla palette dei comandi. Poi usa i tasti freccia, **Home** e **Fine** per spostarti tra i quadrati e **Invio** per saltare. Waypoints disegna un proprio anello intorno al quadrato su cui si trova la tastiera.
 
 ### Numeri
@@ -118,7 +118,7 @@ Sotto ogni risposta, **↑ #7** dice a quale dei tuoi messaggi risponde. Fai cli
 
 Fai clic con il tasto destro su un quadrato e scegli uno dei cinque colori in **Contrassegna**. Nella conversazione, fai clic con il tasto destro su uno dei tuoi messaggi e scegli una riga come **Contrassegna in rosso**. Il quadrato prende quel colore. Scegli **Rimuovi contrassegno** in uno dei due menu per toglierlo. Quando una sessione ha dei contrassegni, un quadrato **★** in fondo alla striscia mostra solo i messaggi contrassegnati; fai di nuovo clic per vederli tutti.
 
-I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il suo numero. OpenCode Desktop li salva su questo computer per tutte le sue finestre, e non vengono copiati in una sessione creata con un fork. I contrassegni fatti con Waypoints 0.2 non passano alla 0.3.
+I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il suo numero. OpenCode Desktop li salva su questo computer per tutte le sue finestre, e non vengono copiati in una sessione creata con un fork. I contrassegni fatti con Waypoints 0.2 non passano alla 0.4.
 
 ### Compattazione
 

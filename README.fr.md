@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.3 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure.** OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes. Si vous restez sur OpenCode Desktop 2.5.1, restez sur Waypoints 0.2.1 : la dernière partie de l’installation, plus bas, explique comment.
+> **Waypoints 0.4 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure.** OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes. Si vous restez sur OpenCode Desktop 2.5.1, restez sur Waypoints 0.2.1 : la dernière partie de l’installation, plus bas, explique comment.
 
 Longue session, et ce que vous avez demandé il y a une heure se trouve quelque part tout en haut ? Cette extension non officielle pour OpenCode Desktop ajoute une colonne de carrés numérotés sur le bord droit de la fenêtre, un par message envoyé. Cliquez sur un carré et la conversation saute à ce message. Sous chaque réponse, **↑ #7** donne le numéro du message auquel elle répond : « le 7 » désigne donc la même chose aux deux endroits. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
@@ -32,7 +32,7 @@ Longue session, et ce que vous avez demandé il y a une heure se trouve quelque 
 
 *Session d’exemple. Le carré mis en évidence est le message en cours de lecture ; les carrés colorés sont des marques.*
 
-## Installation · v0.3.2
+## Installation · v0.4.0
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (figé sur cette version)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 OpenCode Desktop demande s’il faut activer l’extension la première fois qu’il la charge, et peut le redemander après une mise à jour. Waypoints ne demande aucune autorisation particulière : la fenêtre ne mentionne que l’interface et l’accès en lecture seule dont dispose toute extension.
@@ -60,10 +60,10 @@ Pour passer une entrée GitHub à une version plus récente, retirez-la puis ajo
 
 ### Alternative locale
 
-1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) dans un dossier permanent ou clonez le dépôt. Le plugin compilé est inclus ; aucune installation avec npm n’est nécessaire.
+1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) dans un dossier permanent ou clonez le dépôt. Le plugin compilé est inclus ; aucune installation avec npm n’est nécessaire.
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Dans ce dossier, lancez l’installateur (Node.js 24 ou plus récent). Vérifiez l’aperçu et confirmez.
@@ -90,7 +90,7 @@ Pour passer une entrée GitHub à une version plus récente, retirez-la puis ajo
 
 ### OpenCode Desktop 2.5.1
 
-Waypoints 0.3 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
+Waypoints 0.4 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -105,7 +105,7 @@ Ouvrez une session où vous avez envoyé au moins deux messages. La bande est un
 
 - **Aller à un message :** cliquez sur un carré. La conversation va à ce message, même s’il se trouve loin en arrière, dans une partie de l’historique pas encore chargée. Le carré clignote pendant que Waypoints cherche le message ; s’il ne peut pas l’atteindre en quelques secondes, un bref avis le signale.
 - **Revenir en arrière :** après un saut, un carré **↩** apparaît en haut de la bande. Il vous ramène au début du message que vous lisiez, pas à l’endroit exact de l’écran. Il retient les 20 derniers sauts de chaque session jusqu’à la fermeture de la fenêtre.
-- **Aperçu :** laissez le pointeur sur un carré pour voir, en texte simple, le numéro du message, son heure et le début de votre message, avec ses pièces jointes sur une deuxième ligne.
+- **Aperçu :** survolez un carré pour voir le numéro, l’heure, le début de votre message et le nombre de pièces jointes. La carte affiche aussi le début de la réponse si OpenCode l’a chargée ou si Waypoints en garde un extrait en mémoire. Pour les anciens messages, vous devrez parfois d’abord vous rendre sur le message.
 - **Clavier :** lancez **Waypoints: aller à la bande** depuis la palette de commandes. Utilisez ensuite les touches fléchées, **Début** et **Fin** pour passer d’un carré à l’autre et **Entrée** pour aller au message. Waypoints dessine son propre anneau autour du carré sur lequel se trouve le clavier.
 
 ### Numéros
@@ -118,7 +118,7 @@ Sous chaque réponse, **↑ #7** indique à quel message de votre part elle rép
 
 Faites un clic droit sur un carré et choisissez l’une des cinq couleurs sous **Marquer**. Dans la conversation, faites un clic droit sur l’un de vos messages et choisissez une ligne comme **Marquer en rouge**. Le carré prend cette couleur. Choisissez **Retirer la marque** dans l’un ou l’autre menu pour l’effacer. Quand une session a des marques, un carré **★** en bas de la bande n’affiche que les messages marqués ; cliquez de nouveau dessus pour les voir tous.
 
-Les marques sont conservées par session et suivent le message, pas son numéro. OpenCode Desktop les enregistre sur cet ordinateur pour toutes ses fenêtres, et elles ne sont pas copiées dans une session créée par bifurcation. Les marques faites avec Waypoints 0.2 ne sont pas reprises dans la 0.3.
+Les marques sont conservées par session et suivent le message, pas son numéro. OpenCode Desktop les enregistre sur cet ordinateur pour toutes ses fenêtres, et elles ne sont pas copiées dans une session créée par bifurcation. Les marques faites avec Waypoints 0.2 ne sont pas reprises dans la 0.4.
 
 ### Compactage
 

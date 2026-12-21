@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.4.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.4.0) — Preview your message and the reply
+
+Hover over a numbered square to see the start of your message and the
+assistant’s reply without losing your place. The card shows the message
+number, time and attachment count, with room for three lines of your message
+and four lines of the reply. Move to another square to switch cards.
+
+![A sample conversation in Spanish, with the preview in light and dark themes](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.4.0/docs/screenshots/preview.png)
+
+For older messages, you may see just your question until you jump to it.
+Waypoints uses replies that Desktop has already loaded. It remembers up to
+100 excerpts of completed replies in memory for the current session, each
+up to 200 characters. Hovering makes no network requests. Waypoints never
+writes these excerpts to disk.
+
+To update an npm installation:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+For a GitHub installation, remove the old pinned entry and add
+`github:itsfinidi/opencode-waypoints#v0.4.0`.
+
+### Compatibility
+
+Requires OpenCode Desktop 2.6.1 or later. Tested on Linux with Desktop 2.6.6
+in disposable profiles, using sample conversations in light and dark themes.
+The strip also worked in a session with 250 replies of 150 KB each.
+
 ## [0.3.2](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.3.2) — Works in sessions with long replies
 
 - Waypoints no longer disappears in a session whose replies are very large, such

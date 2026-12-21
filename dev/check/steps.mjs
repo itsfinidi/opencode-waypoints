@@ -60,6 +60,25 @@ export const shot = async (c, name) => {
 }
 /** A real pointer click at the centre of a rect of the window (the screen is 32 points lower: gnome-shell's top bar). */
 const pointer = (c, verb, rect) => c.tool("input.py", verb, Math.round(rect[0] + rect[2] / 2), Math.round(rect[1] + rect[3] / 2 + 32))
+
+const headers = (tree) => tree.filter((e) => /^You · #\d+$/.test(e.text ?? ""))
+const center = ({ rect: [x, y, w, h] }) => [Math.round(x + w / 2), Math.round(y + h / 2 + 32)]
+
+/** Read the real floating card while the virtual pointer is still over the square. */
+async function checkPreview(c, before, entry, question, reply) {
+  const count = (tree, text) => tree.filter((e) => e.text === text).length
+  const tree = await until(async () => {
+    const current = await elements(c)
+    return headers(current).some((e) => e.text === `You · #${entry.number}`) ? current : null
+  }, 3500, 100)
+  expect(tree && headers(tree).length === 1, `expected one preview for #${entry.number}`)
+  expect(headers(tree)[0].rect[0] < entry.rect[0], "preview is not to the left of the square")
+  for (const text of [question, "Assistant", reply]) {
+    expect(count(tree, text) === count(before, text) + 1, `preview #${entry.number} is missing ${text}`)
+  }
+  const current = square(readStrip(tree), entry.number)
+  expect(current?.rect.every((v, i) => v === entry.rect[i]), "the square moved on hover")
+}
 const escape = (c) => c.app.ins.key("Escape")
 /**
  * Opens Settings as a user does with the keyboard: Ctrl+, (mod+comma). OpenCode Desktop 2.6.1 also
@@ -829,7 +848,7 @@ export const STEPS = [
   },
   {
     id: "R10b",
-    title: "an attachment-only message: \"1 attachment\" in its help (and its 2.6 shape)",
+    title: "native previews: move from an attachment to the next question and right-click",
     run: async (c) => {
       const sid = c.sessions.attachments
       const s = await open(c, sid)
@@ -838,8 +857,25 @@ export const STEPS = [
       const message = numbers.all.find((m) => m.id === numbers.users[0])
       const shape = { keys: Object.keys(message).sort(), files: Array.isArray(message.files) ? `${message.files.length} × {${Object.keys(message.files[0] ?? {}).sort()}}` : typeof message.files, metadata: message.metadata ? Object.keys(message.metadata).sort() : null, textLength: typeof message.text === "string" ? message.text.length : null }
       c.r21 = shape
-      expect(first && /\n1 attachment$/.test(first.help ?? ""), `square 1 help: ${JSON.stringify(first?.help)}; message shape ${JSON.stringify(shape)}`)
-      return pass(`help ${JSON.stringify(first.help)}; message keys [${shape.keys}], files ${shape.files}, metadata ${JSON.stringify(shape.metadata)}, text length ${shape.textLength}`)
+      await settled(c, sid)
+      const second = square(s, 2)
+      const before = await elements(c)
+      const hovering = c.tool("input.py", "hover-menu", ...center(first), ...center(second), 2)
+      try {
+        await checkPreview(c, before, first, "1 attachment", "ok")
+        await checkPreview(c, before, second, "second message, with text", "ok")
+        const menu = await until(async () => readMenu(await elements(c)), 4000)
+        expect(menu?.rows.some((row) => row.key === "popup-item-number" && row.label === "Message #2"), "right-click missed square 2")
+        expect(await until(async () => !headers(await elements(c)).length, 2000), "preview stayed open over the menu")
+      } finally {
+        await hovering
+        if (readMenu(await elements(c))) await escape(c)
+        // A popup can capture all motion. Move over the window after it closes.
+        await until(async () => !readMenu(await elements(c)), 2000)
+        await c.tool("input.py", "move", 700, 300)
+      }
+      expect(await until(async () => !headers(await elements(c)).length, 2000), "preview stayed open on leave")
+      return pass(`two previews; message keys [${shape.keys}], files ${shape.files}, metadata ${JSON.stringify(shape.metadata)}, text length ${shape.textLength}`)
     },
   },
   {

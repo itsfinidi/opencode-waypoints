@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.3에는 OpenCode Desktop 2.6.1 이상이 필요합니다.** OpenCode Desktop 2.6은 Waypoints 0.2.1 및 이전 버전을 더 이상 불러오지 않습니다. OpenCode Desktop 2.5.1을 계속 쓴다면 Waypoints 0.2.1을 유지하세요. 방법은 아래 설치의 마지막 부분에 있습니다.
+> **Waypoints 0.4에는 OpenCode Desktop 2.6.1 이상이 필요합니다.** OpenCode Desktop 2.6은 Waypoints 0.2.1 및 이전 버전을 더 이상 불러오지 않습니다. OpenCode Desktop 2.5.1을 계속 쓴다면 Waypoints 0.2.1을 유지하세요. 방법은 아래 설치의 마지막 부분에 있습니다.
 
 세션이 길어져서 한 시간 전에 물어본 내용이 한참 위로 올라가 버렸나요? 이 비공식 OpenCode Desktop 플러그인은 창 오른쪽 가장자리에 번호가 붙은 사각형이 늘어선 열을 추가합니다. 내가 보낸 메시지 하나에 사각형이 하나씩 생깁니다. 사각형을 클릭하면 대화가 그 메시지로 이동합니다. 각 응답 아래의 **↑ #7**은 그 응답이 답하는 메시지의 번호이므로 “7번”은 두 곳에서 같은 메시지를 뜻합니다. Waypoints는 세션을 읽기만 합니다. 아무것도 보내거나 되돌리거나 삭제하지 않습니다.
 
@@ -32,7 +32,7 @@
 
 *예시 세션입니다. 강조된 사각형은 지금 읽고 있는 메시지이고, 색이 칠해진 사각형은 마크입니다.*
 
-## 설치 · v0.3.2
+## 설치 · v0.4.0
 
 ### 데스크톱
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (이 릴리스에 고정)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 OpenCode Desktop은 플러그인을 처음 불러올 때 플러그인을 사용할지 묻고, 업데이트한 뒤에 다시 물을 수도 있습니다. Waypoints는 특별한 권한을 요청하지 않습니다. 대화 상자에는 모든 플러그인이 가진 인터페이스와 읽기 전용 접근만 나옵니다.
@@ -60,10 +60,10 @@ GitHub 항목을 새 릴리스로 바꾸려면 항목을 제거하고 새 태그
 
 ### 로컬 설치
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 npm으로 설치할 필요가 없습니다.
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 npm으로 설치할 필요가 없습니다.
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 해당 폴더에서 설치 프로그램을 실행하세요(Node.js 24 이상). 미리 보기를 확인한 후 확정하세요.
@@ -90,7 +90,7 @@ GitHub 항목을 새 릴리스로 바꾸려면 항목을 제거하고 새 태그
 
 ### OpenCode Desktop 2.5.1
 
-Waypoints 0.3은 OpenCode Desktop 2.5.1에서 불러와지지 않습니다. 2.5.1에서는 다른 Waypoints 항목을 모두 지우고, 아래 명령 중 **하나**로 버전 0.2.1을 고정한 뒤 그 항목은 업데이트하지 마세요.
+Waypoints 0.4는 OpenCode Desktop 2.5.1에서 불러와지지 않습니다. 2.5.1에서는 다른 Waypoints 항목을 모두 지우고, 아래 명령 중 **하나**로 버전 0.2.1을 고정한 뒤 그 항목은 업데이트하지 마세요.
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -105,7 +105,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 - **이동:** 사각형을 클릭하세요. 아직 불러오지 않은 먼 과거 기록에 있는 메시지라도 대화가 그 메시지로 이동합니다. Waypoints가 메시지를 찾는 동안 사각형이 깜박이며, 몇 초 안에 닿지 못하면 짧은 알림이 알려 줍니다.
 - **돌아가기:** 이동한 뒤에는 스트립 맨 위에 **↩** 사각형이 나타납니다. 읽고 있던 메시지의 처음으로 되돌려 주며, 화면의 정확한 위치로 돌아가지는 않습니다. 창을 닫을 때까지 세션마다 최근 20번의 이동을 기억합니다.
-- **미리 보기:** 사각형 위에 포인터를 올려 두면 메시지 번호, 시간, 내 메시지의 첫 부분이 일반 텍스트로 보이고, 첨부 파일은 두 번째 줄에 보입니다.
+- **미리 보기:** 사각형 위에 포인터를 올리면 메시지 번호, 시간, 내 메시지의 첫 부분과 첨부 파일 수가 표시됩니다. OpenCode가 답변을 불러왔거나 Waypoints 메모리에 발췌문이 남아 있으면 카드에 답변의 첫 부분도 표시됩니다. 오래된 메시지는 먼저 해당 메시지로 이동해야 할 수도 있습니다.
 - **키보드:** 명령 팔레트에서 **Waypoints: 스트립으로 이동**을 실행하세요. 그런 다음 화살표 키, **Home**, **End**로 사각형 사이를 옮겨 다니고 **Enter**로 이동하세요. 키보드가 있는 사각형에는 Waypoints가 직접 테두리를 그립니다.
 
 ### 번호
@@ -118,7 +118,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 사각형을 마우스 오른쪽 버튼으로 클릭하고 **마크**에서 다섯 가지 색 중 하나를 고르세요. 대화에서는 내 메시지를 마우스 오른쪽 버튼으로 클릭하고 **빨강으로 마크** 같은 줄을 고르세요. 사각형이 그 색으로 바뀝니다. 지우려면 두 메뉴 중 하나에서 **마크 제거**를 선택하세요. 세션에 마크가 있으면 스트립 맨 아래에 **★** 사각형이 나타나며, 클릭하면 마크한 메시지만 보여 줍니다. 다시 클릭하면 모두 보입니다.
 
-마크는 세션별로 보관되며 번호가 아니라 메시지를 따라갑니다. OpenCode Desktop이 이 컴퓨터에 모든 창이 함께 쓰도록 저장하며, 분기한 세션으로는 복사되지 않습니다. Waypoints 0.2에서 만든 마크는 0.3으로 넘어오지 않습니다.
+마크는 세션별로 보관되며 번호가 아니라 메시지를 따라갑니다. OpenCode Desktop이 이 컴퓨터에 모든 창이 함께 쓰도록 저장하며, 분기한 세션으로는 복사되지 않습니다. Waypoints 0.2에서 만든 마크는 0.4로 넘어오지 않습니다.
 
 ### 압축
 
