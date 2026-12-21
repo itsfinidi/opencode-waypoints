@@ -635,6 +635,13 @@ const STEPS = [
         await c.term.dump("t11-wp-3", "T11: /wp 3 while 7 waits")
         expect(took !== null, "/wp 3 did not land on pending 3")
         detail = `steer: "${grid.header.text}", squares ${grid.cells.map((cell) => cell.label).join(" ")}; pending fg ${dot.fg} vs ${one.fg}; /wp 3 in ${took.toFixed(2)} s`
+        // Every jump dispatches again once the terminal has laid out its rows: while the agent works
+        // its spinner keeps drawing, so that comes at the limit (SETTLE_LIMIT_MS in src/tui/settle.ts,
+        // 2 s). A queue prompt sent before then makes that second plan a mismatch, and it opens Jump to
+        // message. Let it pass first: nothing must open meanwhile, and the jump must stay where it landed.
+        await sleep(2500)
+        const after = await c.term.screen({ settle: false })
+        expect(!after.has("Search timeline") && atTop("pending 3").test(after.text), "after the jump again, /wp 3 is no longer at pending 3, or Jump to message opened")
         // A "queue" prompt is in the terminal's store too, but drawn under the transcript ("1 queued
         // · …"), and its navigation does not walk over it: the jump must open Jump to message, never
         // land on a wrong message.
