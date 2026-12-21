@@ -23,7 +23,9 @@ opencode plugin add ${name}
 
 A strip of numbered squares appears at the right edge of the window, one for
 each message you sent. Click a square to jump to its message. Right-click one to
-mark it. Under each reply, "↑ #7" gives the number of the message it answers.
+mark it or use it again: the message goes back into the box where you type, and
+nothing is sent. Under each reply, "↑ #7 · 4:37 PM" gives the number of the
+message it answers and when you sent it.
 OpenCode Desktop asks you to enable the plugin when it is installed, and may ask
 again after an update; Waypoints requests no capability. Waypoints only reads your
 session: it never sends, rewinds or deletes anything, and makes no network

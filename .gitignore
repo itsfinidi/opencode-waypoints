@@ -15,3 +15,5 @@ coverage/
 !/.opencode/skills/git-github/
 /.opencode/skills/git-github/*
 !/.opencode/skills/git-github/SKILL.md
+docs/screenshots/.*.partial/
+docs/screenshots/*-failed.png
