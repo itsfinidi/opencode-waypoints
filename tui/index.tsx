@@ -479,6 +479,19 @@ function focusOf(model, marks, onlyMarked, focus) {
   if (focus === void 0 || !Number.isFinite(focus)) return last;
   return Math.max(0, Math.min(last, Math.trunc(focus)));
 }
+var WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3fffd}]/u;
+var columnsOf = (char) => WIDE.test(char) ? 2 : 1;
+var widthOf = (text) => Array.from(text).reduce((sum, char) => sum + columnsOf(char), 0);
+function fitting(text, columns) {
+  let out = "";
+  let used = 0;
+  for (const char of text) {
+    used += columnsOf(char);
+    if (used > columns) break;
+    out += char;
+  }
+  return out;
+}
 function rule(label2, width, fill) {
   const columns = whole2(width);
   if (columns === 0) return "";
@@ -486,9 +499,9 @@ function rule(label2, width, fill) {
   const head = `${fill}${fill} `;
   const room = columns - head.length;
   if (room <= 0) return head.slice(0, columns);
-  const cut = label2.slice(0, Math.max(0, room - 2)).trimEnd();
-  const text = label2.length + 1 <= room ? `${label2} ` : (cut === "" ? "…" : `${cut} …`).slice(0, room);
-  return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`;
+  const cut = fitting(label2, Math.max(0, room - 2)).trimEnd();
+  const text = widthOf(label2) + 1 <= room ? `${label2} ` : cut === "" ? "…" : `${cut} …`;
+  return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`;
 }
 var SCREEN_ROWS = 24;
 var ASSUMED_WIDTH = 40;

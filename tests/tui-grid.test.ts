@@ -188,6 +188,16 @@ describe("rule", () => {
     expect(rule("Today", 0, "╌")).toBe("")
     expect(rule("Today", Number.NaN, "╌")).toBe("")
   })
+  test("a Chinese, Japanese or Korean label is measured in the terminal's columns: two for each of its characters", () => {
+    // Seen in the terminal (2.6.6) at 160×45, a 37-column slot: counted as one column each, "今日"
+    // and "コンテキストを手動で圧縮 · 7:33" ran past the slot and the terminal cut them in the middle with "...".
+    expect(rule("今日", 37, "╌")).toBe(`╌╌ 今日 ${"╌".repeat(29)}`)
+    expect(rule("コンテキストを手動で圧縮 · 7:33", 37, "─")).toBe("── コンテキストを手動で圧縮 · 7:33 ──")
+    expect(rule("컨텍스트 수동 압축됨 · 오후 7:34", 37, "─")).toBe("── 컨텍스트 수동 압축됨 · 오후 7:34 ─")
+    // Cut between characters, never through one; the fill makes up the column a wide one would not fit.
+    expect(rule("コンテキストを手動で圧縮 · 7:33", 20, "─")).toBe("── コンテキストを …─")
+    expect(rule("上下文已手动压缩", 6, "─")).toBe("── …──")
+  })
 })
 
 describe("gridSize", () => {

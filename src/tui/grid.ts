@@ -114,8 +114,29 @@ export function focusOf(model: Model, marks: Marks, onlyMarked: boolean, focus: 
 }
 
 /**
+ * Characters a terminal draws two columns wide: Hangul, the CJK ideographs, kana and their
+ * punctuation, and the full-width forms (East Asian Width W and F, in the blocks the dictionaries
+ * and dates use). Every other character takes one column.
+ */
+const WIDE = /[ᄀ-ᅟ⺀-〾ぁ-㏿㐀-䶿一-鿿ꀀ-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦\u{20000}-\u{3fffd}]/u
+const columnsOf = (char: string) => (WIDE.test(char) ? 2 : 1)
+const widthOf = (text: string) => Array.from(text).reduce((sum, char) => sum + columnsOf(char), 0)
+/** The start of `text` that fits in `columns`, cut between characters. */
+function fitting(text: string, columns: number): string {
+  let out = ""
+  let used = 0
+  for (const char of text) {
+    used += columnsOf(char)
+    if (used > columns) break
+    out += char
+  }
+  return out
+}
+
+/**
  * A line across the slot: two of `fill`, the label, then `fill` to `width` columns. A label too
- * long for the slot ends in "…", so the line never wraps. Counts one column per character.
+ * long for the slot ends in "…", so the line never wraps. `fill`, the space and "…" take one
+ * column each; the label is measured as the terminal draws it (`widthOf`).
  */
 export function rule(label: string, width: number, fill: string): string {
   const columns = whole(width)
@@ -125,9 +146,9 @@ export function rule(label: string, width: number, fill: string): string {
   const room = columns - head.length
   if (room <= 0) return head.slice(0, columns)
   // Cut: room for the kept words, a space and "…".
-  const cut = label.slice(0, Math.max(0, room - 2)).trimEnd()
-  const text = label.length + 1 <= room ? `${label} ` : (cut === "" ? "…" : `${cut} …`).slice(0, room)
-  return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`
+  const cut = fitting(label, Math.max(0, room - 2)).trimEnd()
+  const text = widthOf(label) + 1 <= room ? `${label} ` : cut === "" ? "…" : `${cut} …`
+  return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`
 }
 
 /** The screen height taken when the renderer gives none that is usable. */
