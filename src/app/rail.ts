@@ -245,6 +245,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const shown = shownSession()
     const number = lookup?.model.numbers.get(id)
     if (!shown || number === undefined) return
+    // The popup can take the pointer without sending a leave to its square.
+    if (previewID !== undefined) {
+      previewID = undefined
+      fire()
+    }
     const current = marks.of(shown.key).marks[id]
     const picked = await menu.OpenAsync({
       x,

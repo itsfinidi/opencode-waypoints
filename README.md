@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.3 needs OpenCode Desktop 2.6.1 or later.** OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions. If you stay on OpenCode Desktop 2.5.1, stay on Waypoints 0.2.1: the last part of the installation below says how.
+> **Waypoints 0.4 needs OpenCode Desktop 2.6.1 or later.** OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions. If you stay on OpenCode Desktop 2.5.1, stay on Waypoints 0.2.1: the last part of the installation below says how.
 
 Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop adds a column of numbered squares at the right edge of the window, one for each message you sent. Click a square and the conversation jumps to that message. Under each reply, **↑ #7** gives the number of the message it answers, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything.
 
@@ -32,7 +32,7 @@ Long session, and the thing you asked an hour ago is somewhere far above? This u
 
 *Sample session. The highlighted square is the message being read; the coloured squares are marks.*
 
-## Install · v0.3.2
+## Install · v0.4.0
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (pinned to this release)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 OpenCode Desktop asks whether to enable the plugin when it first loads it, and may ask again after an update. Waypoints requests no capability: the dialog lists only the interface and read-only access every plugin has.
@@ -60,10 +60,10 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### Local alternative
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -90,7 +90,7 @@ To move a GitHub entry to a newer release, remove it and add the new tag.
 
 ### OpenCode Desktop 2.5.1
 
-Waypoints 0.3 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
+Waypoints 0.4 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -118,7 +118,7 @@ Under each reply, **↑ #7** says which of your messages it answers. Right-click
 
 Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them.
 
-Marks are kept for each session and follow the message, not its number. OpenCode Desktop stores them on this computer for every window, and they are not copied to a forked session. Marks made with Waypoints 0.2 do not carry over to 0.3.
+Marks are kept for each session and follow the message, not its number. OpenCode Desktop stores them on this computer for every window, and they are not copied to a forked session. Marks made with Waypoints 0.2 do not carry over to 0.4.
 
 ### Compaction
 

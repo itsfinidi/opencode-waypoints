@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **Waypoints 0.3 には OpenCode Desktop 2.6.1 以降が必要です。** OpenCode Desktop 2.6 は Waypoints 0.2.1 以前のバージョンを読み込まなくなりました。OpenCode Desktop 2.5.1 を使い続ける場合は、Waypoints 0.2.1 のままにしてください。方法は下のインストールの最後の部分にあります。
+> **Waypoints 0.4 には OpenCode Desktop 2.6.1 以降が必要です。** OpenCode Desktop 2.6 は Waypoints 0.2.1 以前のバージョンを読み込まなくなりました。OpenCode Desktop 2.5.1 を使い続ける場合は、Waypoints 0.2.1 のままにしてください。方法は下のインストールの最後の部分にあります。
 
 セッションが長くなり、1 時間前に頼んだ内容がはるか上に流れてしまった。そんなときに使える、OpenCode Desktop の非公式プラグインです。ウィンドウの右端に番号付きのマスが並ぶ列を追加し、送信したメッセージ 1 件につきマスが 1 つ付きます。マスをクリックすると、会話がそのメッセージにジャンプします。各応答の下の **↑ #7** は、その応答が答えているメッセージの番号なので、「7 番」はどちらでも同じメッセージを指します。Waypoints はセッションを読み取るだけで、送信、巻き戻し、削除は一切行いません。
 
@@ -32,7 +32,7 @@
 
 *サンプルセッションです。強調表示されたマスは読んでいるメッセージ、色の付いたマスはマークです。*
 
-## インストール · v0.3.2
+## インストール · v0.4.0
 
 ### デスクトップ
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (このリリースに固定)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 OpenCode Desktop は、プラグインを初めて読み込むときに有効にするかどうかを確認し、更新後にも再び確認することがあります。Waypoints は特別な権限を要求しません。ダイアログに表示されるのは、どのプラグインにもあるインターフェースと読み取り専用のアクセスだけです。
@@ -60,10 +60,10 @@ GitHub の設定項目を新しいリリースに切り替えるには、削除�
 
 ### ローカルインストール
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) を常設のフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) を常設のフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. そのフォルダーでインストーラーを実行します（Node.js 24 以降）。プレビューを確認して確定します。
@@ -90,7 +90,7 @@ GitHub の設定項目を新しいリリースに切り替えるには、削除�
 
 ### OpenCode Desktop 2.5.1
 
-Waypoints 0.3 は OpenCode Desktop 2.5.1 では読み込まれません。2.5.1 では、ほかの Waypoints のエントリーを削除し、次のコマンドの **どちらか 1 つ** でバージョン 0.2.1 に固定して、そのエントリーは更新しないでください。
+Waypoints 0.4 は OpenCode Desktop 2.5.1 では読み込まれません。2.5.1 では、ほかの Waypoints のエントリーを削除し、次のコマンドの **どちらか 1 つ** でバージョン 0.2.1 に固定して、そのエントリーは更新しないでください。
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -118,7 +118,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 マスを右クリックし、**マーク** から 5 色のうち 1 つを選びます。会話の中では、自分のメッセージを右クリックし、**赤でマーク** のような行を選びます。マスがその色になります。解除するには、どちらかのメニューで **マークを外す** を選びます。セッションにマークがあると、バーの一番下に **★** のマスが表示され、クリックするとマーク付きのメッセージだけが表示されます。もう一度クリックするとすべて表示されます。
 
-マークはセッションごとに保持され、番号ではなくメッセージに付いていきます。OpenCode Desktop がこのコンピューターにすべてのウィンドウ共通で保存し、フォークしたセッションにはコピーされません。Waypoints 0.2 で付けたマークは 0.3 には引き継がれません。
+マークはセッションごとに保持され、番号ではなくメッセージに付いていきます。OpenCode Desktop がこのコンピューターにすべてのウィンドウ共通で保存し、フォークしたセッションにはコピーされません。Waypoints 0.2 で付けたマークは 0.4 には引き継がれません。
 
 ### 圧縮
 

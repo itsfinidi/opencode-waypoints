@@ -866,10 +866,13 @@ export const STEPS = [
         await checkPreview(c, before, second, "second message, with text", "ok")
         const menu = await until(async () => readMenu(await elements(c)), 4000)
         expect(menu?.rows.some((row) => row.key === "popup-item-number" && row.label === "Message #2"), "right-click missed square 2")
+        expect(await until(async () => !headers(await elements(c)).length, 2000), "preview stayed open over the menu")
       } finally {
         await hovering
-        await c.tool("input.py", "move", 700, 300)
         if (readMenu(await elements(c))) await escape(c)
+        // A popup can capture all motion. Move over the window after it closes.
+        await until(async () => !readMenu(await elements(c)), 2000)
+        await c.tool("input.py", "move", 700, 300)
       }
       expect(await until(async () => !headers(await elements(c)).length, 2000), "preview stayed open on leave")
       return pass(`two previews; message keys [${shape.keys}], files ${shape.files}, metadata ${JSON.stringify(shape.metadata)}, text length ${shape.textLength}`)

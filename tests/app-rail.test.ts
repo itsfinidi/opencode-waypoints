@@ -79,6 +79,20 @@ test("hover opens only the current preview without reading the session again", a
   expect(fake.server.paths).toHaveLength(requests)
 })
 
+test("the square dismisses its preview when the menu takes the pointer without a leave", async () => {
+  const fake = await shown(3)
+  const target = () => byKey(draw(fake)!, square(2))!
+  const preview = () => walk(target()).some((n) => n.type === "tooltip")
+  target().props.onHover({ entered: true })
+  expect(preview()).toBe(true)
+  target().props.onContextMenu({ x: 800, y: 450 })
+  expect(fake.services.Menu.OpenAsync).toHaveBeenCalledOnce()
+  expect(preview()).toBe(false)
+  await fake.clock.flush()
+  target().props.onHover({ entered: true })
+  expect(preview()).toBe(true)
+})
+
 test("nothing drawn without a session", async () => {
   const fake = fakeCtx()
   startWindow(fake.ctx, fake.host)

@@ -24,7 +24,7 @@
 ---
 
 > [!WARNING]
-> **O Waypoints 0.3 precisa do OpenCode Desktop 2.6.1 ou posterior.** O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores. Se continuar no OpenCode Desktop 2.5.1, mantenha o Waypoints 0.2.1: a última parte da instalação, mais abaixo, explica como.
+> **O Waypoints 0.4 precisa do OpenCode Desktop 2.6.1 ou posterior.** O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores. Se continuar no OpenCode Desktop 2.5.1, mantenha o Waypoints 0.2.1: a última parte da instalação, mais abaixo, explica como.
 
 Sessão longa, e aquilo que pediu há uma hora ficou algures lá muito em cima? Este plugin não oficial para o OpenCode Desktop acrescenta uma coluna de quadrados numerados na margem direita da janela, um por cada mensagem que enviou. Clique num quadrado e a conversa salta para essa mensagem. Por baixo de cada resposta, **↑ #7** indica o número da mensagem a que ela responde, pelo que “o 7” significa o mesmo nos dois sítios. O Waypoints limita-se a ler a sua sessão: nunca envia, desfaz nem elimina nada.
 
@@ -32,7 +32,7 @@ Sessão longa, e aquilo que pediu há uma hora ficou algures lá muito em cima? 
 
 *Sessão de exemplo. O quadrado realçado é a mensagem que está a ser lida; os quadrados coloridos são marcas.*
 
-## Instalação · v0.3.2
+## Instalação · v0.4.0
 
 ### Desktop
 
@@ -45,7 +45,7 @@ opencode plugin add opencode-waypoints
 
 **GitHub** (fixado nesta versão)
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.3.2
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.4.0
 ```
 
 O OpenCode Desktop pergunta se quer ativar o plugin da primeira vez que o carrega, e pode voltar a perguntar depois de uma atualização. O Waypoints não pede nenhuma permissão especial: a janela indica apenas a interface e o acesso só de leitura que qualquer plugin tem.
@@ -60,10 +60,10 @@ Para passar uma entrada do GitHub para uma versão mais recente, retire-a e adic
 
 ### Alternativa local
 
-1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.3.2.zip) para uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não precisa de instalar nada com npm.
+1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.4.0.zip) para uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não precisa de instalar nada com npm.
 
    ```sh
-   git clone --branch v0.3.2 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.4.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Nessa pasta, execute o instalador (Node.js 24 ou mais recente). Reveja a pré-visualização e confirme.
@@ -90,7 +90,7 @@ Para passar uma entrada do GitHub para uma versão mais recente, retire-a e adic
 
 ### OpenCode Desktop 2.5.1
 
-O Waypoints 0.3 não carrega no OpenCode Desktop 2.5.1. Aí, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
+O Waypoints 0.4 não carrega no OpenCode Desktop 2.5.1. Aí, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -118,7 +118,7 @@ Por baixo de cada resposta, **↑ #7** diz a qual das suas mensagens ela respond
 
 Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito numa das suas mensagens e escolha uma linha como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para a retirar. Quando uma sessão tem marcas, um quadrado **★** no fundo da faixa mostra apenas as mensagens marcadas; volte a clicar nele para as ver todas.
 
-As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop guarda-as neste computador para todas as suas janelas, e não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para a 0.3.
+As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop guarda-as neste computador para todas as suas janelas, e não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para a 0.4.
 
 ### Compactação
 

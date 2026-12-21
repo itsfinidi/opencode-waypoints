@@ -558,7 +558,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.3.2" : "dev";
+var VERSION = true ? "0.4.0" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {
@@ -1515,6 +1515,10 @@ function addRail(ctx, deps) {
     const shown = shownSession();
     const number = lookup?.model.numbers.get(id);
     if (!shown || number === void 0) return;
+    if (previewID !== void 0) {
+      previewID = void 0;
+      fire();
+    }
     const current = marks.of(shown.key).marks[id];
     const picked = await menu.OpenAsync({
       x,
