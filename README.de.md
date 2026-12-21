@@ -90,13 +90,17 @@ Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprim
 
 ## Installation · v0.6.0
 
-**Waypoints schon installiert?** Entferne es zuerst: bei npm mit `opencode plugin remove opencode-waypoints`, bei einem GitHub-Tag mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`. Dann:
+**Waypoints schon installiert?** Bei npm genügt `opencode plugin update opencode-waypoints`. Bei einem GitHub-Tag entferne es zuerst mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. Oder, um genau diese Version festzulegen:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. **npm:** folgt in Kürze (die neueste Version auf npm ist noch 0.5.0).
 
 <details>
 <summary><strong>Lokaler Ordner, ZIP oder von Hand</strong></summary>
@@ -150,17 +154,10 @@ Ein globaler Eintrag fügt das Plugin jedem Fenster hinzu. Ersetze zum Deinstall
 
 Ein GitHub-Eintrag bleibt auf seinem Tag. Um ihn auf eine neuere Version umzustellen, entferne ihn und füge das neue Tag hinzu.
 
-Ein npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst. Version 0.6.0 ist noch nicht auf npm: Dieser Befehl behält vorerst 0.5.0 und stellt den Eintrag auf 0.6.0 um, sobald sie dort veröffentlicht ist.
+Ein npm-Eintrag bleibt auf der installierten Version, bis du ihn aktualisierst:
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-Wenn du 0.6.0 schon heute willst, entferne den npm-Eintrag und füge den von GitHub hinzu:
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.json(c)`. Nach einem Update kann OpenCode Desktop erneut fragen, ob das Plugin aktiviert werden soll; der Dialog nennt nur die Oberfläche und den reinen Lesezugriff, die jedes Plugin hat.
@@ -302,7 +299,7 @@ Die Texte folgen der Spracheinstellung deines Systems (`LC_ALL`, `LC_MESSAGES` o
 - Im Terminal braucht es OpenCode 2.6.6 oder neuer.
 - Steht Waypoints in `opencode.json`, lädt das Terminal es ebenfalls, auch dann, wenn erst ein Update den Terminal-Teil mitbringt, und fragt vorher nicht: Das Terminal hat keinen Zustimmungsdialog für Plugins. **Waypoints: Raster ein- oder ausblenden** blendet das Raster aus.
 
-Geprüft im Terminal von OpenCode 2.6.6 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, der erste Sprung in einem gerade geöffneten Terminal, in einer Sitzung mit Antworten in Markdown und einer Zusammenfassung der Komprimierung, die direkt nach einem Sprung geöffnete Befehlspalette (sie bleibt offen), ein in der Befehlspalette gewählter Sprung, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, die Linien für Komprimierung und Tag, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json` und aus einer lokalen Wegwerf-Registry für npm installiert, eine lokale Kopie (ZIP oder geklontes Repository) in jeder der beiden Dateien, die spanischen Texte und dass sich keine Sitzung ändert. Klicks und Tastendrücke wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer, die Installation von GitHub und andere Designs als das Standarddesign.
+Geprüft im Terminal von OpenCode 2.6.6 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, der erste Sprung in einem gerade geöffneten Terminal, in einer Sitzung mit Antworten in Markdown und einer Zusammenfassung der Komprimierung, die direkt nach einem Sprung geöffnete Befehlspalette (sie bleibt offen), ein in der Befehlspalette gewählter Sprung, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, die Linien für Komprimierung und Tag, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json`, aus einer lokalen Wegwerf-Registry für npm und von seinem GitHub-Tag installiert, eine lokale Kopie (ZIP oder geklontes Repository) in jeder der beiden Dateien, die spanischen Texte und dass sich keine Sitzung ändert. Klicks und Tastendrücke wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer und andere Designs als das Standarddesign.
 
 </details>
 

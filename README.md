@@ -90,13 +90,17 @@ A dotted line for a new day, a solid one for a compaction.
 
 ## Install · v0.6.0
 
-**Already have Waypoints?** Remove it first: `opencode plugin remove opencode-waypoints` for npm, the command you used with `remove` instead of `add` for a GitHub tag, or its path from `opencode.json(c)` for a local copy. Then:
+**Already have Waypoints?** For npm, run `opencode plugin update opencode-waypoints` instead. For a GitHub tag or a local copy, first remove it: your command with `remove` instead of `add`, or its path in `opencode.json(c)`.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+Enable it when OpenCode Desktop asks; it requests no capability. Or, to pin this release:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-Enable it when OpenCode Desktop asks; it requests no capability. **npm:** coming soon (npm still has 0.5.0).
 
 <details>
 <summary><strong>Local folder, ZIP or by hand</strong></summary>
@@ -150,17 +154,10 @@ One global entry adds the plugin to every window. To uninstall, replace `add` wi
 
 A GitHub entry stays on its tag. To move it to a newer release, remove it and add the new tag.
 
-An npm entry stays on the version it installed until you update it. Version 0.6.0 is not on npm yet: this command keeps 0.5.0 for now, and moves the entry to 0.6.0 once it is published there.
+An npm entry stays on the version it installed until you update it:
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-To have 0.6.0 today, remove the npm entry and add the GitHub one:
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 If you are switching from a local copy, remove its path from `opencode.json(c)` first. After an update, OpenCode Desktop may ask again whether to enable the plugin; the dialog lists only the interface and read-only access every plugin has.
@@ -302,7 +299,7 @@ The texts follow the language your system sets (`LC_ALL`, `LC_MESSAGES` or `LANG
 - It needs OpenCode 2.6.6 or later in the terminal.
 - With Waypoints in `opencode.json`, the terminal loads it as well, also when an update brings the terminal part, and it does not ask first: the terminal has no consent dialog for plugins. **Waypoints: show or hide the grid** hides the grid.
 
-Checked in OpenCode 2.6.6's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, the first jump in a terminal just opened, in a session with markdown replies and a compaction summary, the command palette opened right after a jump (it stays open), a jump picked in the command palette, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction and day lines, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json` and installed from a throwaway local npm registry, a local copy (ZIP or clone) in either file, the Spanish texts, and that no session changes. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, the install from GitHub, and themes other than the default one.
+Checked in OpenCode 2.6.6's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, the first jump in a terminal just opened, in a session with markdown replies and a compaction summary, the command palette opened right after a jump (it stays open), a jump picked in the command palette, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction and day lines, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json`, installed from a throwaway local npm registry and from its GitHub tag, a local copy (ZIP or clone) in either file, the Spanish texts, and that no session changes. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, and themes other than the default one.
 
 </details>
 

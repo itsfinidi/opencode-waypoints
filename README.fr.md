@@ -90,13 +90,17 @@ Un trait en pointillé pour un nouveau jour, un trait plein pour un compactage.
 
 ## Installation · v0.6.0
 
-**Vous avez déjà Waypoints ?** Retirez-le d’abord : `opencode plugin remove opencode-waypoints` pour npm, la commande utilisée avec `remove` au lieu de `add` pour un tag GitHub, ou son chemin de `opencode.json(c)` pour une copie locale. Ensuite :
+**Vous avez déjà Waypoints ?** S’il vient de npm, lancez plutôt `opencode plugin update opencode-waypoints`. S’il vient d’un tag GitHub ou d’une copie locale, retirez-le d’abord : la commande utilisée avec `remove` au lieu de `add`, ou son chemin dans `opencode.json(c)`.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+Activez-le quand OpenCode Desktop le demande ; il ne requiert aucune autorisation particulière. Ou, pour épingler cette version :
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-Activez-le quand OpenCode Desktop le demande ; il ne requiert aucune autorisation particulière. **npm :** bientôt disponible (la dernière version sur npm est encore la 0.5.0).
 
 <details>
 <summary><strong>Dossier local, ZIP ou à la main</strong></summary>
@@ -150,17 +154,10 @@ Une entrée globale ajoute l’extension à toutes les fenêtres. Pour désinsta
 
 Une entrée GitHub reste sur son tag. Pour passer à une version plus récente, retirez-la puis ajoutez le nouveau tag.
 
-Une entrée npm reste sur la version installée jusqu’à ce que vous la mettiez à jour. La version 0.6.0 n’est pas encore sur npm : pour l’instant, cette commande laisse l’entrée en 0.5.0 ; elle la passera en 0.6.0 une fois celle-ci publiée sur npm.
+Une entrée npm reste sur la version installée jusqu’à ce que vous la mettiez à jour :
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-Pour avoir la 0.6.0 dès aujourd’hui, retirez l’entrée npm et ajoutez celle de GitHub :
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Si vous utilisiez une copie locale, retirez d’abord son chemin de `opencode.json(c)`. Après une mise à jour, OpenCode Desktop peut redemander s’il faut activer l’extension ; la fenêtre ne mentionne que l’interface et l’accès en lecture seule dont dispose toute extension.
@@ -302,7 +299,7 @@ Les textes suivent la langue définie par votre système (`LC_ALL`, `LC_MESSAGES
 - Il faut OpenCode 2.6.6 ou une version ultérieure dans le terminal.
 - Avec Waypoints dans `opencode.json`, le terminal le charge aussi, y compris quand une mise à jour apporte la partie terminal, et sans demander : le terminal n’a pas de boîte de dialogue de consentement pour les extensions. **Waypoints: afficher ou masquer la grille** masque la grille.
 
-Vérifié dans le terminal d’OpenCode 2.6.6 sous Linux, lancé sans écran dans un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : la grille dans des sessions de 2, 30 et 230 messages, les clics et `/wp` vers le début, le milieu et la fin, le premier saut dans un terminal tout juste ouvert, dans une session avec des réponses en markdown et un résumé de compactage, la palette de commandes ouverte juste après un saut (elle reste ouverte), un saut choisi dans la palette de commandes, un message n’ayant qu’une pièce jointe, des marques posées par clic droit et par `/wp-mark` qui restent après un redémarrage, **★**, **↩**, les traits de compactage et de jour, un terminal étroit et un terminal de faible hauteur, une session de sous-agent, des messages en file d’attente, Waypoints dans `opencode.json`, dans `cli.json` et installé depuis un registre npm local jetable, une copie locale (ZIP ou dépôt cloné) dans l’un ou l’autre fichier, les textes en espagnol, et le fait qu’aucune session n’est modifiée. Les clics et les touches ont été simulés. Non vérifié : Windows, macOS, un vrai modèle, un serveur sur un autre ordinateur, l’installation depuis GitHub et les thèmes autres que celui par défaut.
+Vérifié dans le terminal d’OpenCode 2.6.6 sous Linux, lancé sans écran dans un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : la grille dans des sessions de 2, 30 et 230 messages, les clics et `/wp` vers le début, le milieu et la fin, le premier saut dans un terminal tout juste ouvert, dans une session avec des réponses en markdown et un résumé de compactage, la palette de commandes ouverte juste après un saut (elle reste ouverte), un saut choisi dans la palette de commandes, un message n’ayant qu’une pièce jointe, des marques posées par clic droit et par `/wp-mark` qui restent après un redémarrage, **★**, **↩**, les traits de compactage et de jour, un terminal étroit et un terminal de faible hauteur, une session de sous-agent, des messages en file d’attente, Waypoints dans `opencode.json`, dans `cli.json`, installé depuis un registre npm local jetable et depuis son tag GitHub, une copie locale (ZIP ou dépôt cloné) dans l’un ou l’autre fichier, les textes en espagnol, et le fait qu’aucune session n’est modifiée. Les clics et les touches ont été simulés. Non vérifié : Windows, macOS, un vrai modèle, un serveur sur un autre ordinateur et les thèmes autres que celui par défaut.
 
 </details>
 

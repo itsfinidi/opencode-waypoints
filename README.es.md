@@ -90,13 +90,17 @@ Una línea punteada por cada día nuevo y una continua por cada compactación.
 
 ## Instalación · v0.6.0
 
-**¿Ya tienes Waypoints?** Quítalo antes: `opencode plugin remove opencode-waypoints` si lo instalaste con npm, el comando que usaste con `remove` en lugar de `add` si viene de una etiqueta de GitHub, o quita su ruta de `opencode.json(c)` si es una copia local. Después:
+**¿Ya tienes Waypoints?** Si lo instalaste con npm, basta con `opencode plugin update opencode-waypoints`. Si viene de una etiqueta de GitHub o es una copia local, quítalo antes: el comando que usaste con `remove` en lugar de `add`, o su ruta en `opencode.json(c)`.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+Actívalo cuando OpenCode Desktop te lo pregunte; no pide ningún permiso especial. O, para fijar esta versión:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-Actívalo cuando OpenCode Desktop te lo pregunte; no pide ningún permiso especial. **npm:** próximamente (la última versión en npm sigue siendo la 0.5.0).
 
 <details>
 <summary><strong>Carpeta local, ZIP o a mano</strong></summary>
@@ -150,17 +154,10 @@ Una entrada global añade el plugin a todas las ventanas. Para desinstalarlo, ca
 
 Una entrada de GitHub se queda en su etiqueta. Para pasarla a una versión más reciente, quítala y añade la nueva etiqueta.
 
-Una entrada de npm se queda en la versión que instaló hasta que la actualices. La 0.6.0 aún no está en npm: por ahora este comando mantiene la 0.5.0, y pasará la entrada a la 0.6.0 cuando se publique allí.
+Una entrada de npm se queda en la versión que instaló hasta que la actualices:
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-Para tener la 0.6.0 ya, quita la entrada de npm y añade la de GitHub:
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Si vienes de una copia local, quita antes su ruta de `opencode.json(c)`. Tras una actualización, OpenCode Desktop puede volver a preguntar si quieres activar el plugin; el diálogo solo enumera la interfaz y el acceso de solo lectura que tiene cualquier plugin.
@@ -302,7 +299,7 @@ Los textos siguen el idioma configurado en tu sistema (`LC_ALL`, `LC_MESSAGES` o
 - Necesita OpenCode 2.6.6 o posterior en la terminal.
 - Con Waypoints en `opencode.json`, la terminal también lo carga, incluso cuando una actualización trae la parte para la terminal, y no pregunta antes: la terminal no tiene diálogo de permiso para plugins. **Waypoints: mostrar u ocultar la cuadrícula** oculta la cuadrícula.
 
-Comprobado en la terminal de OpenCode 2.6.6 en Linux, ejecutada sin pantalla en un perfil desechable, con sesiones de ejemplo respondidas por un modelo falso: la cuadrícula en sesiones de 2, 30 y 230 mensajes, clics y `/wp` cerca del principio, en medio y al final, el primer salto en una terminal recién abierta, en una sesión con respuestas en markdown y un resumen de compactación, la paleta de comandos abierta justo después de un salto (sigue abierta), un salto elegido en la paleta de comandos, un mensaje con solo un adjunto, marcas desde un clic derecho y desde `/wp-mark` que siguen tras un reinicio, **★**, **↩**, las líneas de compactación y de día, una terminal estrecha y otra baja, una sesión de subagente, mensajes en cola, Waypoints en `opencode.json`, en `cli.json` e instalado desde un registro npm local y desechable, una copia local (ZIP o repositorio clonado) en cualquiera de los dos archivos, los textos en español, y que ninguna sesión cambia. Los clics y las teclas se simularon. Sin comprobar: Windows, macOS, un modelo real, un servidor en otro ordenador, la instalación desde GitHub y temas distintos del predeterminado.
+Comprobado en la terminal de OpenCode 2.6.6 en Linux, ejecutada sin pantalla en un perfil desechable, con sesiones de ejemplo respondidas por un modelo falso: la cuadrícula en sesiones de 2, 30 y 230 mensajes, clics y `/wp` cerca del principio, en medio y al final, el primer salto en una terminal recién abierta, en una sesión con respuestas en markdown y un resumen de compactación, la paleta de comandos abierta justo después de un salto (sigue abierta), un salto elegido en la paleta de comandos, un mensaje con solo un adjunto, marcas desde un clic derecho y desde `/wp-mark` que siguen tras un reinicio, **★**, **↩**, las líneas de compactación y de día, una terminal estrecha y otra baja, una sesión de subagente, mensajes en cola, Waypoints en `opencode.json`, en `cli.json`, instalado desde un registro npm local y desechable y desde su etiqueta de GitHub, una copia local (ZIP o repositorio clonado) en cualquiera de los dos archivos, los textos en español, y que ninguna sesión cambia. Los clics y las teclas se simularon. Sin comprobar: Windows, macOS, un modelo real, un servidor en otro ordenador y temas distintos del predeterminado.
 
 </details>
 

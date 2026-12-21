@@ -90,13 +90,17 @@ OpenCode Desktop용 비공식 플러그인이며, 터미널의 OpenCode에서도
 
 ## 설치 · v0.6.0
 
-**이미 Waypoints를 쓰고 있나요?** 먼저 제거하세요. npm으로 설치했다면 `opencode plugin remove opencode-waypoints`를 실행하고, GitHub 태그로 설치했다면 사용한 명령에서 `add`를 `remove`로 바꿔 실행하고, 로컬 사본이라면 `opencode.json(c)`에서 그 경로를 지우세요. 그런 다음:
+**이미 Waypoints를 쓰고 있나요?** npm으로 설치했다면 대신 `opencode plugin update opencode-waypoints`를 실행하세요. GitHub 태그나 로컬 사본이라면 먼저 제거하세요. 사용한 명령에서 `add`를 `remove`로 바꿔 실행하거나, `opencode.json(c)`에서 그 경로를 지우면 됩니다.
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+OpenCode Desktop이 물으면 플러그인을 활성화하세요. 어떤 권한도 요청하지 않습니다. 또는 이 릴리스로 고정하려면:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-OpenCode Desktop이 물으면 플러그인을 활성화하세요. 어떤 권한도 요청하지 않습니다. **npm:** 곧 제공됩니다(npm의 최신 버전은 아직 0.5.0입니다).
 
 <details>
 <summary><strong>로컬 폴더, ZIP 또는 직접 설정</strong></summary>
@@ -150,17 +154,10 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 GitHub 항목은 해당 태그에 고정됩니다. 새 릴리스로 옮기려면 항목을 제거하고 새 태그를 추가하세요.
 
-npm 항목은 업데이트할 때까지 설치된 버전으로 유지됩니다. 버전 0.6.0은 아직 npm에 없어서, 지금은 이 명령을 실행해도 0.5.0이 유지되며, npm에 게시된 뒤에 실행하면 0.6.0으로 바뀝니다.
+npm 항목은 다음 명령으로 업데이트할 때까지 설치된 버전으로 유지됩니다.
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-지금 바로 0.6.0을 쓰려면 npm 항목을 제거하고 GitHub 항목을 추가하세요.
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 로컬 사본에서 전환할 때는 먼저 `opencode.json(c)`에서 그 경로를 지우세요. 업데이트한 뒤 OpenCode Desktop이 플러그인을 사용할지 다시 물을 수도 있습니다. 대화 상자에는 모든 플러그인이 가진 인터페이스와 읽기 전용 접근만 나옵니다.
@@ -302,7 +299,7 @@ OpenCode 터미널(OpenCode 2.6.6 이상)에서는 Waypoints가 같은 번호를
 - 터미널에서는 OpenCode 2.6.6 이상이 필요합니다.
 - Waypoints가 `opencode.json`에 있으면 터미널도 불러옵니다. 업데이트로 터미널 부분이 추가될 때도 마찬가지이며, 미리 묻지 않습니다. 터미널에는 플러그인 동의 대화 상자가 없기 때문입니다. **Waypoints: 그리드 표시 또는 숨기기**로 그리드를 숨길 수 있습니다.
 
-Linux의 OpenCode 2.6.6 터미널에서 확인했습니다. 터미널은 일회용 프로필에서 화면 없이 실행했고, 예시 세션에는 가짜 모델이 응답했습니다. 확인한 것은 메시지가 2개, 30개, 230개인 세션의 그리드, 처음 근처·중간·끝에서의 클릭과 `/wp`, 방금 연 터미널에서의 첫 이동(markdown 응답과 압축 요약이 있는 세션), 이동 직후에 연 명령 팔레트(열린 채 유지), 명령 팔레트에서 고른 이동, 첨부 파일 하나만 있는 메시지, 마우스 오른쪽 클릭과 `/wp-mark`로 붙이고 다시 시작한 뒤에도 남는 마크, **★**, **↩**, 압축 선과 날짜 선, 폭이 좁은 터미널과 높이가 낮은 터미널, 서브에이전트 세션, 대기열의 메시지, `opencode.json`과 `cli.json`에 넣은 Waypoints와 일회용 로컬 npm 레지스트리에서의 설치, 두 파일 중 어느 쪽에든 넣은 로컬 사본(ZIP 또는 복제한 저장소), 스페인어 문구, 그리고 어떤 세션도 바뀌지 않는다는 점입니다. 클릭과 키 입력은 시뮬레이션했습니다. 확인하지 않은 것: Windows, macOS, 실제 모델, 다른 컴퓨터의 서버, GitHub에서 설치하기, 기본 테마 이외의 테마.
+Linux의 OpenCode 2.6.6 터미널에서 확인했습니다. 터미널은 일회용 프로필에서 화면 없이 실행했고, 예시 세션에는 가짜 모델이 응답했습니다. 확인한 것은 메시지가 2개, 30개, 230개인 세션의 그리드, 처음 근처·중간·끝에서의 클릭과 `/wp`, 방금 연 터미널에서의 첫 이동(markdown 응답과 압축 요약이 있는 세션), 이동 직후에 연 명령 팔레트(열린 채 유지), 명령 팔레트에서 고른 이동, 첨부 파일 하나만 있는 메시지, 마우스 오른쪽 클릭과 `/wp-mark`로 붙이고 다시 시작한 뒤에도 남는 마크, **★**, **↩**, 압축 선과 날짜 선, 폭이 좁은 터미널과 높이가 낮은 터미널, 서브에이전트 세션, 대기열의 메시지, `opencode.json`과 `cli.json`에 넣은 Waypoints와 일회용 로컬 npm 레지스트리와 GitHub 태그에서의 설치, 두 파일 중 어느 쪽에든 넣은 로컬 사본(ZIP 또는 복제한 저장소), 스페인어 문구, 그리고 어떤 세션도 바뀌지 않는다는 점입니다. 클릭과 키 입력은 시뮬레이션했습니다. 확인하지 않은 것: Windows, macOS, 실제 모델, 다른 컴퓨터의 서버, 기본 테마 이외의 테마.
 
 </details>
 

@@ -90,13 +90,17 @@
 
 ## 安装 · v0.6.0
 
-**已经装过 Waypoints？** 请先移除：npm 安装的用 `opencode plugin remove opencode-waypoints`，从 GitHub 标签安装的把之前所用命令中的 `add` 换成 `remove`，本地副本则从 `opencode.json(c)` 中删除其路径。然后运行：
+**已经装过 Waypoints？** 通过 npm 安装的，改为运行 `opencode plugin update opencode-waypoints`。从 GitHub 标签安装的或本地副本，请先移除：把之前所用命令中的 `add` 换成 `remove` 再运行，或从 `opencode.json(c)` 中删除其路径。
+
+```sh
+opencode plugin add opencode-waypoints
+```
+
+OpenCode Desktop 询问时启用它即可；它不请求任何特殊权限。如要固定到此版本，可改用：
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
-
-OpenCode Desktop 询问时启用它即可；它不请求任何特殊权限。**npm：** 即将推出（npm 上的最新版本仍是 0.5.0）。
 
 <details>
 <summary><strong>本地文件夹、ZIP 或手动安装</strong></summary>
@@ -150,17 +154,10 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 GitHub 条目会固定在它的标签上。要切换到较新的版本，请先移除它，再添加新标签。
 
-npm 条目会保持安装时的版本，直到你更新它。0.6.0 尚未发布到 npm：目前这条命令仍会保留 0.5.0，等 0.6.0 在 npm 上发布后，才会把条目更新到 0.6.0。
+npm 条目会保持安装时的版本，直到你更新它：
 
 ```sh
 opencode plugin update opencode-waypoints
-```
-
-想现在就用上 0.6.0，请移除 npm 条目，改为添加 GitHub 条目：
-
-```sh
-opencode plugin remove opencode-waypoints
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 如果你之前用的是本地副本，请先从 `opencode.json(c)` 中删除其路径。更新之后，OpenCode Desktop 可能会再次询问是否启用插件；对话框中只列出每个插件都有的界面和只读访问。
@@ -302,7 +299,7 @@ Waypoints 的文字跟随系统设置的语言（`LC_ALL`、`LC_MESSAGES` 或 `L
 - 终端中需要 OpenCode 2.6.6 或更高版本。
 - 只要 Waypoints 写在 `opencode.json` 中，终端也会加载它（即使终端部分是随某次更新才加入的），而且不会事先询问：终端没有插件授权对话框。**Waypoints: 显示或隐藏网格** 可以隐藏网格。
 
-已在 Linux 上的 OpenCode 2.6.6 终端中验证，终端在一次性配置文件中无界面运行，示例会话由一个模拟模型回答。验证内容包括：2 条、30 条和 230 条消息的会话中的网格；在开头附近、中间和末尾点击及使用 `/wp`；在刚打开的终端中的第一次跳转（会话包含 markdown 格式的回复和一段压缩摘要）；跳转后立即打开的命令面板（保持打开）；从命令面板中选择的跳转；只有一个附件的消息；通过右键点击和 `/wp-mark` 添加、重启后仍在的标记；**★**；**↩**；压缩线和日期线；较窄和较矮的终端；子智能体会话；排队中的消息；Waypoints 写在 `opencode.json` 中、写在 `cli.json` 中以及从一次性的本地 npm 仓库安装；写在任一文件中的本地副本（ZIP 或克隆的仓库）；西班牙语文字；以及没有任何会话被更改。点击和按键都是模拟的。未验证：Windows、macOS、真实模型、另一台计算机上的服务器、从 GitHub 安装，以及默认主题以外的主题。
+已在 Linux 上的 OpenCode 2.6.6 终端中验证，终端在一次性配置文件中无界面运行，示例会话由一个模拟模型回答。验证内容包括：2 条、30 条和 230 条消息的会话中的网格；在开头附近、中间和末尾点击及使用 `/wp`；在刚打开的终端中的第一次跳转（会话包含 markdown 格式的回复和一段压缩摘要）；跳转后立即打开的命令面板（保持打开）；从命令面板中选择的跳转；只有一个附件的消息；通过右键点击和 `/wp-mark` 添加、重启后仍在的标记；**★**；**↩**；压缩线和日期线；较窄和较矮的终端；子智能体会话；排队中的消息；Waypoints 写在 `opencode.json` 中、写在 `cli.json` 中、从一次性的本地 npm 仓库安装以及从它的 GitHub 标签安装；写在任一文件中的本地副本（ZIP 或克隆的仓库）；西班牙语文字；以及没有任何会话被更改。点击和按键都是模拟的。未验证：Windows、macOS、真实模型、另一台计算机上的服务器，以及默认主题以外的主题。
 
 </details>
 
