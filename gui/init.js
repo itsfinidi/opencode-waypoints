@@ -113,7 +113,7 @@ function toPendingInput(item) {
   return { id, delivery: value.delivery === "queue" ? "queue" : "steer", text: typeof text === "string" ? text : "" };
 }
 
-// src/app/guard.ts
+// src/guard.ts
 var MAX_TEXT = 200;
 var NAME = /^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/;
 var recorded = /* @__PURE__ */ new Map();
@@ -568,7 +568,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.5.0" : "dev";
+var VERSION = true ? "0.6.0" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {

@@ -52,5 +52,17 @@
   "settings.title": "Waypoints",
   "square.label": "メッセージ {{number}}",
   "square.pending.queue": "待機中",
-  "square.pending.steer": "エージェントが受け取れるようになり次第送信されます"
+  "square.pending.steer": "エージェントが受け取れるようになり次第送信されます",
+  "tui.command.back": "Waypoints: 戻る",
+  "tui.command.jump": "Waypoints: メッセージへ移動…",
+  "tui.command.mark": "Waypoints: メッセージをマーク…",
+  "tui.command.toggle": "Waypoints: グリッドの表示/非表示",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.diagnose.missing": "このターミナルには {{what}} がありません。Waypoints には OpenCode 2.6.6 以降が必要です。",
+  "tui.jump.timeline": "Waypoints はメッセージ {{number}} に直接移動できません。Jump to message で選んでください。",
+  "tui.jump.unknown": "メッセージ {{number}} はありません。",
+  "tui.loading": "Waypoints · …",
+  "tui.mark.title": "メッセージ {{number}}",
+  "tui.title": "Waypoints",
+  "tui.unavailable": "Waypoints はこのターミナルでは動作しません。理由は {{command}} で確認できます。"
 }

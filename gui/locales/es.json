@@ -52,5 +52,17 @@
   "settings.title": "Waypoints",
   "square.label": "Mensaje {{number}}",
   "square.pending.queue": "En cola",
-  "square.pending.steer": "Se enviará en cuanto el agente pueda"
+  "square.pending.steer": "Se enviará en cuanto el agente pueda",
+  "tui.command.back": "Waypoints: volver",
+  "tui.command.jump": "Waypoints: ir al mensaje…",
+  "tui.command.mark": "Waypoints: marcar un mensaje…",
+  "tui.command.toggle": "Waypoints: mostrar u ocultar la cuadrícula",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.diagnose.missing": "A esta terminal le falta lo siguiente: {{what}}. Waypoints necesita OpenCode 2.6.6 o posterior.",
+  "tui.jump.timeline": "Waypoints no puede ir directamente al mensaje {{number}}. Elígelo en Jump to message.",
+  "tui.jump.unknown": "No existe el mensaje {{number}}.",
+  "tui.loading": "Waypoints · …",
+  "tui.mark.title": "Mensaje {{number}}",
+  "tui.title": "Waypoints",
+  "tui.unavailable": "Waypoints no puede funcionar en esta terminal. {{command}} explica por qué."
 }

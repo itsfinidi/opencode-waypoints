@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { createJumper } from "../src/app/jump"
-import { problems } from "../src/app/guard"
+import { problems } from "../src/guard"
 import { safeDelay, startWindow } from "../src/app/window"
 import { msgID, rootSession, transcript } from "./fixtures/api"
 import { fakeClock, fakeCtx, session } from "./fixtures/ctx"

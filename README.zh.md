@@ -22,9 +22,9 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.5 需要 OpenCode Desktop 2.6.1 或更高版本。** 如果你使用的是 OpenCode Desktop 2.5.1，[请继续使用 Waypoints 0.2.1](#desktop-2-5-1)。
+> **Waypoints 0.6 需要 OpenCode Desktop 2.6.1 或更高版本；在终端中需要 OpenCode 2.6.6 或更高版本。** 如果你使用的是 OpenCode Desktop 2.5.1，[请继续使用 Waypoints 0.2.1](#desktop-2-5-1)。
 
-一款面向 OpenCode Desktop 的非官方插件：你发送的每条消息都对应一个编号方块，一小时前问过的问题，点一下就能回到那里。它只读取你的会话，从不发送、撤销或删除任何内容。
+一款面向 OpenCode Desktop 的非官方插件，在终端里的 OpenCode 中也能使用：你发送的每条消息都对应一个编号方块，一小时前问过的问题，点一下就能回到那里。它只读取你的会话，从不发送、撤销或删除任何内容。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/zh/hero-dark.png">
@@ -88,27 +88,23 @@
 </tr>
 </table>
 
-## 安装 · v0.5.0
+## 安装 · v0.6.0
 
-**已经装过 Waypoints？** 通过 npm 安装的，改为运行 `opencode plugin update opencode-waypoints`。从 GitHub 标签安装的或本地副本，请先移除：把之前所用命令中的 `add` 换成 `remove` 再运行，或从 `opencode.json(c)` 中删除其路径。
-
-```sh
-opencode plugin add opencode-waypoints
-```
-
-OpenCode Desktop 询问时启用它即可；它不请求任何特殊权限。如要固定到此版本，可改用：
+**已经装过 Waypoints？** 请先移除：npm 安装的用 `opencode plugin remove opencode-waypoints`，从 GitHub 标签安装的把之前所用命令中的 `add` 换成 `remove`，本地副本则从 `opencode.json(c)` 中删除其路径。然后运行：
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
+
+OpenCode Desktop 询问时启用它即可；它不请求任何特殊权限。**npm：** 即将推出（npm 上的最新版本仍是 0.5.0）。
 
 <details>
 <summary><strong>本地文件夹、ZIP 或手动安装</strong></summary>
 
-1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.5.0.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需运行 npm install。
+1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.0.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需运行 npm install。
 
    ```sh
-   git clone --branch v0.5.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.6.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 在该文件夹中运行安装程序（需要 Node.js 24 或更高版本）。检查预览后确认。
@@ -138,7 +134,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 不再加载 Waypoints 0.2.1 及更早的版本，而 Waypoints 0.5 也无法在 OpenCode Desktop 2.5.1 中加载。在 2.5.1 中，请删除其他所有 Waypoints 条目，用下面 **其中一条** 命令固定到 0.2.1 版本，并且不要更新这个条目：
+OpenCode Desktop 2.6 不再加载 Waypoints 0.2.1 及更早的版本，而 Waypoints 0.6 也无法在 OpenCode Desktop 2.5.1 中加载。在 2.5.1 中，请删除其他所有 Waypoints 条目，用下面 **其中一条** 命令固定到 0.2.1 版本，并且不要更新这个条目：
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -154,10 +150,17 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 
 GitHub 条目会固定在它的标签上。要切换到较新的版本，请先移除它，再添加新标签。
 
-npm 条目会保持安装时的版本，直到你更新它：
+npm 条目会保持安装时的版本，直到你更新它。0.6.0 尚未发布到 npm：目前这条命令仍会保留 0.5.0，等 0.6.0 在 npm 上发布后，才会把条目更新到 0.6.0。
 
 ```sh
 opencode plugin update opencode-waypoints
+```
+
+想现在就用上 0.6.0，请移除 npm 条目，改为添加 GitHub 条目：
+
+```sh
+opencode plugin remove opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 如果你之前用的是本地副本，请先从 `opencode.json(c)` 中删除其路径。更新之后，OpenCode Desktop 可能会再次询问是否启用插件；对话框中只列出每个插件都有的界面和只读访问。
@@ -237,20 +240,69 @@ opencode plugin update opencode-waypoints
 - 它从不更改会话。它不会发送、撤销、分叉或删除任何内容。**再次使用** 只是把文本放进输入框，发不发送由你决定。
 - 它自己不发出任何网络请求。它只从会话所属的 OpenCode 服务器读取消息，除此之外什么都不读。
 - 在子智能体会话中，它既不显示消息条也不显示编号；在你的消息少于两条的会话中，它不显示消息条。
-- 它不能在终端中使用。
+- 在终端中，它没有预览、没有 **再次使用**，回复下方也没有编号和时间。
 
 </details>
 
 <details>
 <summary><strong>兼容性、限制和验证范围</strong></summary>
 
-已在 Linux 上用一次性配置文件验证，示例会话由一个模拟模型回答：一个辅助插件和应用自带的检查接口在真实应用内运行了一组检查，先在 OpenCode Desktop 2.6.1 上运行，之后又在 2.6.4 和 2.6.6 上重新运行；本版本的检查是在 2.6.6 上运行的。检查涵盖：消息条与侧边面板和设置并排、跳转到已加载和未加载的消息、两次跳转到同一条消息、返回、键盘、通过两个菜单添加标记以及重启后标记仍在、**★** 筛选、回复下方的 **↑ #7** 及其所回答消息的时间（当天显示时间，其他日子还显示日期；在英语和西班牙语界面下均已检查）、通过两个菜单 **再次使用**（已写的内容保留、文本单独成行、不发送任何内容，以及带附件的消息对应的那一项）、设置打开时的 **再次使用**、压缩、撤销后再次发送、排队中的消息、只有一个附件的消息、子智能体会话、一个会话跨两天、快速切换会话、两个开关、四个命令（都出现在命令面板中，其中一个从面板中选择运行）、浅色和深色主题、230 条和 3000 条消息的会话中滚动是否流畅、从一次性的本地 npm 仓库安装软件包和它的授权对话框，以及加载 `opencode.json` 中列出的本地文件夹（手动添加和用安装程序添加）。另外还用命令行对该仓库试过 `opencode plugin update` 和 `opencode plugin remove`。本版本还在一次性配置文件中分别从 npm 和其 GitHub 标签安装过，检查了授权对话框、消息条、回复下方的时间和 **再次使用**，npm 安装的还试了 `opencode plugin remove`；并从 GitHub 标签安装到了维护者自己的配置文件中。这些操作是模拟的，不是真人动手完成的。其余部分全部由模拟应用的自动化测试覆盖。
+已在 Linux 上用一次性配置文件验证，示例会话由一个模拟模型回答：一个辅助插件和应用自带的检查接口在真实应用内运行了一组检查，先在 OpenCode Desktop 2.6.1 上运行，之后又在 2.6.4 和 2.6.6 上重新运行；本版本的检查是在 2.6.6 上运行的。检查涵盖：消息条与侧边面板和设置并排、跳转到已加载和未加载的消息、两次跳转到同一条消息、返回、键盘、通过两个菜单添加标记以及重启后标记仍在、**★** 筛选、回复下方的 **↑ #7** 及其所回答消息的时间（当天显示时间，其他日子还显示日期；在英语和西班牙语界面下均已检查）、通过两个菜单 **再次使用**（已写的内容保留、文本单独成行、不发送任何内容，以及带附件的消息对应的那一项）、设置打开时的 **再次使用**、压缩、撤销后再次发送、排队中的消息、只有一个附件的消息、子智能体会话、一个会话跨两天、快速切换会话、两个开关、四个命令（都出现在命令面板中，其中一个从面板中选择运行）、浅色和深色主题、230 条和 3000 条消息的会话中滚动是否流畅、从一次性的本地 npm 仓库安装软件包和它的授权对话框，以及加载 `opencode.json` 中列出的本地文件夹（手动添加和用安装程序添加）。另外还用命令行对该仓库试过 `opencode plugin update` 和 `opencode plugin remove`。这些操作是模拟的，不是真人动手完成的。其余部分全部由模拟应用的自动化测试覆盖。
 
-未验证：在真实配置文件中的日常使用、由真实模型回答的会话、Windows、macOS、多个服务器、从右到左书写的语言、分叉出的会话、应用运行更新后的副本，以及应用自带的浅色和深色以外的主题。在 Windows 和 macOS 上只运行自动化测试。
+未验证：在真实配置文件中的日常使用、由真实模型回答的会话、Windows、macOS、多个服务器、从右到左书写的语言、分叉出的会话、从 GitHub 安装、应用运行更新后的副本，以及应用自带的浅色和深色以外的主题。在 Windows 和 macOS 上只运行自动化测试。
 
 OpenCode Desktop 的插件接口仍处于实验阶段，而 Waypoints 通过服务器自己的 API 读取消息，这个 API 并不属于插件接口。OpenCode 更新后，某个部分可能会停止工作：该部分会隐藏，其余部分继续工作，**Waypoints: 诊断** 会指出是哪一个。插件界面提供英语、西班牙语、法语、德语、意大利语、葡萄牙语（巴西）、简体中文、日语和韩语，并跟随应用的语言。英文以外的指南均为翻译，未经母语者审校；欢迎指正。
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
+
+</details>
+
+## 在终端中
+
+在 OpenCode 的终端中（OpenCode 2.6.6 或更高版本），Waypoints 会在侧边栏中以方块网格显示同样的编号。上面的安装步骤同样适用于终端。
+
+<img width="100%" alt="OpenCode 终端中的一个示例会话。右侧侧边栏中 Context 下方是 Waypoints 的网格：方块 1 到 3，一条标着“今天”的点线，4 和 5（5 为绿色），一条表示上下文在此压缩的实线，然后是 6 到 10（7 为紫色）" src="docs/screenshots/zh/terminal.png">
+
+- **点击** 方块，或输入 `/wp 7`，即可跳转到第 7 条消息。
+- **右键点击** 方块，或输入 `/wp-mark 7`，即可标记它。
+- **★** 只显示已标记的方块；**↩** 带你回到原处。
+
+<details>
+<summary><strong>终端：安装、使用和限制</strong></summary>
+
+#### 安装
+
+上面任何一种方式都会把 Waypoints 写入 `opencode.json`，OpenCode Desktop 和连接到该 OpenCode 服务器的所有终端都会从那里加载它。如果只想在终端中使用，请改为把一份本地副本的路径（见 **本地文件夹、ZIP 或手动安装**）写入 `~/.config/opencode/cli.json` 的 `plugins` 中：
+
+```json
+{
+  "plugins": ["/home/alex/tools/opencode-waypoints"]
+}
+```
+
+#### 使用
+
+网格位于侧边栏中 **Context** 的下方，最早的消息排在最前，编号与 OpenCode Desktop 显示的相同。获取到会话的完整消息列表后，网格顶部会显示 **Waypoints · 230**。已标记的方块会显示其标记的颜色。带日期的点线表示新的一天从这里开始，实线表示上下文在此处被压缩过。只包含附件的消息显示为灰色；在队列中等待的消息显示为淡色，且没有编号。在较长的会话中，网格会显示第一条消息和最近的消息，其余的用 **[ … ]** 代替：点击它可以看到它隐藏的消息。子智能体会话中没有网格。
+
+- **跳转：** 点击方块，或在输入框中输入 `/wp 7`。
+- **标记：** 右键点击方块，或输入 `/wp-mark 7`。对话框会显示消息的时间和开头、五种颜色以及 **移除标记**。
+- 网格顶部的 **★** 只显示已标记的方块；再点一次即可显示全部。
+- 网格顶部的 **↩** 会回到你上一次跳转到的方块；如果之前没有其他跳转，则回到对话末尾。
+- **Ctrl+P** 会列出终端的命令：**Waypoints: 转到消息…** 和 **Waypoints: 标记消息…** 会询问编号；**Waypoints: 返回**、**Waypoints: 显示或隐藏网格** 和 **Waypoints: 诊断** 不需要输入。
+
+Waypoints 的文字跟随系统设置的语言（`LC_ALL`、`LC_MESSAGES` 或 `LANG`）。终端自身的文字（例如 **Jump to message**）是英文的。
+
+#### 限制
+
+- 宽度不超过 120 列时，终端会隐藏侧边栏，网格也随之隐藏。按 **Ctrl+X**，再按 **B** 即可显示。终端会把这个选择保存在它的 `cli.json` 中，并用于所有会话，在更宽的窗口中也一样：再按同样的键即可更改。侧边栏隐藏时，`/wp 7` 和 `/wp-mark 7` 仍然可用。
+- 无法跳转到只包含附件的消息：点击它的方块会改为打开终端的 **Jump to message**，并显示一条简短提示。只要 Waypoints 无法确定能跳到正确的消息，它都会这样做。
+- **↩** 只记录通过 Waypoints 进行的跳转，不记录你手动滚动到的位置。
+- 在终端中做的标记保存在终端所在的计算机上，与 OpenCode Desktop 的标记分开：在一边标记的方块，在另一边不会显示为已标记。
+- 没有预览、没有 **再次使用**、回复下方没有编号和时间，正在阅读的消息对应的方块也不会高亮。
+- 终端中需要 OpenCode 2.6.6 或更高版本。
+- 只要 Waypoints 写在 `opencode.json` 中，终端也会加载它（即使终端部分是随某次更新才加入的），而且不会事先询问：终端没有插件授权对话框。**Waypoints: 显示或隐藏网格** 可以隐藏网格。
+
+已在 Linux 上的 OpenCode 2.6.6 终端中验证，终端在一次性配置文件中无界面运行，示例会话由一个模拟模型回答。验证内容包括：2 条、30 条和 230 条消息的会话中的网格；在开头附近、中间和末尾点击及使用 `/wp`；在刚打开的终端中的第一次跳转（会话包含 markdown 格式的回复和一段压缩摘要）；跳转后立即打开的命令面板（保持打开）；从命令面板中选择的跳转；只有一个附件的消息；通过右键点击和 `/wp-mark` 添加、重启后仍在的标记；**★**；**↩**；压缩线和日期线；较窄和较矮的终端；子智能体会话；排队中的消息；Waypoints 写在 `opencode.json` 中、写在 `cli.json` 中以及从一次性的本地 npm 仓库安装；写在任一文件中的本地副本（ZIP 或克隆的仓库）；西班牙语文字；以及没有任何会话被更改。点击和按键都是模拟的。未验证：Windows、macOS、真实模型、另一台计算机上的服务器、从 GitHub 安装，以及默认主题以外的主题。
 
 </details>
 

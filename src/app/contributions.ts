@@ -1,5 +1,5 @@
 // What this window added to the app, for `diagnose`, and contributions whose titles follow the language.
-import { guard } from "./guard"
+import { guard } from "../guard"
 
 export interface Parts {
   /** The parts added without an error, in the order they were added. */

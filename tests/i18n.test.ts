@@ -12,6 +12,20 @@ test.each(others)("%s keeps every placeholder of en", (_locale, dictionary) => {
   for (const [key, text] of Object.entries(messages.en)) expect(placeholders(dictionary[key]!), key).toEqual(placeholders(text))
 })
 
+test.each(others)("%s writes the terminal's texts in its own words", (locale, dictionary) => {
+  // The terminal's texts were English-only until 0.6; each language has its own now. The header is
+  // the plugin's name and a number, and two texts are the ones Desktop already shows in that language.
+  const shared = { "tui.mark.title": "square.label", "tui.command.back": "command.back" }
+  const same = ["tui.title", "tui.count", "tui.loading", ...Object.keys(shared)]
+  for (const key of Object.keys(messages.en).filter((key) => key.startsWith("tui.") && !same.includes(key))) expect(dictionary[key], `${locale} ${key}`).not.toBe((messages.en as Record<string, string>)[key])
+  for (const [key, desktop] of Object.entries(shared)) expect(dictionary[key], `${locale} ${key}`).toBe(dictionary[desktop])
+})
+
+test("the terminal's own command keeps the name the terminal shows", () => {
+  // OpenCode's terminal is in English: its "Jump to message" is quoted as it reads there.
+  for (const [locale, dictionary] of Object.entries(messages)) expect(dictionary["tui.jump.timeline"], locale).toContain("Jump to message")
+})
+
 test("no text is empty", () => {
   for (const [locale, dictionary] of Object.entries(messages)) for (const [key, text] of Object.entries(dictionary)) expect(text.trim(), `${locale} ${key}`).not.toBe("")
 })
@@ -20,6 +34,10 @@ test.each(Object.entries(messages))("%s keeps the plugin's name on its commands 
   const texts = dictionary as Record<string, string>
   expect(texts["settings.title"]).toBe("Waypoints")
   for (const key of ["command.toggle", "command.back", "command.focus", "command.diagnose"]) expect(texts[key], key).toMatch(/^Waypoints[:：]/)
+  for (const key of ["tui.command.jump", "tui.command.mark", "tui.command.toggle", "tui.command.back"]) expect(texts[key], key).toMatch(/^Waypoints[:：]/)
+  expect(texts["tui.title"]).toBe("Waypoints")
+  expect(texts["tui.count"]).toMatch(/^Waypoints · \{\{count\}\}$/)
+  expect(texts["tui.loading"]).toBe("Waypoints · …")
 })
 
 test("the copy the design fixes is there", () => {

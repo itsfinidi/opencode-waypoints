@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { problems } from "../src/app/guard"
+import { problems } from "../src/guard"
 import { startWindow } from "../src/app/window"
 import { markKey } from "../src/model/marks"
 import { assistant, childSession, inboxItem, msgID, rootSession, transcript, user } from "./fixtures/api"

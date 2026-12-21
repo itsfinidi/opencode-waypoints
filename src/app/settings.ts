@@ -2,7 +2,7 @@
 import { shape } from "../source/messages"
 import type { Ui } from "../view/ui"
 import { relabelled } from "./contributions"
-import { guard } from "./guard"
+import { guard } from "../guard"
 
 export interface Settings {
   /** Show the strip of numbered squares. */

@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from "node:url"
 import { serve as serveRegistry } from "./local-registry.mjs"
 import { start as startMock } from "./mock-provider.mjs"
 import { connectInspector, helperChannel } from "./check/drive.mjs"
+import { midnightAt, seed } from "./check/seed.mjs"
 import { STEPS, NPM_STEPS } from "./check/steps.mjs"
 import { focusWindow, inProfile, launchApp, tool } from "./real/app.mjs"
 import { startCompositor } from "./real/compositor.mjs"
@@ -92,92 +93,9 @@ export function numbering(messages) {
   return { users: users.map((message) => message.id), numberOf, answerOf, all: messages }
 }
 
-// ---- Sessions.
+// ---- Sessions: dev/check/seed.mjs. `midnightAt` stays importable from here (dev/screenshots.mjs).
 
-async function seed(api, profile, opts) {
-  const sandbox = join(profile.root, "work", "sandbox")
-  const create = (title, extra = {}) => api.post("/api/session", { title, location: { directory: sandbox }, ...extra })
-  const prompt = async (id, text, extra = {}) => {
-    const item = await api.post(`/api/session/${id}/prompt`, { text, ...extra })
-    await api.post(`/api/experimental/session/${id}/wait`)
-    return item.id
-  }
-  const compact = async (id) => {
-    await api.post(`/api/session/${id}/compact`, {})
-    await api.post(`/api/experimental/session/${id}/wait`)
-  }
-  const many = async (id, from, to, text) => {
-    for (let i = from; i <= to; i++) await prompt(id, text(i))
-  }
-  const timed = async (name, fn) => {
-    const started = Date.now()
-    const value = await fn()
-    console.log(`seeded ${name} in ${((Date.now() - started) / 1000).toFixed(1)} s`)
-    return value
-  }
-  const sessions = {}
-  const jobs = [
-    timed("short (3)", async () => {
-      sessions.short = (await create("waypoints · short")).id
-      await many(sessions.short, 1, 3, (i) => `short ${i}`)
-    }),
-    timed("long (230)", async () => {
-      sessions.long = (await create("waypoints · long")).id
-      await many(sessions.long, 1, 230, (i) => (i % 10 === 0 ? `message ${i}, long reply please` : `message ${i}`))
-    }),
-    timed("compacted (12, compaction after 6)", async () => {
-      sessions.compacted = (await create("waypoints · compacted")).id
-      await many(sessions.compacted, 1, 6, (i) => `before compaction ${i}`)
-      await compact(sessions.compacted)
-      await many(sessions.compacted, 7, 12, (i) => `after compaction ${i}`)
-    }),
-    timed("attachments (2, the first attachment only)", async () => {
-      sessions.attachments = (await create("waypoints · attachments")).id
-      const uri = `data:text/plain;base64,${Buffer.from("an attached note\n").toString("base64")}`
-      await prompt(sessions.attachments, "", { files: [{ uri, name: "note.txt" }] })
-      await prompt(sessions.attachments, "second message, with text")
-    }),
-    timed("subagent (a parent and its child)", async () => {
-      sessions.parent = (await create("waypoints · parent")).id
-      await prompt(sessions.parent, "parent 1")
-      await prompt(sessions.parent, "parent 2")
-      sessions.child = (await api.post("/api/session", { title: "waypoints · subagent", parentID: sessions.parent })).id
-      for (let i = 1; i <= 2; i++) await prompt(sessions.child, `subagent task ${i}`)
-      await api.post(`/api/experimental/session/${sessions.parent}/wait`)
-    }),
-    // Two days: the second half starts 3 s after the next whole minute, and the app runs in a time
-    // zone whose midnight is that minute (POSIX TZ with minutes, which the app and its engine honour).
-    timed("days (30, the day changes between 15 and 16)", async () => {
-      sessions.days = (await create("waypoints · days")).id
-      await many(sessions.days, 1, 8, (i) => `first day ${i}`)
-      await compact(sessions.days)
-      await many(sessions.days, 9, 15, (i) => `first day ${i}`)
-      const split = (Math.floor(Date.now() / 60_000) + 1) * 60_000
-      await sleep(split + 3000 - Date.now())
-      await many(sessions.days, 16, 30, (i) => `second day ${i}`)
-      sessions.split = split
-    }),
-  ]
-  if (opts.big)
-    jobs.push(
-      timed("big (3000)", async () => {
-        sessions.big = (await create("waypoints · big")).id
-        await many(sessions.big, 1, 3000, (i) => `big ${i}`)
-      }),
-    )
-  await Promise.all(jobs)
-  return sessions
-}
-
-/** A POSIX TZ whose local midnight is the minute `ms` falls on: "<WPT>-05:37" is UTC+05:37. */
-export function midnightAt(ms) {
-  const minuteOfDay = Math.floor((ms % 86_400_000) / 60_000)
-  let offset = (1440 - minuteOfDay) % 1440
-  if (offset > 840) offset -= 1440
-  const abs = Math.abs(offset)
-  const hhmm = `${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`
-  return `<WPT>${offset >= 0 ? "-" : "+"}${hhmm}`
-}
+export { midnightAt }
 
 // ---- The app.
 
@@ -274,7 +192,7 @@ async function main() {
           }
 
           console.log("seeding…")
-          context.sessions = await seed(api, profile, opts)
+          context.sessions = await seed(api, profile, { big: opts.big })
           context.tz = midnightAt(context.sessions.split)
           const plugins = pluginsFolder(profile, helper, true)
           context.app = createApp(profile, compositor, helper, { plugins, tz: context.tz })

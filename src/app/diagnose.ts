@@ -1,7 +1,7 @@
 // What works and what does not, for a bug report. No message text and no id but the session's.
 import type { Feed } from "../source/feed"
 import type { Parts } from "./contributions"
-import { problems } from "./guard"
+import { problems } from "../guard"
 
 /** The package version, put in by scripts/build.mjs; "dev" when the source runs unbuilt. */
 declare const WAYPOINTS_VERSION: string | undefined

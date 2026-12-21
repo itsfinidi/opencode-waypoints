@@ -2,7 +2,7 @@
 import { dayOf, formatTime, type DateText } from "../dates"
 import type { Feed, FeedDeps } from "../source/feed"
 import type { Ui } from "../view/ui"
-import { guard } from "./guard"
+import { guard } from "../guard"
 import type { Replies } from "./replies"
 import { shownList, type SessionTracker } from "./session"
 import { readSettings, settingsValue } from "./settings"

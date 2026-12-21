@@ -4,7 +4,7 @@ import type { MessageID, Model } from "../model/types"
 import type { Feed } from "../source/feed"
 import { readFacts, type SessionFacts } from "../source/facts"
 import { isGone, safeID, SessionGone, shape, SourceFailure, type Request } from "../source/messages"
-import { guard } from "./guard"
+import { guard } from "../guard"
 
 /** A session the window routes: its id and the key of its own server (`local` for the app's). */
 export interface Routed {

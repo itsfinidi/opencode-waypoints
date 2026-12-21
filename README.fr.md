@@ -22,9 +22,9 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.5 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure.** Avec OpenCode Desktop 2.5.1, [restez sur Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.6 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure, et OpenCode 2.6.6 ou une version ultérieure dans le terminal.** Avec OpenCode Desktop 2.5.1, [restez sur Waypoints 0.2.1](#desktop-2-5-1).
 
-Une extension non officielle pour OpenCode Desktop : un carré numéroté par message envoyé, et la question posée il y a une heure n’est plus qu’à un clic. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
+Une extension non officielle pour OpenCode Desktop, et aussi pour OpenCode dans le terminal : un carré numéroté par message envoyé, et la question posée il y a une heure n’est plus qu’à un clic. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/fr/hero-dark.png">
@@ -88,27 +88,23 @@ Un trait en pointillé pour un nouveau jour, un trait plein pour un compactage.
 </tr>
 </table>
 
-## Installation · v0.5.0
+## Installation · v0.6.0
 
-**Vous avez déjà Waypoints ?** S’il vient de npm, lancez plutôt `opencode plugin update opencode-waypoints`. S’il vient d’un tag GitHub ou d’une copie locale, retirez-le d’abord : la commande utilisée avec `remove` au lieu de `add`, ou son chemin dans `opencode.json(c)`.
-
-```sh
-opencode plugin add opencode-waypoints
-```
-
-Activez-le quand OpenCode Desktop le demande ; il ne requiert aucune autorisation particulière. Ou, pour épingler cette version :
+**Vous avez déjà Waypoints ?** Retirez-le d’abord : `opencode plugin remove opencode-waypoints` pour npm, la commande utilisée avec `remove` au lieu de `add` pour un tag GitHub, ou son chemin de `opencode.json(c)` pour une copie locale. Ensuite :
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
+
+Activez-le quand OpenCode Desktop le demande ; il ne requiert aucune autorisation particulière. **npm :** bientôt disponible (la dernière version sur npm est encore la 0.5.0).
 
 <details>
 <summary><strong>Dossier local, ZIP ou à la main</strong></summary>
 
-1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.5.0.zip) dans un dossier permanent ou clonez le dépôt. L’extension compilée est incluse ; aucune installation avec npm n’est nécessaire.
+1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.0.zip) dans un dossier permanent ou clonez le dépôt. L’extension compilée est incluse ; aucune installation avec npm n’est nécessaire.
 
    ```sh
-   git clone --branch v0.5.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.6.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Dans ce dossier, lancez l’installateur (Node.js 24 ou plus récent). Vérifiez l’aperçu et confirmez.
@@ -138,7 +134,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes, et Waypoints 0.5 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
+OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes, et Waypoints 0.6 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -154,10 +150,17 @@ Une entrée globale ajoute l’extension à toutes les fenêtres. Pour désinsta
 
 Une entrée GitHub reste sur son tag. Pour passer à une version plus récente, retirez-la puis ajoutez le nouveau tag.
 
-Une entrée npm reste sur la version installée jusqu’à ce que vous la mettiez à jour :
+Une entrée npm reste sur la version installée jusqu’à ce que vous la mettiez à jour. La version 0.6.0 n’est pas encore sur npm : pour l’instant, cette commande laisse l’entrée en 0.5.0 ; elle la passera en 0.6.0 une fois celle-ci publiée sur npm.
 
 ```sh
 opencode plugin update opencode-waypoints
+```
+
+Pour avoir la 0.6.0 dès aujourd’hui, retirez l’entrée npm et ajoutez celle de GitHub :
+
+```sh
+opencode plugin remove opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
 ```
 
 Si vous utilisiez une copie locale, retirez d’abord son chemin de `opencode.json(c)`. Après une mise à jour, OpenCode Desktop peut redemander s’il faut activer l’extension ; la fenêtre ne mentionne que l’interface et l’accès en lecture seule dont dispose toute extension.
@@ -237,20 +240,69 @@ Aucune commande n’a de raccourci. Attribuez-en un dans **Paramètres › Racco
 - Il ne modifie jamais une session. Il n’envoie rien, n’annule rien, ne crée aucune bifurcation et ne supprime rien. **Réutiliser** ne fait que placer du texte dans la zone où vous écrivez ; c’est à vous de l’envoyer.
 - Il n’effectue aucune requête réseau de lui-même. Il lit les messages sur le serveur OpenCode auquel appartient la session, et rien d’autre.
 - Il n’affiche ni bande ni numéros dans les sessions de sous-agents, ni bande dans les sessions comptant moins de deux messages de votre part.
-- Il ne fonctionne pas dans le terminal.
+- Dans le terminal, il n’a ni aperçu, ni **Réutiliser**, ni numéro ni heure sous les réponses.
 
 </details>
 
 <details>
 <summary><strong>Compatibilité, limites et vérifications</strong></summary>
 
-Vérifié sous Linux avec un profil jetable et des sessions d’exemple auxquelles répondait un faux modèle : une extension auxiliaire et l’interface d’inspection de l’application elle-même ont exécuté une série de vérifications dans la vraie application, d’abord avec OpenCode Desktop 2.6.1, puis de nouveau avec 2.6.4 et 2.6.6 ; celles de cette version ont tourné avec 2.6.6. Elles couvrent la bande à côté du panneau latéral et des paramètres, le saut vers des messages chargés et non chargés, deux sauts vers le même message, le retour en arrière, le clavier, les marques depuis les deux menus et après un redémarrage, le filtre **★**, **↑ #7** sous les réponses avec l’heure du message auquel elles répondent (aujourd’hui, et la date un autre jour, en anglais et en espagnol), **Réutiliser** depuis les deux menus (ce que vous aviez écrit reste, le texte va sur une ligne à part, rien n’est envoyé, et l’option pour un message avec une pièce jointe), **Réutiliser** avec les paramètres ouverts, le compactage, l’annulation suivie d’un nouvel envoi, les messages en file d’attente, un message ne contenant qu’une pièce jointe, les sessions de sous-agents, deux jours dans une même session, les changements rapides de session, les deux interrupteurs, les quatre commandes, toutes présentes dans la palette de commandes, dont une choisie depuis celle-ci, les thèmes clair et sombre, la fluidité du défilement dans des sessions de 230 et 3 000 messages, l’installation du paquet depuis un registre npm local jetable avec sa fenêtre de consentement, et le chargement d’un dossier local indiqué dans `opencode.json`, ajouté à la main et avec l’installateur. En ligne de commande, `opencode plugin update` et `opencode plugin remove` ont aussi été essayés avec ce registre. Cette version a aussi été installée depuis npm et depuis son tag GitHub dans un profil jetable, en vérifiant la fenêtre de consentement, la bande, l’heure sous les réponses et **Réutiliser**, ainsi que `opencode plugin remove` pour npm ; et depuis son tag GitHub dans le profil du mainteneur. Les gestes étaient simulés, et non faits par une personne. Des tests automatisés simulent l’application pour tout le reste.
+Vérifié sous Linux avec un profil jetable et des sessions d’exemple auxquelles répondait un faux modèle : une extension auxiliaire et l’interface d’inspection de l’application elle-même ont exécuté une série de vérifications dans la vraie application, d’abord avec OpenCode Desktop 2.6.1, puis de nouveau avec 2.6.4 et 2.6.6 ; celles de cette version ont tourné avec 2.6.6. Elles couvrent la bande à côté du panneau latéral et des paramètres, le saut vers des messages chargés et non chargés, deux sauts vers le même message, le retour en arrière, le clavier, les marques depuis les deux menus et après un redémarrage, le filtre **★**, **↑ #7** sous les réponses avec l’heure du message auquel elles répondent (aujourd’hui, et la date un autre jour, en anglais et en espagnol), **Réutiliser** depuis les deux menus (ce que vous aviez écrit reste, le texte va sur une ligne à part, rien n’est envoyé, et l’option pour un message avec une pièce jointe), **Réutiliser** avec les paramètres ouverts, le compactage, l’annulation suivie d’un nouvel envoi, les messages en file d’attente, un message ne contenant qu’une pièce jointe, les sessions de sous-agents, deux jours dans une même session, les changements rapides de session, les deux interrupteurs, les quatre commandes, toutes présentes dans la palette de commandes, dont une choisie depuis celle-ci, les thèmes clair et sombre, la fluidité du défilement dans des sessions de 230 et 3 000 messages, l’installation du paquet depuis un registre npm local jetable avec sa fenêtre de consentement, et le chargement d’un dossier local indiqué dans `opencode.json`, ajouté à la main et avec l’installateur. En ligne de commande, `opencode plugin update` et `opencode plugin remove` ont aussi été essayés avec ce registre. Les gestes étaient simulés, et non faits par une personne. Des tests automatisés simulent l’application pour tout le reste.
 
-Non vérifié : l’usage quotidien dans un vrai profil, les sessions auxquelles répond un vrai modèle, Windows, macOS, plusieurs serveurs, les langues écrites de droite à gauche, les sessions créées par bifurcation, l’application exécutant une copie mise à jour, et les thèmes autres que le clair et le sombre de l’application. Sous Windows et macOS, seuls les tests automatisés s’exécutent.
+Non vérifié : l’usage quotidien dans un vrai profil, les sessions auxquelles répond un vrai modèle, Windows, macOS, plusieurs serveurs, les langues écrites de droite à gauche, les sessions créées par bifurcation, l’installation depuis GitHub, l’application exécutant une copie mise à jour, et les thèmes autres que le clair et le sombre de l’application. Sous Windows et macOS, seuls les tests automatisés s’exécutent.
 
 L’interface des extensions d’OpenCode Desktop est encore expérimentale, et Waypoints lit les messages par l’API du serveur lui-même, qui n’en fait pas partie. Après une mise à jour d’OpenCode, une partie peut cesser de fonctionner : cette partie se masque, le reste continue de fonctionner, et **Waypoints: diagnostic** indique laquelle. L’interface de l’extension existe en anglais, espagnol, français, allemand, italien, portugais (Brésil), chinois simplifié, japonais et coréen, et suit la langue de l’application. Les guides dans les langues autres que l’anglais, dont celui-ci, ont été traduits sans relecture par un locuteur natif ; les corrections sont les bienvenues.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
+
+</details>
+
+## Dans le terminal
+
+Dans le terminal d’OpenCode (OpenCode 2.6.6 ou une version ultérieure), Waypoints affiche les mêmes numéros sous forme de grille de carrés dans la barre latérale. L’installation ci-dessus suffit.
+
+<img width="100%" alt="Une session d’exemple dans le terminal d’OpenCode. Dans la barre latérale à droite, sous Context, la grille de Waypoints : les carrés 1 à 3, un trait en pointillé portant la mention « aujourd’hui », 4 et 5 (5 en vert), un trait plein là où le contexte a été compacté, puis 6 à 10 (7 en violet)" src="docs/screenshots/fr/terminal.png">
+
+- **Cliquez** sur un carré, ou tapez `/wp 7`, pour aller au message 7.
+- **Faites un clic droit** sur un carré, ou tapez `/wp-mark 7`, pour le marquer.
+- **★** n’affiche que les carrés marqués ; **↩** vous ramène en arrière.
+
+<details>
+<summary><strong>Le terminal : installation, utilisation et limites</strong></summary>
+
+#### Installation
+
+Chacune des méthodes ci-dessus place Waypoints dans `opencode.json`, d’où OpenCode Desktop et tous les terminaux connectés à ce serveur OpenCode le chargent. Pour ne l’avoir que dans le terminal, indiquez plutôt le chemin d’une copie locale (voir **Dossier local, ZIP ou à la main**) dans `plugins` de `~/.config/opencode/cli.json` :
+
+```json
+{
+  "plugins": ["/home/alex/tools/opencode-waypoints"]
+}
+```
+
+#### Utilisation
+
+La grille se trouve dans la barre latérale, sous **Context**, le message le plus ancien en premier, avec les numéros qu’affiche OpenCode Desktop. Son en-tête indique **Waypoints · 230** dès que la liste complète des messages de la session est connue. Un carré marqué prend la couleur de sa marque. Un trait en pointillé avec la date indique où commence un nouveau jour, et un trait plein où le contexte a été compacté. Un message qui n’a que des pièces jointes est en gris ; un message en file d’attente est estompé et n’a pas de numéro. Dans une longue session, la grille montre le premier message et les plus récents, avec **[ … ]** à la place des autres : cliquez dessus pour voir les messages qu’il cache. Les sessions de sous-agents n’ont pas de grille.
+
+- **Aller à un message :** cliquez sur un carré, ou tapez `/wp 7` dans la zone où vous écrivez.
+- **Marquer :** faites un clic droit sur un carré, ou tapez `/wp-mark 7`. Une boîte de dialogue affiche l’heure et le début du message, les cinq couleurs et **Retirer la marque**.
+- **★** dans l’en-tête n’affiche que les carrés marqués ; cliquez de nouveau dessus pour les voir tous.
+- **↩** dans l’en-tête vous ramène au carré de votre saut précédent, ou à la fin de la conversation après votre premier saut.
+- **Ctrl+P** liste les commandes du terminal : **Waypoints: aller au message…** et **Waypoints: marquer un message…** demandent le numéro ; **Waypoints: revenir en arrière**, **Waypoints: afficher ou masquer la grille** et **Waypoints: diagnostic** n’en demandent aucun.
+
+Les textes suivent la langue définie par votre système (`LC_ALL`, `LC_MESSAGES` ou `LANG`). Les mots propres au terminal, comme **Jump to message**, sont en anglais.
+
+#### Limites
+
+- À 120 colonnes ou moins, le terminal masque sa barre latérale, et la grille avec elle. Appuyez sur **Ctrl+X**, puis sur **B**, pour l’afficher. Le terminal enregistre ce choix dans son `cli.json` et le garde pour toutes les sessions, même dans une fenêtre plus large : appuyez sur les mêmes touches pour le changer. `/wp 7` et `/wp-mark 7` fonctionnent aussi quand la barre latérale est masquée.
+- Impossible d’aller à un message qui n’a que des pièces jointes : un clic sur son carré ouvre à la place **Jump to message** du terminal, avec un bref avis. Waypoints fait de même chaque fois qu’il ne peut pas être sûr d’arriver au bon message.
+- **↩** ne connaît que les sauts faits avec Waypoints, pas les défilements faits à la main.
+- Les marques posées dans le terminal sont conservées sur l’ordinateur où il tourne, séparément de celles d’OpenCode Desktop : un carré marqué dans l’un ne l’est pas dans l’autre.
+- Pas d’aperçu, pas de **Réutiliser**, pas de numéro ni d’heure sous les réponses, et le message que vous lisez n’est pas mis en évidence.
+- Il faut OpenCode 2.6.6 ou une version ultérieure dans le terminal.
+- Avec Waypoints dans `opencode.json`, le terminal le charge aussi, y compris quand une mise à jour apporte la partie terminal, et sans demander : le terminal n’a pas de boîte de dialogue de consentement pour les extensions. **Waypoints: afficher ou masquer la grille** masque la grille.
+
+Vérifié dans le terminal d’OpenCode 2.6.6 sous Linux, lancé sans écran dans un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : la grille dans des sessions de 2, 30 et 230 messages, les clics et `/wp` vers le début, le milieu et la fin, le premier saut dans un terminal tout juste ouvert, dans une session avec des réponses en markdown et un résumé de compactage, la palette de commandes ouverte juste après un saut (elle reste ouverte), un saut choisi dans la palette de commandes, un message n’ayant qu’une pièce jointe, des marques posées par clic droit et par `/wp-mark` qui restent après un redémarrage, **★**, **↩**, les traits de compactage et de jour, un terminal étroit et un terminal de faible hauteur, une session de sous-agent, des messages en file d’attente, Waypoints dans `opencode.json`, dans `cli.json` et installé depuis un registre npm local jetable, une copie locale (ZIP ou dépôt cloné) dans l’un ou l’autre fichier, les textes en espagnol, et le fait qu’aucune session n’est modifiée. Les clics et les touches ont été simulés. Non vérifié : Windows, macOS, un vrai modèle, un serveur sur un autre ordinateur, l’installation depuis GitHub et les thèmes autres que celui par défaut.
 
 </details>
 

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest"
-import { problems } from "../src/app/guard"
+import { problems } from "../src/guard"
 import { startWindow } from "../src/app/window"
 import * as build from "../src/model/build"
 import * as window from "../src/model/window"

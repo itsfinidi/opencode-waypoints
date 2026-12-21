@@ -244,6 +244,7 @@ export const IGNORED = [
   // `only`: the kinds of change the rule accepts (added, removed, modified); every kind without it.
   // `addedInsideExisting`: an added path is accepted only inside a `<path>/<name>/` folder that
   // was already there before the run; a new `<path>/<name>` fails.
+  // `below`: the part of the path under `path` must match it.
   { path: ".local/share/opencode/opencode.db", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/opencode.db-wal", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/opencode.db-shm", only: ["modified"], reason: "database of the user's running server" },
@@ -252,6 +253,17 @@ export const IGNORED = [
   // The user's server writes new git objects into a project's existing snapshot/<hash>/ whenever
   // one of their sessions works on it (seen during a check). A new snapshot/<hash>/ or a removal fails.
   { path: ".local/share/opencode/snapshot", tree: true, only: ["modified", "added"], addedInsideExisting: true, reason: "git snapshots the user's server takes after each step of a session (in projects it already had)" },
+  // While it snapshots a project, the user's server writes a temporary git index next to the
+  // snapshot's own index, named after the time, its pid and a random part, and removes it (seen
+  // during a check, R17). Only that name, only in snapshot/<hash>/<hash>/: any other removal fails.
+  {
+    path: ".local/share/opencode/snapshot",
+    tree: true,
+    only: ["added", "removed"],
+    addedInsideExisting: true,
+    below: /^[^/]+\/[^/]+\/index\.opencode-\d+-\d+-[A-Za-z0-9]+$/,
+    reason: "temporary git index the user's server writes and removes while it snapshots a project",
+  },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-wal", reason: "state database of the user's running app" },
   { path: ".local/share/rune-opencode.stable/opencode.sqlite-shm", reason: "state database of the user's running app" },
@@ -270,6 +282,7 @@ function ignoredBy(path, what, before) {
   return IGNORED.find((rule) => {
     if (!(path === rule.path || (rule.tree && path.startsWith(`${rule.path}/`)))) return false
     if (rule.only && !rule.only.includes(what)) return false
+    if (rule.below && !rule.below.test(path.slice(rule.path.length + 1))) return false
     if (what === "added" && rule.addedInsideExisting) {
       const [name, ...below] = path.slice(rule.path.length + 1).split("/")
       return path !== rule.path && below.length > 0 && before[`${rule.path}/${name}`] !== undefined

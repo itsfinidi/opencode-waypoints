@@ -50,6 +50,34 @@ test("build is reproducible", () => {
   expect(existsSync(join(first, "plugin.toml"))).toBe(false)
 })
 
+test("build writes the terminal part as one .tsx the terminal compiles", () => {
+  const code = readFileSync(join(root, "tui/index.tsx"), "utf8")
+  const lines = code.split("\n")
+  expect(lines[0]).toBe("/** @jsxImportSource @opentui/solid */")
+  expect(lines[1]).toMatch(/generated/i)
+  // Only what the terminal provides at run time; every local module and the dictionaries are bundled in.
+  const imported = [...code.matchAll(/^\s*(?:import|export)\b[^"'`;]*?\bfrom\s*["']([^"']+)["']/gm), ...code.matchAll(/^\s*import\s*["']([^"']+)["']/gm), ...code.matchAll(/\bimport\(\s*["']([^"']+)["']/g)].map((match) => match[1])
+  expect(imported.length).toBeGreaterThan(0)
+  for (const name of imported) expect(name, name).toMatch(/^(@opencode\/plugin\/tui|@opentui\/[a-z-]+(\/.*)?|solid-js(\/.*)?)$/)
+  expect(imported).toContain("@opencode/plugin/tui")
+  expect(code).not.toContain("require(")
+  expect(code).not.toMatch(/["']node:/)
+  // JSX is left for the terminal to compile, and the version is put in.
+  expect(code).toMatch(/<text\b/)
+  expect(code).toContain(JSON.stringify(pkg.version))
+  expect(code).toContain(messages.en["tui.count"])
+  expect(code).toContain(messages.es["mark.remove"])
+})
+
+test("a second build changes no byte of the terminal part", () => {
+  const first = mkdtempSync(join(tmpdir(), "waypoints-build-"))
+  dirs.push(first)
+  const before = readFileSync(join(root, "tui/index.tsx"))
+  build("--out", first)
+  build()
+  expect(readFileSync(join(root, "tui/index.tsx"))).toEqual(before)
+})
+
 test("the manifest names the package version", () => {
   const manifest = readFileSync(join(gui, "plugin.toml"), "utf8")
   expect(manifest).toMatch(/^id = "opencode-waypoints"$/m)

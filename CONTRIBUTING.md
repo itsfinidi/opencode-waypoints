@@ -11,10 +11,12 @@ Fork the repository and create a short branch from `main`, such as
 are numbered or to what is stored in an issue before implementation.
 
 Use Node.js 24 and run `npm ci --ignore-scripts`, then `npm test`.
-Edit `src/`. `npm test` rebuilds `gui/init.js` and `gui/locales/*.json` from it
-first: commit them alongside the source they were built from, never edit them
-by hand. `gui/plugin.toml` is written by hand. The build bundles only local
-modules; `@opencode/plugin`, `@opencode/ui` and `@rune/signal` come from the app.
+Edit `src/`. `npm test` rebuilds `gui/init.js`, `gui/locales/*.json` and
+`tui/index.tsx` from it first: commit them alongside the source they were built
+from, never edit them by hand. `gui/plugin.toml` is written by hand. The build
+bundles only local modules. In `gui/init.js`, `@opencode/plugin`, `@opencode/ui`
+and `@rune/signal` come from the app; in `tui/index.tsx`,
+`@opencode/plugin/tui`, `@opentui/*` and `solid-js` come from the terminal.
 Use `npm run build:plugin` to rebuild without tests. A script named `build`
 would trigger npm's Git dependency preparation inside OpenCode.
 
@@ -26,6 +28,8 @@ would trigger npm's Git dependency preparation inside OpenCode.
 | `src/source` | The complete list of a session's messages, kept current, with retries | A request function, not the app |
 | `src/view` | The strip and its hover texts as the app's `ui` nodes | `model`; tested with a fake `ui` |
 | `src/app` | Everything that uses OpenCode Desktop 2.6's plugin API: services, slots, menus, commands, settings, stores | Everything above |
+| `src/tui` | Everything that uses the terminal's plugin API (`@opencode/plugin/tui`) and OpenTUI | `model`, `source`, `src/view/texts.ts`, `src/guard.ts`, `src/dates.ts`, `src/i18n.ts`; never `src/app` |
+| `src/guard.ts` | `guard` and `guardAsync`, which keep a failure from reaching the app or the terminal, and the problems **Waypoints: diagnostics** reports | `source` (its own error types) |
 | `src/i18n.ts` | Every text the plugin shows, in nine languages | Nothing |
 
 Rules the code must keep:
@@ -33,9 +37,10 @@ Rules the code must keep:
 - The plugin never changes a session. It reads messages and stores its own marks
   and two settings. It may put text in the composer when the user asks; it never
   sends and never replaces what is written.
-- Nothing may throw or reject into the app. Every callback the app calls goes
-  through `guard` (`src/app/guard.ts`): a part that fails hides itself and
-  **Waypoints: diagnostics** names it.
+- Nothing may throw or reject into the app or the terminal. Every callback the
+  app or the terminal calls goes through `guard` or `guardAsync`
+  (`src/guard.ts`): a part that fails hides itself and **Waypoints:
+  diagnostics** names it.
 - No number is shown before the complete list of the session's messages is
   known, and never a doubtful one.
 - Marks are never lost silently: a mark goes only when the user removes it, when
@@ -100,13 +105,23 @@ Run `node dev/check.mjs` for any change to `src/app/`, `src/source/` or
 `gui/plugin.toml`, and again after upgrading OpenCode Desktop. Report its result
 in the pull request.
 
+`node dev/check-tui.mjs` does the same for the terminal part, in OpenCode's real
+terminal (2.6.6 or later, `~/.opencode/bin/opencode`), in its own disposable
+profile: it runs the terminal headless in a pseudo-terminal, clicks and types
+in it, reads its screen, and prints the same `PASS`, `FAIL` or `SKIP` lines.
+`--via npm` installs the packed package from a throwaway local registry with
+`opencode plugin add` first. It needs Python 3 with Pillow and the DejaVu fonts;
+it makes a venv with pyte under `/tmp/opencode/` (with uv or pip). A full run
+takes about 2 minutes. Run it for any change to `src/tui/`, `src/source/` or
+`src/model/`, and again after upgrading OpenCode.
+
 ## Native packages
 
 After testing, run `npm run pack:plugin` with Node.js 24 and npm. This builds
 the plugin and packs a temporary directory, leaving the checkout private.
 Inspect `opencode-waypoints-<version>.tgz`: only `package.json`, `README.md`,
-`LICENSE` and the files of `gui/` belong there. Creating the archive
-does not publish it. Only the reviewed archive from the tagged commit is
+`LICENSE`, the files of `gui/` and `tui/index.tsx` belong there. Creating the
+archive does not publish it. Only the reviewed archive from the tagged commit is
 eligible for a separately authorized npm release. Never publish the checkout.
 
 Test Git and the local installer in fresh profiles. For Git, run

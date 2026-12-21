@@ -36,14 +36,17 @@ path that was added, removed or modified. The only exceptions are the paths in `
 (`profile.mjs`), each listed with its reason. They are what your running OpenCode rewrites
 by itself:
 - its databases and its log;
-- the shell output and git snapshots of your open sessions;
+- the shell output and git snapshots of your open sessions, and the temporary git index your
+  server writes and removes while it takes a snapshot;
 - the checkout these scripts run from, when it is one of OpenCode's session worktrees.
 
 A change to an ignored path is still printed as `ignored: <path> (…)`. The databases are
 ignored only when modified, and in `log/` only files that already existed: a new log file
 fails the check. In `snapshot/` a new file is accepted only inside a `snapshot/<hash>/`
 folder that was already there before the run (your server adds git objects to a project it
-already snapshots); a new `snapshot/<hash>/` folder, or any removal, fails the check.
+already snapshots); a new `snapshot/<hash>/` folder, or any other removal, fails the check.
+The one removal accepted there is the server's temporary git index: a file named
+`index.opencode-<time>-<pid>-<random>` directly in a `snapshot/<hash>/<hash>/` folder.
 
 This check can fail on the safe side: when your own OpenCode writes a new file during a run
 (a new log, the snapshot of a new project, `tool-output/`), or another of OpenCode's worktrees changes while a
@@ -94,6 +97,32 @@ node dev/check.mjs [--via npm] [--keep] [--big] [--only R1,R2]
 The whole check of Waypoints in the app (see the top of `dev/check.mjs`): one line per step,
 `PASS`, `FAIL` or `SKIP`, then the totals and the steps that did not pass. A SKIP fails a
 full run as a FAIL does; with `--only` it does not.
+
+```sh
+node dev/check-tui.mjs [--via npm] [--keep] [--only T1,T2]
+```
+
+The same for OpenCode's terminal (see the top of `dev/check-tui.mjs`), with the same output and
+the same real-profile check at the end. No compositor: the terminal (`~/.opencode/bin/opencode`,
+or `WAYPOINTS_OPENCODE_TUI`) runs in a pseudo-terminal at 160×45, attached to the profile's
+background service. `dev/tui/driver.py` keeps its screen in pyte and answers the check in JSON
+lines (keys, SGR mouse clicks and wheel, waits until the screen settles, text and colours of
+each cell); `dev/tui/shot.py` draws a screen as a PNG with its colours (DejaVu Sans Mono).
+pyte comes from a venv the check makes in `/tmp/opencode/waypoints-tui-venv` (with uv, or the
+venv's pip); Pillow may come from the system. The package is copied out of the checkout into
+the profile, so the terminal never sees the checkout's `node_modules`, and named in the
+profile's `cli.json` (T12 also tries `opencode.json` alone).
+
+What the terminal does that trips a check up:
+
+- It reads `TZ` only as an IANA name; the minute-based zone of `dev/check.mjs` is ignored. The
+  `yesterday` seed of `dev/check/seed.mjs` moves the first half of a session one day back
+  (export, delete, import with the same ids) instead.
+- `ctrl+x b` writes `session.sidebar` into the profile's `cli.json`; T9 puts it back.
+- A subagent's session has no prompt: letters typed there are shortcuts. T10 types nothing there
+  and goes up to the parent with Escape.
+- A slash command is typed, the completion is left to settle, then Enter.
+- The grid acts on the mouse button's release, as the terminal's own buttons do.
 
 ## Input and screenshots
 

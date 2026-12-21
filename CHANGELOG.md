@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.6.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.6.0) — Waypoints in the terminal
+
+- Waypoints now works in OpenCode's terminal too, in OpenCode 2.6.6 or
+  later: a grid of numbered squares in the sidebar, with the numbers OpenCode
+  Desktop shows. Click a square or type `/wp 7` to go to message 7; right-click
+  a square or type `/wp-mark 7` to mark it in one of five colours. ★ shows only
+  the marked squares, and ↩ goes back to the square you jumped to before. A
+  dotted line shows where a new day starts, and a solid one where the context
+  was compacted.
+- It does less than in OpenCode Desktop: no preview, no "Use again", and no
+  number or time under the replies. At 120 columns or less the terminal hides
+  its sidebar; Ctrl+X, then B, shows it, and the terminal keeps that choice for
+  every session. A message with only attachments cannot be reached, and when
+  Waypoints cannot be sure a jump lands on the right message, it opens the
+  terminal's own "Jump to message" instead. ↩ does not know where you scrolled
+  by hand. Marks made in the terminal are kept apart from those of OpenCode
+  Desktop.
+- If Waypoints is in your `opencode.json`, the terminal loads its new part as
+  soon as you update, and does not ask first: the terminal has no consent
+  dialog for plugins. "Waypoints: show or hide the grid" hides the grid. To
+  have Waypoints only in the terminal, list the path of a local copy in
+  `plugins` in `~/.config/opencode/cli.json` instead.
+- The ten guides have a section on the terminal, with a picture in each
+  language, and the terminal's texts are in the nine languages of the
+  interface. Translations were written without a native speaker's review;
+  corrections are welcome.
+
+![A sample session in OpenCode's terminal, with the Waypoints grid in the sidebar: squares 1 to 10, a dotted line marked today, a solid line where the context was compacted, and squares 5 and 7 marked green and purple](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.6.0/docs/screenshots/en/terminal.png)
+
+Version 0.6.0 is on GitHub now and comes to npm later. To install it or move
+to it today, add the GitHub tag. Remove any other Waypoints entry first: for
+an npm entry, the command below; for a local copy, its path in
+`opencode.json(c)`.
+
+```sh
+opencode plugin remove opencode-waypoints
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
+```
+
+Once 0.6.0 is on npm, an npm entry moves to it with:
+
+```sh
+opencode plugin update opencode-waypoints
+```
+
+### Compatibility
+
+OpenCode Desktop: 2.6.1 or later, as before. `node dev/check.mjs` ran its
+checks again in OpenCode Desktop 2.6.6, with the package that carries both
+parts. Terminal: OpenCode 2.6.6 or later, the only version tried.
+`node dev/check-tui.mjs` ran OpenCode 2.6.6's terminal headless in a
+disposable profile, with sample sessions answered by a fake model, and checked
+the grid, clicks and `/wp`, the first jump in a terminal just opened on
+markdown replies, the command palette opened right after a jump (it stays
+open), a jump picked in the command palette, marks after a restart, ★, ↩, the
+day and compaction lines, a narrow terminal, a subagent session, queued
+messages, and the package in `opencode.json`, in `cli.json` and from a
+throwaway local npm registry, and a local copy (ZIP or clone, also with its
+`node_modules` installed) in either file. Not checked: Windows, macOS, a real
+model, a server on another computer, and the install from GitHub.
+
 ## [0.5.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.5.0) — The time under each reply, and Use again
 
 - Under each reply, "↑ #7 · 4:37 PM" now gives the time you sent the message

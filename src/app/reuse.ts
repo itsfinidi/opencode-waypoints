@@ -5,7 +5,7 @@
 import type { MessageID } from "../model/types"
 import type { Feed } from "../source/feed"
 import { fetchUserText, safeID, shape, type Request } from "../source/messages"
-import { guard, guardAsync } from "./guard"
+import { guard, guardAsync } from "../guard"
 import { shownList, type SessionTracker } from "./session"
 
 /** Whether a message can be used again: its attachments stay behind ("ready-without-files"). */
