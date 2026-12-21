@@ -9,6 +9,10 @@
 #        python3 -I dev/crop.py --changed BEFORE.png AFTER.png X Y W H [--scale S]
 # Prints "X Y W H" in points, the box of what changed between two shots inside the rectangle, or "none":
 # where the app drew something the element tree does not list (a native tooltip).
+#
+#        python3 -I dev/crop.py --busy IN.png X Y W H [--scale S]
+# Prints how many pixels inside the rectangle differ from its most common colour: 0 when it is
+# plain background (nothing drawn there that a tooltip would cover).
 import io
 import sys
 
@@ -82,7 +86,25 @@ def changed(argv):
     print(f"{(box[0] + left) / k:g} {(box[1] + top) / k:g} {(right - left) / k:g} {(bottom - top) / k:g}")
 
 
+def busy(argv):
+    if len(argv) < 5:
+        sys.exit("usage: crop.py --busy IN.png X Y W H [--scale S]")
+    k = options(argv[5:])["scale"]
+    image = Image.open(argv[0]).convert("RGB")
+    x, y, w, h = (float(value) * k for value in argv[1:5])
+    box = (max(0, int(x)), max(0, int(y)), min(image.width, int(round(x + w))), min(image.height, int(round(y + h))))
+    piece = image.crop(box)
+    common = max(piece.getcolors(piece.width * piece.height))[1]
+    plain = Image.new("RGB", piece.size, common)
+    difference = ImageChops.difference(piece, plain)
+    mask = Image.merge("RGB", [band.point(lambda v: 255 if v > CHANGE else 0) for band in difference.split()]).convert("L").point(lambda v: 255 if v else 0)
+    print(mask.histogram()[255])
+
+
 def main():
+    if sys.argv[1:2] == ["--busy"]:
+        busy(sys.argv[2:])
+        return
     if sys.argv[1:2] == ["--changed"]:
         changed(sys.argv[2:])
         return
