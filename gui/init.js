@@ -1433,7 +1433,7 @@ var WIDTH = 34;
 var PITCH = 26;
 var ARRIVAL_SECONDS = 1.5;
 function addRail(ctx, deps) {
-  const { ui: ui2, feed, session, marks, store, replies } = deps;
+  const { ui: ui2, feed, session, marks, store, replies, reuse } = deps;
   const timeline = ctx.GetService("Timeline");
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), void 0);
   const i18n = ctx.GetService("I18n");
@@ -1602,6 +1602,7 @@ function addRail(ctx, deps) {
       fire();
     }
     const current = marks.of(shown.key).marks[id];
+    const again = reuse.state(shown.id, id);
     const picked = await menu.OpenAsync({
       x,
       y,
@@ -1609,10 +1610,13 @@ function addRail(ctx, deps) {
         { id: "number", title: texts.t("menu.number", { number: texts.number(number) }), enabled: false },
         { kind: "separator" },
         { id: "mark", title: texts.t("mark.submenu"), children: MARK_COLORS.map((color) => ({ id: `mark:${color}`, title: texts.t(`mark.${color}`), checked: current === color })) },
-        { id: "unmark", title: texts.t("mark.remove"), enabled: current !== void 0 }
+        { id: "unmark", title: texts.t("mark.remove"), enabled: current !== void 0 },
+        { kind: "separator" },
+        { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
     });
-    if (picked === "unmark") marks.set(shown.key, id, void 0);
+    if (picked === "reuse") await reuse.run(id);
+    else if (picked === "unmark") marks.set(shown.key, id, void 0);
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor2(picked.slice(5))) marks.set(shown.key, id, picked.slice(5));
   }
   const actions = {
@@ -1919,7 +1923,7 @@ function startWindow(ctx, host) {
         t: (key) => ctx.GetService("I18n").T(key)
       });
       let rail;
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })));
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })));
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
       addMenus(ctx, { ui: host.ui, feed, session, marks, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));

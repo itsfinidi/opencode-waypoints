@@ -77,7 +77,7 @@ export function startWindow(ctx: WindowContext, host: Host): void {
         t: (key) => ctx.GetService("I18n").T(key),
       })
       let rail: Rail | undefined
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })))
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })))
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }))
       addMenus(ctx, { ui: host.ui, feed, session, marks, reuse, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))

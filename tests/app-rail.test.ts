@@ -93,6 +93,61 @@ test("the square dismisses its preview when the menu takes the pointer without a
   expect(preview()).toBe(true)
 })
 
+type MenuItem = { id?: string; title?: string; enabled?: boolean; kind?: string }
+/** Right-clicks square `n` and returns the rows the strip asked the menu to show. */
+async function menuOf(fake: ReturnType<typeof fakeCtx>, n: number) {
+  byKey(draw(fake)!, square(n))!.props.onContextMenu({ x: 800, y: 450 })
+  await fake.clock.flush()
+  return (fake.services.Menu.OpenAsync.mock.calls.at(-1)![0] as { items: MenuItem[] }).items
+}
+
+test("the square's menu offers to use its question again, after the mark rows", async () => {
+  const fake = await shown(3)
+  const items = await menuOf(fake, 2)
+  expect(items.map((item) => item.id ?? item.kind)).toEqual(["number", "separator", "mark", "unmark", "separator", "reuse"])
+  expect(items.at(-1)).toEqual({ id: "reuse", title: "Use again", enabled: true })
+  // Nothing was asked of the server or the composer just to open the menu.
+  expect(fake.server.paths.some((each) => /\/message\/msg_/.test(each.path))).toBe(false)
+  expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
+})
+
+test("picking Use again on a square inserts its question at the caret, keeping the draft", async () => {
+  const fake = await shown(3)
+  fake.services.Composer.Text.mockReturnValue("Sample draft")
+  fake.services.Menu.OpenAsync.mockResolvedValueOnce("reuse")
+  await menuOf(fake, 2)
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question"]])
+  expect(fake.services.Composer.Focus).toHaveBeenCalledTimes(1)
+  expect(fake.services.Composer.SetText).not.toHaveBeenCalled()
+  expect([...problems().keys()].filter((part) => part.startsWith("rail") || part.startsWith("reuse"))).toEqual([])
+})
+
+test("the square's Use again is disabled without the session's composer", async () => {
+  const fake = await shown(3)
+  fake.services.Composer.Active.mockReturnValue(false)
+  expect((await menuOf(fake, 2)).at(-1)).toEqual({ id: "reuse", title: "Use again", enabled: false })
+})
+
+test("the square's Use again leaves attachments behind, and is disabled on an attachment alone", async () => {
+  const fake = fakeCtx()
+  const at = 1797521844324
+  const list = [
+    user(msgID(1), at, "Sample question with a file", { files: [{ name: "sample.png" }] }),
+    assistant(msgID(1, "a"), at + 10),
+    user(msgID(2), at + 1000, "", { files: [{ name: "sample.png" }] }),
+    assistant(msgID(2, "a"), at + 1010),
+  ]
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: list, inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect((await menuOf(fake, 1)).at(-1)).toEqual({ id: "reuse", title: "Use again (without attachments)", enabled: true })
+  expect((await menuOf(fake, 2)).at(-1)).toEqual({ id: "reuse", title: "Use again", enabled: false })
+  fake.services.Menu.OpenAsync.mockResolvedValueOnce("reuse")
+  await menuOf(fake, 1)
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question with a file"]])
+})
+
 test("nothing drawn without a session", async () => {
   const fake = fakeCtx()
   startWindow(fake.ctx, fake.host)

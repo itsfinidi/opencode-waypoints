@@ -1,5 +1,5 @@
 // The strip in `window.right`: what it shows, the message being read, jumping, going back,
-// paging, the keyboard and the mark menu.
+// paging, the keyboard and the square's menu (marks and "Use again").
 import { dayOf } from "../dates"
 import { popBack, pushBack, type ReadingPoint } from "../model/back"
 import { withDays } from "../model/days"
@@ -16,6 +16,7 @@ import { createJumper } from "./jump"
 import type { MarkStore } from "./marks"
 import { readSettings, settingsValue } from "./settings"
 import type { Replies } from "./replies"
+import type { Reuse } from "./reuse"
 import type { Routed, SessionTracker } from "./session"
 
 /** Width of the strip's column, and the room each square takes with the space after it. */
@@ -32,6 +33,8 @@ export interface RailDeps {
   store: StoreService
   delay: FeedDeps["delay"]
   replies: Replies
+  /** "Use again" in the square's menu. */
+  reuse: Reuse
 }
 
 /** What one complete list gives the handlers, built once per list so they only look things up. */
@@ -53,7 +56,7 @@ export interface Rail {
 }
 
 export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
-  const { ui, feed, session, marks, store, replies } = deps
+  const { ui, feed, session, marks, store, replies, reuse } = deps
   const timeline = ctx.GetService("Timeline")
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), undefined)
   const i18n = ctx.GetService("I18n")
@@ -251,6 +254,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       fire()
     }
     const current = marks.of(shown.key).marks[id]
+    // Read from the drawn list only: the message's text is fetched when the row is picked.
+    const again = reuse.state(shown.id, id)
     const picked = await menu.OpenAsync({
       x,
       y,
@@ -259,10 +264,14 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         { kind: "separator" },
         { id: "mark", title: texts.t("mark.submenu"), children: MARK_COLORS.map((color) => ({ id: `mark:${color}`, title: texts.t(`mark.${color}`), checked: current === color })) },
         { id: "unmark", title: texts.t("mark.remove"), enabled: current !== undefined },
+        { kind: "separator" },
+        { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" },
       ],
     })
+    // `run` checks again that the composer is still this session's before inserting anything.
+    if (picked === "reuse") await reuse.run(id)
     // The key was taken before the menu opened: a mark goes to its own session even after a switch.
-    if (picked === "unmark") marks.set(shown.key, id, undefined)
+    else if (picked === "unmark") marks.set(shown.key, id, undefined)
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor(picked.slice(5))) marks.set(shown.key, id, picked.slice(5) as (typeof MARK_COLORS)[number])
   }
 
