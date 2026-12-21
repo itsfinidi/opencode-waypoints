@@ -6,8 +6,9 @@
 // being read, the props the message slots get, Waypoints' console lines. Each order is a JSON
 // file `{ id, name, arg }` in cfg.orders; the answer is a JSON line `{ event: "reply", id, ok,
 // value | error }` appended to cfg.log (capability "process"). Ids and roles are logged, never
-// message text; the only text is the composer's, which the `composer` and `draft` orders read
-// back, and it is the made-up text of the profile's sample sessions.
+// message text; the only text is the composer's, which the `composer`, `draft` and `insertProbe`
+// orders read back, and it is the made-up text of the profile's sample sessions. `timeText`
+// answers a time as the app writes it, never a message.
 const plugin = require("@opencode/plugin")
 let cfg = {}
 try {
@@ -203,7 +204,6 @@ module.exports = plugin.defineWindow((ctx) => {
       const routed = Sessions.Routed()
       return { text: Composer.Text(), active: Composer.Active(), focused: typeof Composer.Focused === "function" ? Composer.Focused() : null, routed: (routed && routed.id) || null }
     },
-    // Writes a draft as a user would have typed it. Only the check's disposable profile loads this plugin.
     // Whether Text() shows InsertText at once, in the same task, and a frame later. Puts the old text back.
     insertProbe: async (arg) => {
       if (!cfg.orders) throw new Error("no check profile")
@@ -216,6 +216,7 @@ module.exports = plugin.defineWindow((ctx) => {
       Composer.SetText(before)
       return { before, same, frame }
     },
+    // Writes a draft as a user would have typed it. Only the check's disposable profile loads this plugin.
     // Text() can lag a few frames behind SetText right after a session opens: wait up to 2 s for it.
     draft: async (arg) => {
       if (!cfg.orders) throw new Error("no check profile")

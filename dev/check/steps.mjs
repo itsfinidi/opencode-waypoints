@@ -1476,26 +1476,24 @@ export const STEPS = [
       await shot(c, "t1-footer-today-es")
       const seen = today || (await footersWithTimes(c, sid)).filter((f) => f.question >= 16)
       expect(today, `footers of today: ${seen.map((f) => `${visible(f.text)} (expected ${visible(f.expected)}, ${f.style})`).join("; ") || "none"}`)
-      // The rows of "Use again" as Spanish shows them, on a square of the sample session.
-      let rows = "the sample session was not made (U1)"
-      if (c.reuse) {
-        await open(c, c.reuse.id)
-        await sleep(1000)
-        const labels = []
-        for (const number of [1, 2]) {
-          const target = square(await strip(c), number)
-          expect(target, `square ${number} not shown`)
-          await c.app.ins.action(target.key, "contextMenu")
-          const menu = await until(async () => readMenu(await elements(c)), 5000)
-          labels.push(menu?.rows.find((row) => row.key === "popup-item-reuse")?.label)
-          if (menu) await escape(c)
-          await sleep(400)
-        }
-        expect(labels[0] === "Volver a usar (sin adjuntos)" && labels[1] === "Volver a usar", `rows: ${JSON.stringify(labels)}`)
-        rows = `square 1 "${labels[0]}", square 2 "${labels[1]}"`
-      }
       c.t1 = { ...c.t1, es: today.at(-1).text }
-      return pass(`today: ${today.map((f) => visible(f.text)).join(", ")}; ${rows}`)
+      const times = `today: ${today.map((f) => visible(f.text)).join(", ")}`
+      // The rows of "Use again" as Spanish shows them, on a square of the sample session.
+      if (!c.reuse) return skip(`${times}; the Use again rows were not checked: the sample session was not made (U1)`)
+      await open(c, c.reuse.id)
+      await sleep(1000)
+      const labels = []
+      for (const number of [1, 2]) {
+        const target = square(await strip(c), number)
+        expect(target, `square ${number} not shown`)
+        await c.app.ins.action(target.key, "contextMenu")
+        const menu = await until(async () => readMenu(await elements(c)), 5000)
+        labels.push(menu?.rows.find((row) => row.key === "popup-item-reuse")?.label)
+        if (menu) await escape(c)
+        await sleep(400)
+      }
+      expect(labels[0] === "Volver a usar (sin adjuntos)" && labels[1] === "Volver a usar", `rows: ${JSON.stringify(labels)}`)
+      return pass(`${times}; square 1 "${labels[0]}", square 2 "${labels[1]}"`)
     },
   },
 ]
