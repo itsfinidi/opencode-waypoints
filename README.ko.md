@@ -90,7 +90,7 @@ OpenCode Desktop용 비공식 플러그인입니다. 내가 보낸 메시지마�
 
 ## 설치 · v0.5.0
 
-**이미 Waypoints를 쓰고 있나요?** 먼저 제거하세요. npm으로 설치했다면 `opencode plugin remove opencode-waypoints`를 실행하고, 로컬 사본이라면 `opencode.json(c)`에서 그 경로를 지우세요. 그런 다음:
+**이미 Waypoints를 쓰고 있나요?** 먼저 제거하세요. npm으로 설치했다면 `opencode plugin remove opencode-waypoints`를 실행하고, GitHub 태그로 설치했다면 사용한 명령에서 `add`를 `remove`로 바꿔 실행하고, 로컬 사본이라면 `opencode.json(c)`에서 그 경로를 지우세요. 그런 다음:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0

@@ -90,7 +90,7 @@ Una linea punteggiata per un nuovo giorno, una continua per una compattazione.
 
 ## Installazione · v0.5.0
 
-**Hai già Waypoints?** Prima rimuovilo: `opencode plugin remove opencode-waypoints` se viene da npm, oppure togli il suo percorso da `opencode.json(c)` se è una copia locale. Poi:
+**Hai già Waypoints?** Prima rimuovilo: `opencode plugin remove opencode-waypoints` se viene da npm, il comando che hai usato con `remove` al posto di `add` se viene da un tag GitHub, oppure togli il suo percorso da `opencode.json(c)` se è una copia locale. Poi:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0

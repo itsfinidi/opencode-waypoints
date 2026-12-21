@@ -90,7 +90,7 @@
 
 ## 安装 · v0.5.0
 
-**已经装过 Waypoints？** 请先移除：npm 安装的用 `opencode plugin remove opencode-waypoints`，本地副本则从 `opencode.json(c)` 中删除其路径。然后运行：
+**已经装过 Waypoints？** 请先移除：npm 安装的用 `opencode plugin remove opencode-waypoints`，从 GitHub 标签安装的把之前所用命令中的 `add` 换成 `remove`，本地副本则从 `opencode.json(c)` 中删除其路径。然后运行：
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0

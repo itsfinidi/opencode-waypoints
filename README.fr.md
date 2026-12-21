@@ -90,7 +90,7 @@ Un trait en pointillé pour un nouveau jour, un trait plein pour un compactage.
 
 ## Installation · v0.5.0
 
-**Vous avez déjà Waypoints ?** Retirez-le d’abord : `opencode plugin remove opencode-waypoints` pour npm, ou son chemin de `opencode.json(c)` pour une copie locale. Ensuite :
+**Vous avez déjà Waypoints ?** Retirez-le d’abord : `opencode plugin remove opencode-waypoints` pour npm, la commande utilisée avec `remove` au lieu de `add` pour un tag GitHub, ou son chemin de `opencode.json(c)` pour une copie locale. Ensuite :
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0

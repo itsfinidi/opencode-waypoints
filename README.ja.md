@@ -90,7 +90,7 @@ OpenCode Desktop の非公式プラグインです。送信したメッセージ
 
 ## インストール · v0.5.0
 
-**すでに Waypoints を入れている場合は**、先に削除してください。npm なら `opencode plugin remove opencode-waypoints`、ローカル版なら `opencode.json(c)` からそのパスを削除します。そのうえで次を実行します。
+**すでに Waypoints を入れている場合は**、先に削除してください。npm なら `opencode plugin remove opencode-waypoints`、GitHub のタグなら使用したコマンドの `add` を `remove` に置き換えて実行、ローカル版なら `opencode.json(c)` からそのパスを削除します。そのうえで次を実行します。
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0

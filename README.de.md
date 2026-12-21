@@ -90,7 +90,7 @@ Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprim
 
 ## Installation · v0.5.0
 
-**Waypoints schon installiert?** Entferne es zuerst: bei npm mit `opencode plugin remove opencode-waypoints`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`. Dann:
+**Waypoints schon installiert?** Entferne es zuerst: bei npm mit `opencode plugin remove opencode-waypoints`, bei einem GitHub-Tag mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`. Dann:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
