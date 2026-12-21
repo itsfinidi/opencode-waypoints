@@ -824,7 +824,9 @@ function createJumper(deps) {
       timeline(number);
       return false;
     }
-    return dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER));
+    if (dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER))) return true;
+    if (current(ticket, sessionID, mode)) timeline(number);
+    return false;
   }
   return {
     jump: (sessionID, target, number) => guard("tui.jump", async () => {
@@ -843,9 +845,11 @@ function createJumper(deps) {
         await go(sessionID, top.messageID, number);
         return;
       }
-      latest++;
+      const ticket = ++latest;
+      const mode = modeNow();
+      if (mode === void 0) return;
       stacks.delete(sessionID);
-      dispatch(LAST);
+      if (current(ticket, sessionID, mode)) dispatch(LAST);
     }, Promise.resolve())
   };
 }

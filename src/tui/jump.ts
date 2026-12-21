@@ -185,7 +185,10 @@ export function createJumper(deps: JumpDeps): Jumper {
     if (wait !== undefined) await guard("tui.jump.settle", () => wait, Promise.resolve())
   }
 
-  /** Lands on `target` and says whether it did. Dispatches once, or not at all. */
+  /**
+   * Lands on `target` and says whether it did. Dispatches the burst once, or Jump to message once
+   * (instead of it, or after a burst that failed part way), or nothing.
+   */
   async function go(sessionID: string, target: MessageID, number: number | undefined): Promise<boolean> {
     const ticket = ++latest
     const mode = modeNow()
@@ -216,7 +219,10 @@ export function createJumper(deps: JumpDeps): Jumper {
       timeline(number)
       return false
     }
-    return dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER))
+    if (dispatch(LAST_USER, ...Array.from({ length: plan.steps }, () => PREVIOUS_USER))) return true
+    // A step failed and the view stopped part way (M14): Jump to message once, in the same mode.
+    if (current(ticket, sessionID, mode)) timeline(number)
+    return false
   }
 
   return {
@@ -239,9 +245,12 @@ export function createJumper(deps: JumpDeps): Jumper {
           await go(sessionID, top.messageID, number)
           return
         }
-        latest++
+        // To the end: at once, but under the same check as every other dispatch.
+        const ticket = ++latest
+        const mode = modeNow()
+        if (mode === undefined) return
         stacks.delete(sessionID)
-        dispatch(LAST)
+        if (current(ticket, sessionID, mode)) dispatch(LAST)
       }, Promise.resolve()),
   }
 }

@@ -517,6 +517,73 @@ describe("createJumper: wait for the terminal before the jump, never dispatch in
   })
 })
 
+describe("createJumper: a burst that fails, and ↩ to the end", () => {
+  test("a burst that fails halfway opens Jump to message once, with its toast (M14)", async () => {
+    const list = users(10)
+    let previousSeen = 0
+    let timelines = 0
+    const { log, deps, texts } = fakeTerminal(list)
+    const logged = deps.dispatch
+    const jumper = createJumper({
+      ...deps,
+      dispatch: (command) => {
+        if (command === "session.message.user.previous" && ++previousSeen === 2) throw new Error("boom")
+        if (command === "session.timeline" && ++timelines > 0) throw new Error("boom again")
+        logged(command)
+      },
+    })
+    await jumper.jump(SESSION, id(5), 5)
+    // Jump to message was tried once (it failed too), and the toast says so.
+    expect(timelines).toBe(1)
+    expect(log).toEqual(["loadAll", "session.messages_last_user", ...previous(1), `toast ${texts.t("tui.jump.timeline", { number: texts.number(5) })}`])
+    // Not pushed: ↩ goes to the end.
+    log.length = 0
+    await jumper.back(SESSION)
+    expect(log).toEqual(["session.last"])
+  })
+
+  test("the Jump to message after a failed burst opens only in the jump's input mode", async () => {
+    const list = users(10)
+    let mode = "base"
+    const { log, deps } = fakeTerminal(list, { mode: () => mode })
+    const logged = deps.dispatch
+    // The failing step opened a dialog.
+    const jumper = createJumper({ ...deps, dispatch: (command) => { if (command === "session.message.user.previous") { mode = "modal"; throw new Error("boom") } logged(command) } })
+    await jumper.jump(SESSION, id(5), 5)
+    expect(log).toEqual(["loadAll", "session.messages_last_user"])
+  })
+
+  test("↩ to the end dispatches only while the input mode is readable and unchanged", async () => {
+    const list = users(10)
+    // Unreadable.
+    const unreadable = fakeTerminal(list, { mode: () => { throw new Error("boom") } })
+    await createJumper(unreadable.deps).back(SESSION)
+    expect(unreadable.log).toEqual([])
+    // Changed between the start and the dispatch.
+    const reads = ["base", "modal"]
+    const changed = fakeTerminal(list, { mode: () => reads.shift() ?? "modal" })
+    await createJumper(changed.deps).back(SESSION)
+    expect(changed.log).toEqual([])
+    // Unchanged.
+    const plain = fakeTerminal(list)
+    await createJumper(plain.deps).back(SESSION)
+    expect(plain.log).toEqual(["session.last"])
+  })
+
+  test("↩ to the end still drops an older jump that waits", async () => {
+    const list = users(10)
+    const signal = settleSignal()
+    const { deps, dispatched } = fakeTerminal(list, { more: () => true, settled: signal.settled })
+    const jumper = createJumper(deps)
+    const waiting = jumper.jump(SESSION, id(3), 3)
+    await flush()
+    await jumper.back(SESSION)
+    await signal.release()
+    await waiting
+    expect(dispatched()).toEqual(["session.last"])
+  })
+})
+
 describe("morePages", () => {
   test("the store's answer when it is a boolean", () => {
     const asked: unknown[] = []
