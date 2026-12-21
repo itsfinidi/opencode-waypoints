@@ -5,12 +5,17 @@
 // `PASS|FAIL|SKIP <id> <detail>`, then the totals. The profile is always closed and deleted, and
 // the real OpenCode profile is compared before and after.
 //
-// Usage: node dev/check-tui.mjs [--via folder|npm] [--only ID,ID...] [--keep] [--shots DIR]
+// Usage: node dev/check-tui.mjs [--via folder|npm|copy] [--only ID,ID...] [--keep] [--shots DIR]
 //   --via folder  Waypoints from this checkout's built files (package.json's exports, tui/ and
 //                 gui/), copied into the profile and named in its cli.json (default).
 //   --via npm     Waypoints packed (with an npm cache of its own) and installed from a throwaway
 //                 local registry with `opencode plugin add`, which must download the archive from
 //                 it; then the grid and clicks on the installed copy (N1).
+//   --via copy    Waypoints as a local copy the guides tell people to name: this commit's files
+//                 (`git archive HEAD`, as in a ZIP or a clone), full package.json and tsconfig.json
+//                 included; first as they are, then with `npm ci --ignore-scripts` run inside (a
+//                 contributor's clone, with its own solid-js and @opentui). Each copy is named in
+//                 cli.json, then in opencode.json, and checked with T1 and T2; then T12.
 //   --only        Runs only these steps (setup still runs; a step that needs an earlier one may fail).
 //   --keep        Stops everything but keeps the profile folder, and prints its path.
 //   --shots DIR   Where the screens go (text and PNG). Default:
@@ -55,7 +60,7 @@ function parse(argv) {
     else if (arg === "--shots") opts.shots = resolve(argv[++i])
     else throw new Error(`Unknown option ${arg}. See the top of dev/check-tui.mjs.`)
   }
-  if (!["folder", "npm"].includes(opts.via)) throw new Error("--via takes folder or npm")
+  if (!["folder", "npm", "copy"].includes(opts.via)) throw new Error("--via takes folder, npm or copy")
   return opts
 }
 
@@ -366,7 +371,7 @@ function terminal(c) {
       }
       await term.key.esc()
       await term.settle()
-      return { seen: seen !== null, lines, problems: lines.find((line) => line.startsWith("Problems:"))?.slice("Problems:".length).trim() }
+      return { seen: seen !== null, lines, text: screen.text, problems: lines.find((line) => line.startsWith("Problems:"))?.slice("Problems:".length).trim() }
     },
     /** Writes the screen as text and PNG into the shots folder. */
     async dump(name, note = "") {
@@ -614,7 +619,22 @@ const STEPS = [
       const screen = await c.term.screen()
       await c.term.dump("t6-back-end", "T6: ↩ again")
       expect(atEnd(screen, "Line 40 of a long reply.") && !atTop("message 50").test(screen.text), "the second ↩ did not go to the end of the conversation")
-      return { status: "PASS", detail: "50, 7, ↩ → message 50, ↩ → the end" }
+      // The same ↩ from the palette, three times: a jump dispatches only into the input mode it
+      // started in (src/tui/jump.ts), and this one starts as the palette closes.
+      const query = c.texts.en["tui.command.back"]
+      const times = []
+      for (const [round, [first, second]] of [[50, 7], [120, 9], [30, 200]].entries()) {
+        expect((await clickSquare(c, first, atTop(`message ${first}`))) !== null, `a click on ${first} did not land`)
+        expect((await clickSquare(c, second, atTop(`message ${second}`))) !== null, `a click on ${second} did not land`)
+        await c.term.palette(query)
+        const started = Date.now()
+        await c.term.enterWhen((screen) => screen.paletteHolds(query), `the palette holding "${query}"`)
+        const landed = await c.term.wait(atTop(`message ${first}`), 5000)
+        await c.term.dump(`t6-palette-back-${round + 1}`, `T6: ${query} after ${first} and ${second}`)
+        expect(landed !== null, `"${query}" from the palette did not go back to message ${first} (after ${first}, ${second})`)
+        times.push(`${first}, ${second} → ${first} in ${((Date.now() - started) / 1000).toFixed(2)} s`)
+      }
+      return { status: "PASS", detail: `50, 7, ↩ → message 50, ↩ → the end; "${query}" from the palette: ${times.join("; ")}` }
     },
   },
   {
@@ -867,6 +887,53 @@ const STEPS = [
       return { status: "PASS", detail: `${rounds.join("; ")}; "${query}" 7 landed in ${landed.toFixed(2)} s; ${after} messages before and after` }
     },
   },
+  {
+    id: "T17",
+    title: "can't run",
+    run: async (c) => {
+      // When the part can't run (here: a copy of the bundle that needs one more thing than any
+      // terminal has), /wp 7 must stay Waypoints' command: a toast that points to diagnostics, and
+      // nothing sent to the agent. Before, the commands were disabled and /wp 7 went as a message.
+      const forced = join(c.profile.root, "pkg", "forced", "opencode-waypoints")
+      rmSync(dirname(forced), { recursive: true, force: true })
+      mkdirSync(dirname(forced), { recursive: true })
+      cpSync(c.pkg, forced, { recursive: true })
+      const bundle = join(forced, "tui", "index.tsx")
+      const source = readFileSync(bundle, "utf8")
+      expect(source.split("var NEEDS = [").length === 2, "the bundle has no single NEEDS list to extend")
+      writeFileSync(bundle, source.replace("var NEEDS = [", 'var NEEDS = [\n  ["check.forced", () => false],'))
+      const original = c.pkg
+      const count = async () => (await c.api.messages(c.sessions.long)).length
+      const before = await count()
+      c.pkg = forced
+      try {
+        await configure(c, "cli.json")
+        await c.term.open("long", { fresh: true, ready: /message \d+|Line \d+ of a long reply/ })
+        await sleep(1500)
+        expect(!(await c.term.screen()).header(), "a grid shows although the part can't run")
+        const text = "/wp 7"
+        await c.term.type(text)
+        await c.term.settle(0.4, 3)
+        await c.term.enterWhen((screen) => screen.promptText() === text, `the box where you type holding "${text}"`)
+        const toast = c.texts.en["tui.unavailable"].replace("{{command}}", c.texts.en["command.diagnose"])
+        const words = toast.split(" ").slice(0, 4).join(" ")
+        const shown = await c.term.wait(words, 5000)
+        await c.term.dump("t17-wp-7", "T17: /wp 7 when the part can't run")
+        await sleep(2000)
+        const after = await count()
+        const diag = await c.term.diagnose("t17-diagnose")
+        expect(after === before, `/wp 7 was sent: the session has ${after} messages, not ${before}`)
+        expect(shown !== null, `no toast "${words}…" after /wp 7`)
+        const lacks = diag.text.split("\n").find((line) => line.includes("check.forced"))?.replace(/^[\s┃]+|[\s┃]+$/g, "")
+        expect(lacks !== undefined, `diagnostics does not name what is missing: ${diag.lines.join(" | ")}`)
+        return { status: "PASS", detail: `no grid; /wp 7 → toast "${toast}" in ${shown.toFixed(2)} s, ${after} messages before and after; diagnostics: "${lacks}"` }
+      } finally {
+        c.pkg = original
+        await c.term.stop()
+        await configure(c, "cli.json")
+      }
+    },
+  },
 ]
 
 const FINAL = {
@@ -944,6 +1011,27 @@ async function narrow(c, cli) {
   return { status: "PASS", detail: `no grid at 100 columns; with the sidebar hidden /wp 7 landed in ${took.toFixed(2)} s and /wp-mark 7 → Purple was saved (on disk: ${marked.sort().join(", ")}); ctrl+x b → "${screen.header().text}", ${screen.grid().cells.length} squares, 7 in ${purple}; mark removed after (the terminal wrote session ${JSON.stringify(written)} into its cli.json; put back)` }
 }
 
+/**
+ * A click on a gap `[ … ]` moves the window: squares hidden before show. The window's focus is
+ * kept in memory: sidebarScroll stops the terminal at its end, so the next step starts without it.
+ */
+async function gapClick(c) {
+  const labels = (grid) => grid.cells.map((cell) => cell.label)
+  const before = (await c.term.screen()).grid()
+  expect(before, "M28 at 160×16: no grid")
+  const gap = before.cells.find((cell) => cell.label === "…")
+  expect(gap, `M28 at 160×16: no [ … ] to click among ${labels(before).join(" ")}`)
+  await c.term.click(gap.x + Math.floor(gap.width / 2), gap.y)
+  await c.term.settle()
+  const screen = await c.term.screen()
+  await c.term.dump("t1-gap-click", "T1: 160×16, a click on the first [ … ]")
+  const after = screen.grid()
+  expect(after, "no grid after a click on [ … ]")
+  const shown = labels(after).filter((label) => label !== "…" && !labels(before).includes(label))
+  expect(shown.length > 0, `a click on [ … ] did not move the window: ${labels(before).join(" ")} → ${labels(after).join(" ")}`)
+  return `[ … ] click: ${labels(before).join(" ")} → ${labels(after).join(" ")}`
+}
+
 /** A rule of `kind` right between squares `a` and `b`. */
 function ruleBetween(screen, a, b, kind) {
   const grid = screen.grid()
@@ -994,10 +1082,15 @@ async function sidebarScroll(c) {
     // Bounded: once scrolled, more scrolling changes nothing; at 160×16 the grid fits and never goes.
     const scrolled = [states["down×3"], states["down×6"], states["down×9"]]
     expect(scrolled.every((state) => state === scrolled[0]), `M28 at 160×${rows}: the grid changed while scrolling: ${seen.join(", ")}`)
-    if (rows === 16) expect(Object.values(states).every((state) => state === states.start && state !== "no header"), `M28 at 160×16: ${seen.join(", ")}`)
+    if (rows === 16) {
+      expect(Object.values(states).every((state) => state === states.start && state !== "no header"), `M28 at 160×16: ${seen.join(", ")}`)
+      out.push(`160×16 ${await gapClick(c)}`)
+    }
   }
   await c.term.resize(SIZE.cols, SIZE.rows)
   await c.term.settle(0.5, 10)
+  // The [ … ] click moved the window: the next step opens a fresh terminal (gapClick).
+  await c.term.stop()
   return out.join("; ")
 }
 
@@ -1086,6 +1179,14 @@ async function main() {
               await installFromRegistry(c, async () => runSteps([...NPM_STEPS, FINAL], c, opts, results))
               return
             }
+            if (opts.via === "copy") {
+              console.log("seeding…")
+              c.sessions = await seed(c.api, profile, { names: ["long"] })
+              c.ids = await idsOf(c, ["long"])
+              await localCopies(c, opts, results)
+              await runSteps([FINAL], c, opts, results)
+              return
+            }
             console.log("seeding…")
             c.sessions = await seed(c.api, profile, { names: ["long", "thirty", "attachments", "subagent", "yesterday", "pending", "markdown"] })
             c.ids = await idsOf(c, ["long", "thirty", "attachments", "parent", "child", "yesterday", "markdown"])
@@ -1118,6 +1219,63 @@ async function idsOf(c, names) {
   const ids = {}
   for (const name of names) ids[name] = (await c.api.messages(c.sessions[name])).map((message) => message.id)
   return ids
+}
+
+/**
+ * A local copy of this commit as people get one: `git archive HEAD` extracted in the profile (what
+ * a ZIP or a clone holds, .git aside). With `modules`, `npm ci --ignore-scripts` runs inside it,
+ * as in a contributor's clone: then it has its own solid-js and @opentui next to tui/.
+ */
+async function localCopy(c, modules) {
+  const { profile } = c
+  const base = join(profile.root, "copies")
+  const dir = join(base, modules ? "with-node-modules" : "plain", "opencode-waypoints")
+  rmSync(dir, { recursive: true, force: true })
+  mkdirSync(dir, { recursive: true })
+  const tar = join(base, "head.tar")
+  if (!existsSync(tar)) await run("git", ["archive", "--format=tar", "-o", tar, "HEAD"], { cwd: repo })
+  await run("tar", ["-xf", tar, "-C", dir])
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"))
+  expect(pkg.private === true && pkg.devDependencies?.["solid-js"] && existsSync(join(dir, "tsconfig.json")), "the copy lacks the full package.json or tsconfig.json")
+  expect(readFileSync(join(dir, "tui/index.tsx")).equals(readFileSync(join(repo, "tui/index.tsx"))), "the copy's tui/index.tsx differs from the checkout's: build and commit first")
+  let detail = `git archive HEAD: package.json private with devDependencies, tsconfig.json`
+  if (modules) {
+    const bin = join(profile.root, "bin")
+    for (const name of ["node", "npm"]) if (!existsSync(join(bin, name))) symlinkSync(join(dirname(process.execPath), name), join(bin, name))
+    // The public registry and a cache of the profile's own: the user's ~/.npmrc and cache are not read.
+    await profile.exec(join(bin, "npm"), ["ci", "--ignore-scripts", "--no-audit", "--no-fund"], {
+      cwd: dir,
+      env: { npm_config_registry: "https://registry.npmjs.org/", npm_config_cache: join(profile.root, "npm-cache"), npm_config_userconfig: join(profile.root, "no-npmrc") },
+      timeout: 600_000,
+    })
+    const version = (name) => JSON.parse(readFileSync(join(dir, "node_modules", name, "package.json"), "utf8")).version
+    detail += `, npm ci --ignore-scripts: solid-js ${version("solid-js")}, @opentui/solid ${version("@opentui/solid")}, @opentui/core ${version("@opentui/core")} in its node_modules`
+  }
+  return { dir, detail }
+}
+
+/** T1 and T2 on each local copy, named in cli.json and then in opencode.json; then T12 with it. */
+async function localCopies(c, opts, results) {
+  const steps = Object.fromEntries(STEPS.map((step) => [step.id, step]))
+  for (const modules of [false, true]) {
+    const name = modules ? "copy+modules" : "copy"
+    const setup = { id: `${name} setup`, title: modules ? "a clone with node_modules" : "a ZIP or a clone" }
+    await runSteps([{ ...setup, run: async () => ({ status: "PASS", detail: ((c.copy = await localCopy(c, modules)), c.copy.detail) }) }], c, { ...opts, only: null }, results)
+    if (results.at(-1).status !== "PASS") continue
+    c.pkg = c.copy.dir
+    for (const where of ["cli.json", "opencode.json"]) {
+      await configure(c, where)
+      await c.term.stop()
+      // The screens of each copy and place, apart: the steps name their dumps the same way.
+      c.prefix = `${name}-${where.replace(".json", "")}-`
+      const tagged = ["T1", "T2"].filter((id) => !opts.only || opts.only.has(id)).map((id) => ({ ...steps[id], id: `${name} ${where} ${id}` }))
+      await runSteps(tagged, c, { ...opts, only: null }, results)
+    }
+    c.prefix = `${name}-`
+    if (!opts.only || opts.only.has("T12")) await runSteps([{ ...steps.T12, id: `${name} T12` }], c, { ...opts, only: null }, results)
+    await c.term.stop()
+  }
+  c.prefix = ""
 }
 
 /** Packs this checkout, serves it from a throwaway registry and installs it as a user would. */
