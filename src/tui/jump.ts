@@ -36,6 +36,19 @@ const LAST = "session.last"
 /** When the terminal can't say it has settled: how long a jump waits after loading missing pages. */
 export const SETTLE_FALLBACK_MS = 1000
 
+/**
+ * Whether the terminal's store lacks pages of `sessionID`, read from its untyped `message.more`
+ * (seen in 2.6.6, like `loadMore`). Only a boolean is an answer; anything else, or no such function,
+ * is `undefined`, which a jump counts as missing. A throw is left to the caller's guard.
+ */
+export function morePages(message: unknown, sessionID: string): boolean | undefined {
+  if (typeof message !== "object" || message === null) return undefined
+  const more = (message as { more?: unknown }).more
+  if (typeof more !== "function") return undefined
+  const answer: unknown = more.call(message, sessionID)
+  return typeof answer === "boolean" ? answer : undefined
+}
+
 /** The terminal's user-message navigation skips a message whose text is empty or only whitespace. */
 const hasText = (message: StoreMessage) => typeof message.text === "string" && message.text.trim() !== ""
 

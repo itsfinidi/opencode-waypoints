@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import { problems } from "../src/guard"
 import { buildModel } from "../src/model/build"
 import type { Model, PendingInput, UserInput } from "../src/model/types"
-import { createJumper, planJump, SETTLE_FALLBACK_MS, targetOf, type JumpDeps, type StoreMessage } from "../src/tui/jump"
+import { createJumper, morePages, planJump, SETTLE_FALLBACK_MS, targetOf, type JumpDeps, type StoreMessage } from "../src/tui/jump"
 import { QUIET_MS, SETTLE_LIMIT_MS, TICK_MS, whenQuiet, type Timers } from "../src/tui/settle"
 import { createTexts } from "../src/tui/texts"
 
@@ -514,6 +514,26 @@ describe("createJumper: wait for the terminal before the jump, never dispatch in
     await expect(createJumper(rejecting.deps).jump(SESSION, id(7), 7)).resolves.toBeUndefined()
     expect(rejecting.dispatched()).toEqual(["session.messages_last_user", ...previous(3)])
     expect(problems().get("tui.jump.settle")).toBe("Error: failed")
+  })
+})
+
+describe("morePages", () => {
+  test("the store's answer when it is a boolean", () => {
+    const asked: unknown[] = []
+    const message = { more(this: unknown, sessionID: string) { asked.push([this, sessionID]); return true } }
+    expect(morePages(message, SESSION)).toBe(true)
+    expect(asked).toEqual([[message, SESSION]])
+    expect(morePages({ more: () => false }, SESSION)).toBe(false)
+  })
+
+  test("anything else is unknown, which a jump counts as missing", () => {
+    for (const answer of [undefined, null, 0, 1, "", "false", "true", {}, Promise.resolve(false)])
+      expect(morePages({ more: () => answer }, SESSION), String(answer)).toBeUndefined()
+    for (const message of [undefined, null, {}, { more: true }, "message", 42]) expect(morePages(message, SESSION)).toBeUndefined()
+  })
+
+  test("a throw is left to the jump's guard, which counts it as missing", () => {
+    expect(() => morePages({ more: () => { throw new Error("boom") } }, SESSION)).toThrow("boom")
   })
 })
 

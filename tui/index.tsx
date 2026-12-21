@@ -713,6 +713,13 @@ var PREVIOUS_USER = "session.message.user.previous";
 var TIMELINE = "session.timeline";
 var LAST = "session.last";
 var SETTLE_FALLBACK_MS = 1e3;
+function morePages(message, sessionID) {
+  if (typeof message !== "object" || message === null) return void 0;
+  const more = message.more;
+  if (typeof more !== "function") return void 0;
+  const answer = more.call(message, sessionID);
+  return typeof answer === "boolean" ? answer : void 0;
+}
 var hasText = (message) => typeof message.text === "string" && message.text.trim() !== "";
 function planJump(model, store, target) {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" };
@@ -2214,12 +2221,9 @@ function start(context, texts, cleanups, parts, measured) {
     toast: (message) => context.ui.toast.show({ message }),
     texts,
     mode: () => context.keymap.mode.current(),
-    // Not in the typed API, like `loadMore`: feature-detected and guarded; without it the jump waits.
-    more: (sessionID) => {
-      const message = context.data.session.message;
-      const more = message.more;
-      return typeof more === "function" ? more.call(message, sessionID) === true : void 0;
-    },
+    // Not in the typed API, like `loadMore`: feature-detected and guarded. No function, an answer
+    // that is not a boolean or a throw counts as missing, and the jump waits for the layout.
+    more: (sessionID) => morePages(context.data.session.message, sessionID),
     // The renderer's own frame counter (OpenTUI's `frameId`): no frame for a while, the rows are laid out.
     settled: () => whenQuiet(() => context.renderer.frameId, timers),
     delay: (ms) => new Promise((resolve) => void setTimeout(resolve, ms))

@@ -13,7 +13,7 @@ import type { FeedState } from "../source/feed"
 import type { Texts } from "../view/texts"
 import { diagnoseLines } from "./dialogs"
 import { Grid, type GridApp } from "./GridView"
-import { createJumper, targetOf, type Jumper, type StoreMessage } from "./jump"
+import { createJumper, morePages, targetOf, type Jumper, type StoreMessage } from "./jump"
 import { whenQuiet, type Timers } from "./settle"
 import { languageFrom } from "./locale"
 import { openMarkDialog } from "./MarkDialog"
@@ -247,12 +247,9 @@ function start(context: Context, texts: Texts, cleanups: (() => void)[], parts: 
     toast: (message) => context.ui.toast.show({ message }),
     texts,
     mode: () => context.keymap.mode.current(),
-    // Not in the typed API, like `loadMore`: feature-detected and guarded; without it the jump waits.
-    more: (sessionID) => {
-      const message = context.data.session.message as unknown as { more?: unknown }
-      const more = message.more
-      return typeof more === "function" ? more.call(message, sessionID) === true : undefined
-    },
+    // Not in the typed API, like `loadMore`: feature-detected and guarded. No function, an answer
+    // that is not a boolean or a throw counts as missing, and the jump waits for the layout.
+    more: (sessionID) => morePages(context.data.session.message, sessionID),
     // The renderer's own frame counter (OpenTUI's `frameId`): no frame for a while, the rows are laid out.
     settled: () => whenQuiet(() => (context.renderer as unknown as { frameId?: unknown }).frameId, timers),
     delay: (ms) => new Promise<void>((resolve) => void setTimeout(resolve, ms)),
