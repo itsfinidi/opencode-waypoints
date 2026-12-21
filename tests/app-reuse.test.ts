@@ -147,7 +147,7 @@ test("reuse says it could not read a message the server no longer has", async ()
   const { fake, reuse, toast } = await opened()
   // Rewound away after the menu opened.
   await reuse.run(msgID(99))
-  expect(toast.mock.calls).toEqual([["Couldn’t read that message"]])
+  expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
   expect(reuseProblems()).toEqual([])
 })
@@ -156,7 +156,7 @@ test("reuse says it could not read a message when the server fails", async () =>
   const { fake, reuse, toast } = await opened()
   fake.server.RequestAsync.mockRejectedValue(new Error("Sample question"))
   await expect(reuse.run(msgID(1))).resolves.toBeUndefined()
-  expect(toast.mock.calls).toEqual([["Couldn’t read that message"]])
+  expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
   expect(reuseProblems()).toEqual([])
 })
@@ -166,7 +166,7 @@ test("reuse treats a message with only whitespace as unreadable", async () => {
   // The list still shows text; the message read now has none.
   fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: [user(msgID(1), AT, "  \n ")], inbox: [] })
   await reuse.run(msgID(1))
-  expect(toast.mock.calls).toEqual([["Couldn’t read that message"]])
+  expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
 })
 

@@ -1020,7 +1020,7 @@ function addMenus(ctx, deps) {
               false
             ),
             run: (messageId) => {
-              const target = guard("menu.reuse", () => safeID(messageId), void 0);
+              const target = guard("menu.reuse.run", () => safeID(messageId), void 0);
               return target === void 0 ? void 0 : reuse.run(target);
             }
           })

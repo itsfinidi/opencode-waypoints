@@ -162,7 +162,7 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
                 false,
               ),
             run: (messageId) => {
-              const target = guard("menu.reuse", () => safeID(messageId), undefined)
+              const target = guard("menu.reuse.run", () => safeID(messageId), undefined)
               return target === undefined ? undefined : reuse.run(target)
             },
           }),

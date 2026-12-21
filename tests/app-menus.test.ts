@@ -202,7 +202,7 @@ test("menu says when a question could not be read again", async () => {
   await fake.clock.flush()
   fake.server.RequestAsync.mockRejectedValue(new Error("Sample question"))
   await row(fake, "Use again").run(msgID(2), context(msgID(2)))
-  expect(fake.services.Toast.Show.mock.calls).toEqual([[{ title: "Couldn’t read that message" }]])
+  expect(fake.services.Toast.Show.mock.calls).toEqual([[{ title: "Couldn't read that message." }]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
   expect([...problems().keys()].filter((part) => part.includes("reuse"))).toEqual([])
 })

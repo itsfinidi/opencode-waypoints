@@ -46,7 +46,7 @@
   "preview.reply": "Assistant",
   "preview.user": "Vous",
   "rail.label": "Vos messages",
-  "reuse.failed": "Impossible de lire ce message",
+  "reuse.failed": "Impossible de lire ce message.",
   "settings.numbers": "Afficher le numéro sur chaque message",
   "settings.rail": "Afficher la bande des messages",
   "settings.title": "Waypoints",

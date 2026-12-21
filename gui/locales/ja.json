@@ -46,7 +46,7 @@
   "preview.reply": "アシスタント",
   "preview.user": "あなた",
   "rail.label": "あなたのメッセージ",
-  "reuse.failed": "メッセージを読み込めませんでした",
+  "reuse.failed": "メッセージを読み込めませんでした。",
   "settings.numbers": "各メッセージに番号を表示",
   "settings.rail": "メッセージバーを表示",
   "settings.title": "Waypoints",

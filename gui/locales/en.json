@@ -46,7 +46,7 @@
   "preview.reply": "Assistant",
   "preview.user": "You",
   "rail.label": "Your messages",
-  "reuse.failed": "Couldn’t read that message",
+  "reuse.failed": "Couldn't read that message.",
   "settings.numbers": "Show the number on each message",
   "settings.rail": "Show the message strip",
   "settings.title": "Waypoints",

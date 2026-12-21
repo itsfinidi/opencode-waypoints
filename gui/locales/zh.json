@@ -46,7 +46,7 @@
   "preview.reply": "助手",
   "preview.user": "你",
   "rail.label": "你的消息",
-  "reuse.failed": "无法读取该消息",
+  "reuse.failed": "无法读取该消息。",
   "settings.numbers": "在每条消息上显示编号",
   "settings.rail": "显示消息条",
   "settings.title": "Waypoints",
