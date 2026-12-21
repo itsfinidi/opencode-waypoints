@@ -2,7 +2,7 @@
 import { dropSession, EMPTY_BOOK, marksOf, pruneMarks, readBook, setMark, withMarks, type MarkBook, type MarkColor, type Marks } from "../model/marks"
 import type { MessageID } from "../model/types"
 import type { Feed } from "../source/feed"
-import { guard } from "./guard"
+import { guard } from "../guard"
 
 export interface MarkStore {
   /** The marks of the session with this book key. */

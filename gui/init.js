@@ -113,7 +113,7 @@ function toPendingInput(item) {
   return { id, delivery: value.delivery === "queue" ? "queue" : "steer", text: typeof text === "string" ? text : "" };
 }
 
-// src/app/guard.ts
+// src/guard.ts
 var MAX_TEXT = 200;
 var NAME = /^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/;
 var recorded = /* @__PURE__ */ new Map();

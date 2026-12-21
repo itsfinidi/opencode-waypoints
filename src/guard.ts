@@ -1,6 +1,6 @@
 // Nothing may throw or reject into the app. Every callback the app calls goes through `guard`
 // or `guardAsync`: a failure gives the fallback and is kept, by part, for `diagnose`.
-import { Cancelled, SessionGone } from "../source/messages"
+import { Cancelled, SessionGone } from "./source/messages"
 
 /** The longest error text kept for a part. */
 const MAX_TEXT = 200

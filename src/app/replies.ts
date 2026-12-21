@@ -3,7 +3,7 @@
 // the app lets a plugin hold.
 import type { MessageID } from "../model/types"
 import { readTurns } from "../source/turns"
-import { guard } from "./guard"
+import { guard } from "../guard"
 import type { SessionTracker } from "./session"
 
 export interface Replies {

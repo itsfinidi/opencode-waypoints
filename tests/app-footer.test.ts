@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { problems } from "../src/app/guard"
+import { problems } from "../src/guard"
 import { startWindow } from "../src/app/window"
 import { assistant, childSession, msgID, rootSession, transcript, unreachable } from "./fixtures/api"
 import { fakeCtx, session } from "./fixtures/ctx"

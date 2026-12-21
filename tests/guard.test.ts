@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { guard, guardAsync, problems } from "../src/app/guard"
+import { guard, guardAsync, problems } from "../src/guard"
 import { Cancelled, SessionGone } from "../src/source/messages"
 
 /** Lets every pending promise callback run. */

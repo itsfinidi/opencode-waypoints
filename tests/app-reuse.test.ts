@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest"
-import { problems } from "../src/app/guard"
+import { problems } from "../src/guard"
 import { createReuse } from "../src/app/reuse"
 import { serverRequest, sessionFacts, trackSession } from "../src/app/session"
 import { safeDelay } from "../src/app/window"

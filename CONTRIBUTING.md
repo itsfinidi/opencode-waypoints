@@ -26,6 +26,8 @@ would trigger npm's Git dependency preparation inside OpenCode.
 | `src/source` | The complete list of a session's messages, kept current, with retries | A request function, not the app |
 | `src/view` | The strip and its hover texts as the app's `ui` nodes | `model`; tested with a fake `ui` |
 | `src/app` | Everything that uses OpenCode Desktop 2.6's plugin API: services, slots, menus, commands, settings, stores | Everything above |
+| `src/tui` | Everything that uses the terminal's plugin API (`@opencode/plugin/tui`) and OpenTUI | `model`, `source`, `src/view/texts.ts`, `src/guard.ts`, `src/dates.ts`, `src/i18n.ts`; never `src/app` |
+| `src/guard.ts` | `guard` and `guardAsync`, which keep a failure from reaching the app or the terminal, and the problems **Waypoints: diagnostics** reports | `source` (its own error types) |
 | `src/i18n.ts` | Every text the plugin shows, in nine languages | Nothing |
 
 Rules the code must keep:
@@ -34,7 +36,7 @@ Rules the code must keep:
   and two settings. It may put text in the composer when the user asks; it never
   sends and never replaces what is written.
 - Nothing may throw or reject into the app. Every callback the app calls goes
-  through `guard` (`src/app/guard.ts`): a part that fails hides itself and
+  through `guard` (`src/guard.ts`): a part that fails hides itself and
   **Waypoints: diagnostics** names it.
 - No number is shown before the complete list of the session's messages is
   known, and never a doubtful one.

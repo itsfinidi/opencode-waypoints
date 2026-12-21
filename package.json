@@ -25,9 +25,12 @@
     "node": ">=24"
   },
   "devDependencies": {
-    "@opencode/plugin": "2.6.1",
+    "@opencode/plugin": "2.6.6",
+    "@opentui/core": "0.9.18",
+    "@opentui/solid": "0.9.18",
     "@types/node": "^24",
     "esbuild": "^0.28",
+    "solid-js": "1.9.17",
     "typescript": "^5.9",
     "vitest": "^5"
   }

@@ -1,6 +1,6 @@
 // The palette's commands. None has a default keybind; the user can bind them in Settings.
 import { relabelled } from "./contributions"
-import { guard, guardAsync } from "./guard"
+import { guard, guardAsync } from "../guard"
 import type { Rail } from "./rail"
 import { readSettings, writeSettings } from "./settings"
 
