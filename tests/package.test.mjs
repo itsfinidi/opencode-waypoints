@@ -62,6 +62,9 @@ test("the npm archive ships only the built plugin and public docs", () => {
   expect(readme).toMatch(/^opencode plugin add opencode-waypoints$/m)
   expect(readme.replace(/\s+/g, " ")).toContain("OpenCode Desktop 2.6.1 or later")
   expect(readme).not.toMatch(/internal parts/)
+  // It describes this version: the time under each reply and Use again.
+  expect(readme.replace(/\s+/g, " ")).toContain('"↑ #7 · 4:37 PM"')
+  expect(readme.replace(/\s+/g, " ")).toContain("mark it or use it again")
   const manifest = read(join(unpacked, "package.json"))
   expect(manifest.name).toBe("opencode-waypoints")
   expect(manifest.version).toBe(pkg.version)
