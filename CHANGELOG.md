@@ -23,8 +23,9 @@
 ![Under two replies of a sample session, ↑ #2 · 10:42 AM and ↑ #3 · 10:42 AM, beside the strip of numbered squares](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.5.0/docs/screenshots/en/time.png)
 
 Version 0.5.0 is on GitHub now and comes to npm later. To install it or move
-to it today, add the GitHub tag. Remove any other Waypoints entry first by
-replacing `add` with `remove` in the command you used; for npm:
+to it today, add the GitHub tag. Remove any other Waypoints entry first: for
+an npm entry, the command below; for a local copy, its path in
+`opencode.json(c)`.
 
 ```sh
 opencode plugin remove opencode-waypoints

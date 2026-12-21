@@ -24,7 +24,7 @@
 > [!IMPORTANT]
 > **Waypoints 0.5 needs OpenCode Desktop 2.6.1 or later.** With OpenCode Desktop 2.5.1, [stay on Waypoints 0.2.1](#desktop-2-5-1).
 
-An unofficial plugin for OpenCode Desktop: one numbered square per message you sent, at the right edge of the window, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
+An unofficial plugin for OpenCode Desktop: one numbered square per message you sent, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/hero-dark.png">
@@ -46,7 +46,7 @@ Click a square to go to that message; ↩ brings you back.
 <img width="400" alt="The preview card of message 7: the question and the start of the assistant's reply" src="docs/screenshots/en/preview.png">
 
 **Preview**<br>
-Your message and the start of the reply, on hover.
+Your message and the start of the reply, without leaving your place.
 
 </td>
 </tr>
@@ -90,7 +90,7 @@ A dotted line for a new day, a solid one for a compaction.
 
 ## Install · v0.5.0
 
-**Already have Waypoints?** Remove that entry first, for npm with `opencode plugin remove opencode-waypoints`. Then:
+**Already have Waypoints?** Remove it first: `opencode plugin remove opencode-waypoints` for npm, or its path from `opencode.json(c)` for a local copy. Then:
 
 ```sh
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
@@ -146,7 +146,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 <details>
 <summary><strong>Update or uninstall</strong></summary>
 
-One global entry adds the plugin to every window. To uninstall, replace `add` with `remove` in the command you used.
+One global entry adds the plugin to every window. To uninstall, replace `add` with `remove` in the command you used; for a local copy, remove its path from `opencode.json(c)`.
 
 A GitHub entry stays on its tag. To move it to a newer release, remove it and add the new tag.
 
@@ -172,7 +172,7 @@ If you are switching from a local copy, remove its path from `opencode.json(c)` 
 - **Click** a square to jump to its message.
 - **↩** takes you back.
 - **Rest the pointer** on a square for a preview.
-- **Right-click** a square or a message to mark it or use it again.
+- **Right-click** a square or one of your messages to mark it or use it again.
 - **The command palette** lists the four Waypoints commands.
 
 <details>
