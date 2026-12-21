@@ -45,9 +45,13 @@ function chunk(model, delta, finish) {
   }
 }
 
-/** Starts the provider. `delay` (ms) slows every reply down, to test prompts sent while the agent is busy. */
+/**
+ * Starts the provider. `delay` (ms) slows every reply down, to test prompts sent while the agent is busy.
+ * Opt-in hold, for a check that needs a reply kept open: POST <base>/hold makes every reply wait
+ * until POST <base>/release. Nothing waits unless /hold was called.
+ */
 export function start(port, options = {}) {
-  const state = { delay: options.delay ?? 0 }
+  const state = { delay: options.delay ?? 0, hold: false, held: [] }
   const server = createServer(async (request, response) => {
     const chunks = []
     for await (const part of request) chunks.push(part)
@@ -57,6 +61,12 @@ export function start(port, options = {}) {
     }
     if (request.method === "POST" && request.url?.endsWith("/delay")) {
       state.delay = Number(Buffer.concat(chunks).toString() || 0)
+      response.writeHead(204)
+      return response.end()
+    }
+    if (request.method === "POST" && (request.url?.endsWith("/hold") || request.url?.endsWith("/release"))) {
+      state.hold = request.url.endsWith("/hold")
+      if (!state.hold) for (const release of state.held.splice(0)) release()
       response.writeHead(204)
       return response.end()
     }
@@ -72,6 +82,7 @@ export function start(port, options = {}) {
     const text = reply(body)
     const usage = { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 }
     if (state.delay) await new Promise((resolve) => setTimeout(resolve, state.delay))
+    if (state.hold) await new Promise((resolve) => state.held.push(resolve))
     if (!body.stream) {
       response.writeHead(200, { "content-type": "application/json" })
       return response.end(

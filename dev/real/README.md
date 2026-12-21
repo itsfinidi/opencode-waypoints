@@ -95,6 +95,32 @@ The whole check of Waypoints in the app (see the top of `dev/check.mjs`): one li
 `PASS`, `FAIL` or `SKIP`, then the totals and the steps that did not pass. A SKIP fails a
 full run as a FAIL does; with `--only` it does not.
 
+```sh
+node dev/check-tui.mjs [--via npm] [--keep] [--only T1,T2]
+```
+
+The same for OpenCode's terminal (see the top of `dev/check-tui.mjs`), with the same output and
+the same real-profile check at the end. No compositor: the terminal (`~/.opencode/bin/opencode`,
+or `WAYPOINTS_OPENCODE_TUI`) runs in a pseudo-terminal at 160×45, attached to the profile's
+background service. `dev/tui/driver.py` keeps its screen in pyte and answers the check in JSON
+lines (keys, SGR mouse clicks and wheel, waits until the screen settles, text and colours of
+each cell); `dev/tui/shot.py` draws a screen as a PNG with its colours (DejaVu Sans Mono).
+pyte comes from a venv the check makes in `/tmp/opencode/waypoints-tui-venv` (with uv, or the
+venv's pip); Pillow may come from the system. The package is copied out of the checkout into
+the profile, so the terminal never sees the checkout's `node_modules`, and named in the
+profile's `cli.json` (T12 also tries `opencode.json` alone).
+
+What the terminal does that trips a check up:
+
+- It reads `TZ` only as an IANA name; the minute-based zone of `dev/check.mjs` is ignored. The
+  `yesterday` seed of `dev/check/seed.mjs` moves the first half of a session one day back
+  (export, delete, import with the same ids) instead.
+- `ctrl+x b` writes `session.sidebar` into the profile's `cli.json`; T9 puts it back.
+- A subagent's session has no prompt: letters typed there are shortcuts. T10 types nothing there
+  and goes up to the parent with Escape.
+- A slash command is typed, the completion is left to settle, then Enter.
+- The grid acts on the mouse button's release, as the terminal's own buttons do.
+
 ## Input and screenshots
 
 - `shot.py OUT.png` saves the whole virtual monitor (1400×900, scale 1).

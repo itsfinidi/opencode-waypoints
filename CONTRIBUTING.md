@@ -102,6 +102,16 @@ Run `node dev/check.mjs` for any change to `src/app/`, `src/source/` or
 `gui/plugin.toml`, and again after upgrading OpenCode Desktop. Report its result
 in the pull request.
 
+`node dev/check-tui.mjs` does the same for the terminal part, in OpenCode's real
+terminal (2.6.6 or later, `~/.opencode/bin/opencode`), in its own disposable
+profile: it runs the terminal headless in a pseudo-terminal, clicks and types
+in it, reads its screen, and prints the same `PASS`, `FAIL` or `SKIP` lines.
+`--via npm` installs the packed package from a throwaway local registry with
+`opencode plugin add` first. It needs Python 3 with Pillow and the DejaVu fonts;
+it makes a venv with pyte under `/tmp/opencode/` (with uv or pip). A full run
+takes about 2 minutes. Run it for any change to `src/tui/`, `src/source/` or
+`src/model/`, and again after upgrading OpenCode.
+
 ## Native packages
 
 After testing, run `npm run pack:plugin` with Node.js 24 and npm. This builds
