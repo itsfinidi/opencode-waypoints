@@ -69,7 +69,7 @@ export function startWindow(ctx: WindowContext, host: Host): void {
       const parts = createParts()
       let rail: Rail | undefined
       parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })))
-      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies }))
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }))
       addMenus(ctx, { ui: host.ui, feed, session, marks, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }))

@@ -18,6 +18,7 @@
   "filter.off": "显示所有消息",
   "filter.on": "仅显示已标记的消息",
   "footer.answer": "↑ #{{number}}",
+  "footer.answerAt": "↑ #{{number}} · {{time}}",
   "gap.compactions.one": "{{count}} 次压缩",
   "gap.compactions.other": "{{count}} 次压缩",
   "gap.label": "显示第 {{from}} 至 {{to}} 条消息",

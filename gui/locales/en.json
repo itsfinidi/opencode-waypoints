@@ -18,6 +18,7 @@
   "filter.off": "Show all messages",
   "filter.on": "Show only marked messages",
   "footer.answer": "↑ #{{number}}",
+  "footer.answerAt": "↑ #{{number}} · {{time}}",
   "gap.compactions.one": "{{count}} compaction",
   "gap.compactions.other": "{{count}} compactions",
   "gap.label": "Show messages {{from}} to {{to}}",

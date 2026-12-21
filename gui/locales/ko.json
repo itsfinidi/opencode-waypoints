@@ -18,6 +18,7 @@
   "filter.off": "모든 메시지 보기",
   "filter.on": "마크한 메시지만 보기",
   "footer.answer": "↑ #{{number}}",
+  "footer.answerAt": "↑ #{{number}} · {{time}}",
   "gap.compactions.one": "압축 {{count}}회",
   "gap.compactions.other": "압축 {{count}}회",
   "gap.label": "메시지 {{from}}~{{to}} 보기",

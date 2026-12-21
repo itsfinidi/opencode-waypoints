@@ -18,6 +18,7 @@
   "filter.off": "Mostra tutti i messaggi",
   "filter.on": "Mostra solo i messaggi contrassegnati",
   "footer.answer": "↑ #{{number}}",
+  "footer.answerAt": "↑ #{{number}} · {{time}}",
   "gap.compactions.one": "{{count}} compattazione",
   "gap.compactions.other": "{{count}} compattazioni",
   "gap.label": "Mostra i messaggi da {{from}} a {{to}}",

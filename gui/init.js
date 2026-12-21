@@ -225,7 +225,7 @@ function visibleItems(model, marks, onlyMarked) {
 
 // src/model/build.ts
 var PREVIEW_MAX = 280;
-var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map() };
+var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map(), waypoints: /* @__PURE__ */ new Map() };
 function preview(text, limit = PREVIEW_MAX) {
   const points = [];
   let space = false;
@@ -268,6 +268,7 @@ function buildModel(input) {
   const compactions = input.compactions.filter((item) => item.status !== "failed" && !hidden(item.id)).toSorted((left, right) => left.created - right.created);
   const items = [];
   const numbers = /* @__PURE__ */ new Map();
+  const waypoints = /* @__PURE__ */ new Map();
   let next = 0;
   const placeCompactionsBefore = (created2) => {
     for (let item = compactions[next]; item && item.created < created2; item = compactions[++next])
@@ -278,11 +279,13 @@ function buildModel(input) {
     placeCompactionsBefore(user.created);
     const number = numbers.size + 1;
     numbers.set(user.id, number);
-    items.push({ kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files });
+    const waypoint = { kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files };
+    waypoints.set(user.id, waypoint);
+    items.push(waypoint);
   }
   placeCompactionsBefore(Infinity);
   for (const item of input.pending) items.push({ kind: "pending", id: item.id, delivery: item.delivery, preview: preview(item.text) });
-  return { items, count: numbers.size, numbers };
+  return { items, count: numbers.size, numbers, waypoints };
 }
 
 // src/source/facts.ts
@@ -601,6 +604,70 @@ function showDiagnose(ctx, deps) {
   ctx.GetService("Toast").Show({ title, description: body, persistent: true });
 }
 
+// src/dates.ts
+var DAY_MS = 864e5;
+function dayOf(created2) {
+  try {
+    const date = new Date(created2);
+    const day = date.getFullYear() * 1e4 + (date.getMonth() + 1) * 100 + date.getDate();
+    return Number.isNaN(day) ? 0 : day;
+  } catch {
+    return 0;
+  }
+}
+function daysBetween(from, to) {
+  try {
+    return Math.round((midnight(to) - midnight(from)) / DAY_MS);
+  } catch {
+    return Number.NaN;
+  }
+}
+function formatTime(text, created2, now) {
+  return attempt(() => {
+    if (!isDate(created2)) return "";
+    const style = dayOf(created2) === dayOf(now) ? "time" : sameYear(created2, now) ? "monthDayTime" : "monthDayYearTime";
+    return text.date(created2, style);
+  });
+}
+function formatDay(text, created2, now) {
+  return attempt(() => {
+    if (!isDate(created2)) return "";
+    const days = daysBetween(now, created2);
+    const word = Number.isNaN(days) ? null : text.relativeDay(days);
+    if (typeof word === "string" && word !== "") return word;
+    return text.date(created2, sameYear(created2, now) ? "monthDay" : "monthDayYear");
+  });
+}
+function formatSpan(text, from, to, now) {
+  return attempt(() => {
+    if (!isDate(from) || !isDate(to)) return "";
+    const start = Math.min(from, to);
+    const end = Math.max(from, to);
+    const style = sameYear(start, now) && sameYear(end, now) ? "monthDay" : "monthDayYear";
+    const first = text.date(start, style);
+    if (dayOf(start) === dayOf(end)) return first;
+    const last = text.date(end, style);
+    return typeof first === "string" && typeof last === "string" ? `${first} \u2013 ${last}` : "";
+  });
+}
+var isDate = (time) => typeof time === "number" && !Number.isNaN(new Date(time).getTime());
+var midnight = (time) => {
+  const date = new Date(time);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+};
+var sameYear = (left, right) => {
+  const year = new Date(left).getFullYear();
+  return !Number.isNaN(year) && year === new Date(right).getFullYear();
+};
+var attempt = (text) => {
+  try {
+    const result = text();
+    return typeof result === "string" ? result : "";
+  } catch {
+    return "";
+  }
+};
+
 // src/app/session.ts
 function shownList(feed, session) {
   const state = feed.state();
@@ -720,8 +787,9 @@ function sessionFacts(request) {
 
 // src/app/footer.ts
 function addFooter(ctx, deps) {
-  const { ui: ui2, feed, session, store, replies } = deps;
+  const { ui: ui2, feed, session, store, replies, now, delay } = deps;
   const i18n = ctx.GetService("I18n");
+  const date = { date: (ms, style) => i18n.Date(ms, style), relativeDay: (days) => i18n.RelativeDay(days) ?? null };
   const changed = ctx.CreateSignal();
   const fire = () => guard("footer.changed", () => changed.Fire(), void 0);
   feed.onChange(fire);
@@ -729,6 +797,41 @@ function addFooter(ctx, deps) {
   replies.onChange(fire);
   settingsValue(store).Changed.Connect(fire);
   i18n.Changed.Connect(fire);
+  let midnight2;
+  let disposed = false;
+  const schedule = () => guard(
+    "footer.midnight",
+    () => {
+      if (disposed) return;
+      const at = new Date(now());
+      const next = new Date(at.getFullYear(), at.getMonth(), at.getDate() + 1).getTime();
+      const seconds = Math.max(1, Math.ceil((next - at.getTime()) / 1e3) + 1);
+      if (!Number.isFinite(seconds)) return;
+      midnight2 = delay(
+        seconds,
+        () => guard(
+          "footer.midnight",
+          () => {
+            fire();
+            schedule();
+          },
+          void 0
+        )
+      );
+    },
+    void 0
+  );
+  schedule();
+  ctx.Disposing.Connect(
+    () => guard(
+      "footer.dispose",
+      () => {
+        disposed = true;
+        midnight2?.cancel();
+      },
+      void 0
+    )
+  );
   ctx.AddSlot({
     id: "answer",
     at: "session.message.footer",
@@ -740,9 +843,12 @@ function addFooter(ctx, deps) {
         const id = props?.messageId;
         if (!shown || typeof id !== "string" || props.sessionId !== void 0 && props.sessionId !== shown.sessionID) return null;
         const question = replies.questionOf(id);
-        const number = question === void 0 ? void 0 : shown.model.numbers.get(question);
-        if (number === void 0) return null;
-        return ui2.text(i18n.T("footer.answer", { number: i18n.Number(number) }), { size: 10, color: "text-weak" });
+        const waypoint = question === void 0 ? void 0 : shown.model.waypoints.get(question);
+        if (waypoint === void 0) return null;
+        const number = i18n.Number(waypoint.number);
+        const time = formatTime(date, waypoint.created, now());
+        const text = time === "" ? i18n.T("footer.answer", { number }) : i18n.T("footer.answerAt", { number, time });
+        return ui2.text(text, { size: 10, color: "text-weak" });
       },
       null
     )
@@ -882,70 +988,6 @@ function addMenus(ctx, deps) {
     });
   });
 }
-
-// src/dates.ts
-var DAY_MS = 864e5;
-function dayOf(created2) {
-  try {
-    const date = new Date(created2);
-    const day = date.getFullYear() * 1e4 + (date.getMonth() + 1) * 100 + date.getDate();
-    return Number.isNaN(day) ? 0 : day;
-  } catch {
-    return 0;
-  }
-}
-function daysBetween(from, to) {
-  try {
-    return Math.round((midnight(to) - midnight(from)) / DAY_MS);
-  } catch {
-    return Number.NaN;
-  }
-}
-function formatTime(text, created2, now) {
-  return attempt(() => {
-    if (!isDate(created2)) return "";
-    const style = dayOf(created2) === dayOf(now) ? "time" : sameYear(created2, now) ? "monthDayTime" : "monthDayYearTime";
-    return text.date(created2, style);
-  });
-}
-function formatDay(text, created2, now) {
-  return attempt(() => {
-    if (!isDate(created2)) return "";
-    const days = daysBetween(now, created2);
-    const word = Number.isNaN(days) ? null : text.relativeDay(days);
-    if (typeof word === "string" && word !== "") return word;
-    return text.date(created2, sameYear(created2, now) ? "monthDay" : "monthDayYear");
-  });
-}
-function formatSpan(text, from, to, now) {
-  return attempt(() => {
-    if (!isDate(from) || !isDate(to)) return "";
-    const start = Math.min(from, to);
-    const end = Math.max(from, to);
-    const style = sameYear(start, now) && sameYear(end, now) ? "monthDay" : "monthDayYear";
-    const first = text.date(start, style);
-    if (dayOf(start) === dayOf(end)) return first;
-    const last = text.date(end, style);
-    return typeof first === "string" && typeof last === "string" ? `${first} \u2013 ${last}` : "";
-  });
-}
-var isDate = (time) => typeof time === "number" && !Number.isNaN(new Date(time).getTime());
-var midnight = (time) => {
-  const date = new Date(time);
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-};
-var sameYear = (left, right) => {
-  const year = new Date(left).getFullYear();
-  return !Number.isNaN(year) && year === new Date(right).getFullYear();
-};
-var attempt = (text) => {
-  try {
-    const result = text();
-    return typeof result === "string" ? result : "";
-  } catch {
-    return "";
-  }
-};
 
 // src/model/back.ts
 var BACK_MAX = 20;
@@ -1782,7 +1824,7 @@ function startWindow(ctx, host) {
       const parts = createParts();
       let rail;
       parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })));
-      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies }));
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
       addMenus(ctx, { ui: host.ui, feed, session, marks, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));
