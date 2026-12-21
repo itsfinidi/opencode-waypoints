@@ -45,7 +45,7 @@ export async function tool(profile, compositor, script, ...args) {
 
 /** gnome-shell starts in the overview. A click on the app's window leaves it and gives the window focus. */
 export async function focusWindow(profile, compositor) {
-  return tool(profile, compositor, "input.py", "click", 700, 300)
+  return tool(profile, compositor, "input.py", "click", ...(compositor.focus ?? [700, 300]))
 }
 
 export async function seedSessions(profile, names) {

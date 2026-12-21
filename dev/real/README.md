@@ -98,6 +98,11 @@ full run as a FAIL does; with `--only` it does not.
 ## Input and screenshots
 
 - `shot.py OUT.png` saves the whole virtual monitor (1400×900, scale 1).
+- `startCompositor(profile, { size, scale, name })` takes another monitor size in pixels and,
+  with `scale: 2`, runs it at two pixels per point (`display.py`, through Mutter's
+  DisplayConfig): `"2800x1800"` at scale 2 is 1400×900 points. Rects, `input.py` and the
+  window stay in points; the app's snap has twice the pixels. A second compositor in the same
+  profile needs its own `name`. `dev/screenshots.mjs` uses both.
 - `input.py click|rclick|move|scroll|hover X Y` takes points of the virtual monitor. The
   window's own coordinates are 32 points higher: gnome-shell's top bar sits above it.
   `hover X Y SECONDS OUT.png` keeps the pointer there and takes the shot before it goes.

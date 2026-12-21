@@ -76,9 +76,13 @@ It prints one line per step, `PASS`, `FAIL` or `SKIP`, then the totals.
 - `dev/check/` is a second, dev-only plugin. The check drives the app through
   its own inspection socket and asks this plugin for what only a plugin can
   read (the routed session, the message being read, slot props).
-- `dev/screenshots.mjs` takes the pictures of the guides from a made-up session
-  (`dev/demo.mjs`), once in English and once in Spanish. With `--labels` it also
-  prints the app's own words the guides quote, in each of its nine languages.
+- `dev/screenshots.mjs` takes the pictures of the guides from the made-up
+  sessions of `dev/demo.mjs`, in each guide's language (`--only en,es` for some),
+  one disposable profile per language, at display scale 2: into
+  `docs/screenshots/<language>/` the window in the light and dark themes and six
+  feature pictures of one frame size, cut by `dev/crop.py` (Python 3 with Pillow).
+  With `--labels` it also prints the app's own words the guides quote, in each of
+  its nine languages.
 
 It needs Linux with GNOME Shell (`gnome-shell --headless`), D-Bus and Python 3
 with PyGObject, and OpenCode Desktop 2.6 at `/usr/bin/opencode`. On its first

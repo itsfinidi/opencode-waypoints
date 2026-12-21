@@ -1,16 +1,19 @@
 // Takes the pictures of the guides in the real OpenCode Desktop 2.6, headless, one disposable
-// profile (dev/real/) per language, with the app in that language. For each language it writes
-// docs/screenshots/<lang>/:
-//   hero-dark.png, hero-light.png  the whole window: the made-up session of dev/demo.mjs, a mark
-//                                  the gap hides, two marks in view, a jump to the 4th question (↩)
-//                                  and "↑ #n · time" under the replies, in the dark and light theme
-//   jump.png     the strip with ↩ and the square being read
-//   preview.png  the preview card of question 7 and the strip
-//   marks.png    the strip with only the marked messages (★ on)
-//   time.png     question 4, its reply and the "↑ #4 · time" under it
+// profile (dev/real/) per language, with the app in that language and drawn at scale 2 (a
+// scale-2 virtual monitor: two pixels per point). For each language it writes docs/screenshots/<lang>/:
+//   hero-dark.png, hero-light.png  the whole window (1400×868 points): the made-up session of
+//                dev/demo.mjs, a mark the gap hides, two marks in view, a jump to the 4th question
+//                (↩) and "↑ #n · time" under the replies, in the dark and light theme
+// and six feature pictures, all one frame of 600×400 points (1200×800 pixels), cut from a window
+// 600 points wide so the frame holds the conversation and the strip whole, without the top bar:
+//   jump.png     after the jump to 4: ↩, the square being read, and message 4 at the top
+//   preview.png  the preview card of question 7 next to the strip, over the conversation
+//   marks.png    ★ on: the strip shows only the marked messages
+//   time.png     the last question, its reply and the "↑ #10 · time" under it
 //   reuse.png    a marked square's menu: "Mark ▸", "Remove mark", "Use again"
-//   days.png     the two-day session: the strip with its day and compaction lines and the day line's help
-// Every crop comes from the rects of the app's own elements, never from fixed coordinates.
+//   days.png     the two-day session: the strip's day and compaction lines and the day line's help
+// Every frame is placed from the rects of the app's own elements, never fixed coordinates, with
+// its top and bottom edges between lines of text wherever the window allows.
 // With --labels it also reads, in each of the app's nine languages, the words of the app that the
 // guides quote (the Settings button and the tabs of Settings) and prints them as JSON.
 //
@@ -58,8 +61,18 @@ const until = async (probe, timeout = 10_000, every = 200) => {
 const LANGUAGES = { en: "en_US.UTF-8", es: "es_ES.UTF-8", fr: "fr_FR.UTF-8", de: "de_DE.UTF-8", it: "it_IT.UTF-8", br: "pt_BR.UTF-8", zh: "zh_CN.UTF-8", ja: "ja_JP.UTF-8", ko: "ko_KR.UTF-8" }
 /** The local time the sample session starts at in the pictures: a working morning, 10:42. */
 const CLOCK = 10 * 60 + 42
-/** Room around a crop, in points, and the largest pictures the guides take. */
-const PAD = 12
+/**
+ * The two monitors, in pixels at scale 2: the heroes' window is 1400×868 points; the feature
+ * pictures' window is 600×676 points, narrow enough that the conversation sits next to the strip
+ * and short enough that the strip (centred in the window) and the top of the conversation fit in
+ * one frame. At 600 points the app uses its narrow layout (Session, Changes… tabs above the
+ * conversation); the frame starts below them.
+ */
+const DESK = { size: "2800x1800", scale: 2 }
+const NARROW = { size: "1200x1416", scale: 2, name: "narrow" }
+/** The frame of every feature picture, in points. */
+const FRAME = { w: 600, h: 400 }
+/** The largest pictures the guides take. */
 const LIMIT = { hero: 400 * 1024, crop: 150 * 1024 }
 /** The fills of the five marks (src/view/colors.ts), as the element tree gives them. */
 const MARKS = new Set(["#e5484dff", "#f76b15ff", "#30a46cff", "#3e63ddff", "#8e4ec6ff"])
@@ -131,12 +144,12 @@ async function seedDays(api, profile, language) {
   return { id: session.id, split }
 }
 
-// ---- Rects.
+// ---- Rects and frames.
 
 /** The smallest rect [x, y, w, h] holding every rect given. */
 function union(...rects) {
   const all = rects.filter((rect) => rect && rect[2] > 0 && rect[3] > 0)
-  if (!all.length) throw new Error("nothing to crop")
+  if (!all.length) throw new Error("nothing to frame")
   const x = Math.min(...all.map((r) => r[0]))
   const y = Math.min(...all.map((r) => r[1]))
   const right = Math.max(...all.map((r) => r[0] + r[2]))
@@ -148,23 +161,75 @@ const stripRect = (s) => union(s.back.on && s.back.rect, ...s.entries.map((entry
 const describe = (s) => s.entries.map((e) => (e.kind === "square" ? `${e.number}${e.selected ? "*" : ""}${marked(e) ? "m" : ""}` : e.kind === "gap" ? `[${e.from}–${e.to}${e.dots.length ? ` ${e.dots.length} dot` : ""}]` : e.kind)).join(" ")
 
 /**
- * A floating box the app drew for `anchor` (a tooltip or a card): the outermost box holding the
- * text node `match` finds that sits left of the anchor and is not as wide as the window.
+ * The frame of a feature picture: FRAME.w wide at the window's right edge (the strip and the
+ * whole conversation column), FRAME.h high, holding every rect of `need` whole. It stays inside
+ * the conversation's scroll area when it can (no tabs, no composer, above the round "↓" button the
+ * app shows when the conversation is not at its end), and among the heights that hold `need` it
+ * takes one whose top and bottom edges cut the fewest texts and bubbles, then the one nearest to
+ * `prefer` ("top": `need` near the frame's top; "center": in its middle; "bottom": near its bottom).
  */
-function floatingBox(all, anchor, match) {
-  const texts = all.filter((each) => typeof each.text === "string" && match(each.text) && each.rect[0] + each.rect[2] <= anchor[0] + 1 && each.rect[2] > 0)
-  for (const text of texts) {
-    const boxes = all.filter((each) => (text.path === each.path || text.path.startsWith(`${each.path}/`)) && each.rect[2] > 0 && each.rect[2] < 600 && each.rect[0] + each.rect[2] <= anchor[0] + 1)
-    if (boxes.length) return boxes.reduce((big, each) => (each.rect[2] * each.rect[3] > big.rect[2] * big.rect[3] ? each : big)).rect
+function frame(all, sessionId, need, prefer = "center") {
+  const window = all.find((each) => each.key === "zoom")?.rect
+  if (!window) throw new Error("no window rect (zoom)")
+  const x = window[0] + window[2] - FRAME.w
+  const want = union(...need)
+  const scroll = all.find((each) => each.key === `scroll-${sessionId}`)?.rect
+  // The "↓" button: a small button centred low in the scroll area.
+  const down =
+    scroll &&
+    all.find((each) => each.role === "button" && each.rect[2] > 0 && each.rect[2] <= 48 && each.rect[3] <= 48 && Math.abs(each.rect[0] + each.rect[2] / 2 - (scroll[0] + scroll[2] / 2)) < 30 && each.rect[1] > scroll[1] + scroll[3] - 80 && each.rect[1] < scroll[1] + scroll[3] && each.opacity !== 0)
+  const above = down && [scroll[0], scroll[1], scroll[2], down.rect[1] - scroll[1]]
+  const areas = [above, scroll, window].filter(Boolean)
+  const lines = all.filter((each) => ((typeof each.text === "string" && each.text.trim()) || each.key === "bubble") && each.rect[2] > 0 && each.rect[3] > 0 && each.opacity !== 0 && each.rect[0] < x + FRAME.w && each.rect[0] + each.rect[2] > x)
+  const cuts = (edge) => lines.filter((each) => each.rect[1] < edge - 1 && each.rect[1] + each.rect[3] > edge + 1).length
+  // Some room around `need` when there is some; else `need` may touch the frame's edge.
+  for (const [area, room] of areas.flatMap((each) => [[each, 4], [each, 0]])) {
+    const lo = Math.ceil(Math.max(area[1], want[1] + want[3] + room - FRAME.h))
+    const hi = Math.floor(Math.min(area[1] + area[3] - FRAME.h, want[1] - room))
+    if (lo > hi) continue
+    const preferred = prefer === "top" ? want[1] - 16 : prefer === "bottom" ? want[1] + want[3] + 16 - FRAME.h : want[1] + want[3] / 2 - FRAME.h / 2
+    let best
+    for (let y = lo; y <= hi; y++) {
+      const score = [cuts(y) + cuts(y + FRAME.h), Math.abs(y - preferred)]
+      if (!best || score[0] < best.score[0] || (score[0] === best.score[0] && score[1] < best.score[1])) best = { y, score }
+    }
+    return { rect: [x, best.y, FRAME.w, FRAME.h], cuts: best.score[0], inside: area === above ? "conversation above ↓" : area === scroll ? "conversation" : "window" }
   }
-  return undefined
+  throw new Error(`${Math.round(want[2])}×${Math.round(want[3])} points do not fit a ${FRAME.w}×${FRAME.h} frame in the window`)
 }
 
-/** Runs dev/crop.py: the rect of `from`, grown by `pad`, saved optimized as `to`. */
-async function crop(from, to, rect, pad = PAD) {
-  const { stdout } = await promisify(execFile)("python3", ["-I", join(repo, "dev/crop.py"), from, to, ...rect.map((v) => String(Math.round(v))), "--pad", String(pad)])
+/** Runs dev/crop.py: `rect` (points) of `from`, grown by `pad`, saved optimized as `to`. */
+async function crop(c, from, to, rect, pad = 0) {
+  const { stdout } = await promisify(execFile)("python3", ["-I", join(repo, "dev/crop.py"), from, to, ...rect.map((v) => String(Math.round(v))), "--pad", String(pad), "--scale", String(c.compositor.scale)])
   const [size, bytes, ...kind] = stdout.trim().split(" ")
   return { size, kb: Math.round(Number(bytes) / 102.4) / 10, bytes: Number(bytes), kind: kind.join(" ") }
+}
+/** A feature picture: the frame around `need` in the shot `path` taken with the tree `all`. */
+async function framed(c, path, all, sessionId, need, prefer, to) {
+  const placed = frame(all, sessionId, need, prefer)
+  const file = await crop(c, path, to, placed.rect)
+  return { ...file, frame: placed.rect.map(Math.round), cuts: placed.cuts, inside: placed.inside }
+}
+
+/** The box of what changed between two shots inside `rect` (points), with dev/crop.py --changed; undefined when nothing did. */
+async function changes(c, before, after, rect) {
+  const { stdout } = await promisify(execFile)("python3", ["-I", join(repo, "dev/crop.py"), "--changed", before, after, ...rect.map((v) => String(Math.round(v))), "--scale", String(c.compositor.scale)])
+  const text = stdout.trim()
+  return text === "none" ? undefined : text.split(" ").map(Number)
+}
+
+// ---- Messages on screen.
+
+/** Question `number`'s bubble, its reply's elements and the footer under the reply, as on screen. */
+async function turn(c, all, sessionId, number) {
+  const numbers = c.numbering(await c.api.messages(sessionId))
+  const question = numbers.users[number - 1]
+  const replies = [...numbers.answerOf.entries()].filter(([, n]) => n === number).map(([id]) => id)
+  const message = all.find((each) => each.key === `u-${question}`)
+  const bubble = message && (all.find((each) => each.path.startsWith(`${message.path}/`) && each.key === "bubble") ?? message)
+  const answer = all.filter((each) => replies.some((id) => (each.key ?? "").startsWith(`t-${id}`)) && each.rect[2] > 0)
+  const footer = readFooters(all).find((each) => each.sessionId === sessionId && each.number === number)
+  return { question, bubble, answer, footer }
 }
 
 // ---- The scenes.
@@ -178,13 +243,20 @@ async function jumpTo(c, sessionId, number) {
   return strip(c)
 }
 
-/** The demo session open with the jump to 4: ↩ shows, and the window is the one of the heroes. */
+/** The demo session open with the jump to 4: ↩ shows. */
 async function stage(c, sessionId) {
   await open(c, sessionId)
   await settled(c, sessionId)
   const s = await jumpTo(c, sessionId, 4)
   if (!s.back.on) throw new Error(`no ↩ after the jump to 4: ${describe(s)}`)
   return s
+}
+
+/** Leaves the conversation at its end: the app remembers where a session was read, and the next launch opens it there. */
+async function toTheEnd(c, sessionId) {
+  const numbers = c.numbering(await c.api.messages(sessionId))
+  await c.helper.order("scroll", { sessionId, messageId: numbers.users.at(-1) })
+  await settled(c, sessionId)
 }
 
 /**
@@ -222,6 +294,9 @@ async function scheme(c, name) {
   }
 }
 
+/** A real pointer over the middle of `rect` (window points; the screen is 32 points lower: gnome-shell's top bar) for `seconds`. */
+const hover = (c, rect, seconds) => c.tool("input.py", "hover", Math.round(rect[0] + rect[2] / 2), Math.round(rect[1] + rect[3] / 2 + 32), seconds)
+
 /**
  * Both heroes start the same way: a launch in English to pick the colour scheme by its English
  * name (the app keeps it; closing Settings also puts the conversation back at its end), then a
@@ -235,7 +310,7 @@ async function heroLight(c, language, sessions, dir, files) {
   await c.app.launch({ LANG: LANGUAGES[language] })
   const s = await stage(c, sessions.demo.id)
   const { path } = await capture(c, "hero-light")
-  files["hero-light.png"] = await crop(path, join(dir, "hero-light.png"), [0, 0, 10_000, 10_000], 0)
+  files["hero-light.png"] = await crop(c, path, join(dir, "hero-light.png"), [0, 0, 10_000, 10_000])
   return describe(s)
 }
 
@@ -243,53 +318,63 @@ async function heroDark(c, language, sessions, dir, files) {
   await c.app.launch({ LANG: "en_US.UTF-8" })
   await scheme(c, "Dark")
   await c.app.launch({ LANG: LANGUAGES[language] })
-  const sid = sessions.demo.id
-  const s = await stage(c, sid)
+  const s = await stage(c, sessions.demo.id)
   const { all, path } = await capture(c, "hero-dark")
-  files["hero-dark.png"] = await crop(path, join(dir, "hero-dark.png"), [0, 0, 10_000, 10_000], 0)
-  // jump.png: the strip with ↩ and the square being read.
+  files["hero-dark.png"] = await crop(c, path, join(dir, "hero-dark.png"), [0, 0, 10_000, 10_000])
+  const footer = readFooters(all).find((each) => each.number === 4)
+  await toTheEnd(c, sessions.demo.id)
+  return { strip: describe(s), footer: footer?.text }
+}
+
+/** jump.png: after the jump to 4, the strip with ↩ and the selected square, and message 4 at the top. */
+async function jump(c, sessionId, dir, files) {
+  const s = await stage(c, sessionId)
   if (!s.squares.some((each) => each.selected)) throw new Error(`no square selected after the jump: ${describe(s)}`)
-  files["jump.png"] = await crop(path, join(dir, "jump.png"), stripRect(s))
-  // time.png: question 4's bubble, its reply and the footer under the reply.
-  const numbers = c.numbering(await c.api.messages(sid))
-  const question = numbers.users[3]
-  const replies = [...numbers.answerOf.entries()].filter(([, n]) => n === 4).map(([id]) => id)
-  const message = all.find((each) => each.key === `u-${question}`)
-  const bubble = message && (all.find((each) => each.path.startsWith(`${message.path}/`) && each.key === "bubble") ?? message)
-  const answer = all.filter((each) => replies.some((id) => (each.key ?? "").startsWith(`t-${id}`)) && each.rect[2] > 0)
-  const footer = readFooters(all).find((each) => each.sessionId === sid && each.number === 4)
-  if (!bubble || !answer.length || !footer) throw new Error(`question 4 not whole on screen: bubble ${bubble?.rect}, reply ${answer.map((each) => each.rect)}, footer ${footer?.text}`)
-  files["time.png"] = await crop(path, join(dir, "time.png"), union(bubble.rect, ...answer.map((each) => each.rect), footer.rect))
-  files["time.png"].footer = footer.text
-  return { strip: describe(s), footer: footer.text }
+  const { all, path } = await capture(c, "jump")
+  const four = await turn(c, all, sessionId, 4)
+  if (!four.bubble) throw new Error("question 4 is not on screen after the jump")
+  files["jump.png"] = await framed(c, path, all, sessionId, [stripRect(s), four.bubble.rect], "top", join(dir, "jump.png"))
+  files["jump.png"].strip = describe(s)
+}
+
+/**
+ * A floating box the app drew for `anchor` (the preview card): the outermost box holding the
+ * text node `match` finds that sits left of the anchor and is not as wide as the window.
+ */
+function floatingBox(all, anchor, match) {
+  const texts = all.filter((each) => typeof each.text === "string" && match(each.text) && each.rect[0] + each.rect[2] <= anchor[0] + 1 && each.rect[2] > 0)
+  for (const text of texts) {
+    const boxes = all.filter((each) => (text.path === each.path || text.path.startsWith(`${each.path}/`)) && each.rect[2] > 0 && each.rect[2] < 500 && each.rect[0] + each.rect[2] <= anchor[0] + 1)
+    if (boxes.length) return boxes.reduce((big, each) => (each.rect[2] * each.rect[3] > big.rect[2] * big.rect[3] ? each : big)).rect
+  }
+  return undefined
 }
 
 /** preview.png: the pointer over square 7 until its card shows; the window's own snap has no pointer. */
-async function preview(c, dir, files) {
-  const s = await strip(c)
+async function preview(c, sessionId, dir, files) {
+  const s = await bring(c, 7)
   const seven = s.squares.find((each) => each.number === 7)
-  if (!seven) throw new Error(`square 7 not shown: ${describe(s)}`)
-  const [x, y, w, h] = seven.rect
-  const hovering = c.tool("input.py", "hover", Math.round(x + w / 2), Math.round(y + h / 2 + 32), 6)
+  const hovering = hover(c, seven.rect, 6)
   try {
     const card = await until(async () => floatingBox(await c.app.ins.elements(), seven.rect, (text) => /· #7$/.test(text)), 4500, 150)
     if (!card) throw new Error("no preview card over square 7")
     await sleep(700) // the card fades in
     const { all, path } = await capture(c, "preview")
     const box = floatingBox(all, seven.rect, (text) => /· #7$/.test(text)) ?? card
-    files["preview.png"] = await crop(path, join(dir, "preview.png"), union(box, stripRect(s)))
+    // The card's shadow: a few points around its box.
+    const shadow = [box[0] - 6, box[1] - 4, box[2] + 12, box[3] + 12]
+    files["preview.png"] = await framed(c, path, all, sessionId, [shadow, stripRect(s)], "center", join(dir, "preview.png"))
   } finally {
     await hovering
   }
-  await c.tool("input.py", "move", 700, 300)
+  await c.tool("input.py", "move", ...c.compositor.focus)
   await sleep(800)
 }
 
 /** reuse.png: a right click on square 5 (green): its menu with "Mark ▸", "Remove mark" and "Use again". */
-async function reuse(c, dir, files) {
-  const s = await strip(c)
+async function reuse(c, sessionId, dir, files) {
+  const s = await bring(c, 5)
   const five = s.squares.find((each) => each.number === 5)
-  if (!five) throw new Error(`square 5 not shown: ${describe(s)}`)
   const [x, y, w, h] = five.rect
   await c.tool("input.py", "rclick", Math.round(x + w / 2), Math.round(y + h / 2 + 32))
   try {
@@ -301,7 +386,8 @@ async function reuse(c, dir, files) {
     await sleep(600) // the menu fades in
     const { all, path } = await capture(c, "reuse")
     const now = readMenu(all) ?? menu
-    files["reuse.png"] = await crop(path, join(dir, "reuse.png"), union(now.rect, stripRect(await strip(c))))
+    const shadow = [now.rect[0] - 6, now.rect[1] - 4, now.rect[2] + 12, now.rect[3] + 12]
+    files["reuse.png"] = await framed(c, path, all, sessionId, [shadow, stripRect(await strip(c))], "center", join(dir, "reuse.png"))
     files["reuse.png"].rows = now.rows.map((row) => row.label)
   } finally {
     await c.app.ins.key("Escape")
@@ -310,7 +396,7 @@ async function reuse(c, dir, files) {
 }
 
 /** marks.png: ★ on, so the strip shows only the marked messages; then ★ off again. */
-async function marks(c, dir, files) {
+async function marks(c, sessionId, dir, files) {
   await c.app.ins.action("star:on", "click")
   try {
     const s = await until(async () => {
@@ -319,13 +405,24 @@ async function marks(c, dir, files) {
     }, 5000)
     if (!s) throw new Error(`★ did not leave only the marked squares: ${describe(await strip(c))}`)
     await sleep(800)
-    const { path } = await capture(c, "marks")
-    files["marks.png"] = await crop(path, join(dir, "marks.png"), stripRect(await strip(c)))
+    const { all, path } = await capture(c, "marks")
+    files["marks.png"] = await framed(c, path, all, sessionId, [stripRect(await strip(c))], "center", join(dir, "marks.png"))
     files["marks.png"].strip = describe(s)
   } finally {
     await c.app.ins.action("star:on", "click").catch(() => {})
     await sleep(800)
   }
+}
+
+/** time.png: the conversation at its end: the last question, its reply and the "↑ #10 · time" under it. */
+async function time(c, sessionId, dir, files) {
+  await toTheEnd(c, sessionId)
+  await sleep(1200)
+  const { all, path } = await capture(c, "time")
+  const last = await turn(c, all, sessionId, 10)
+  if (!last.bubble || !last.answer.length || !last.footer) throw new Error(`the last question is not whole on screen: bubble ${last.bubble?.rect}, reply ${last.answer.map((each) => each.rect)}, footer ${last.footer?.text}`)
+  files["time.png"] = await framed(c, path, all, sessionId, [last.bubble.rect, ...last.answer.map((each) => each.rect), last.footer.rect], "bottom", join(dir, "time.png"))
+  files["time.png"].footer = last.footer.text
 }
 
 /**
@@ -334,45 +431,39 @@ async function marks(c, dir, files) {
  * changed, next to the day line, between a shot before the hover and one during it.
  */
 async function days(c, language, sessions, dir, files) {
+  const sid = sessions.days.id
   await c.app.launch({ LANG: LANGUAGES[language], TZ: midnightAt(sessions.days.split) })
-  await open(c, sessions.days.id)
-  await settled(c, sessions.days.id)
+  await open(c, sid)
+  await settled(c, sid)
   await sleep(1500)
   const s = await strip(c)
   const day = s.entries.find((entry) => entry.kind === "day")
   if (!day || !s.entries.some((entry) => entry.kind === "compaction")) throw new Error(`no day line or no compaction line: ${describe(s)}`)
   const before = await shot(c, "days-before")
-  const [x, y, w, h] = day.rect
+  const [x, y, , h] = day.rect
   // Where the help can be: left of the day line (which may change on hover too), a few lines high.
   const around = [x - 400, y - 40, 400, h + 80]
-  const hovering = c.tool("input.py", "hover", Math.round(x + w / 2), Math.round(y + h / 2 + 32), 7)
+  const hovering = hover(c, day.rect, 7)
   try {
     let tip
-    let path
+    let taken
     for (const wait of [2500, 1500, 1500]) {
       await sleep(wait)
-      path = await shot(c, "days")
-      const found = await changes(before, path, around)
+      taken = await capture(c, "days")
+      const found = await changes(c, before, taken.path, around)
       if (found && found[2] > 10 && found[3] > 10) {
         tip = found
         break
       }
     }
     if (!tip) throw new Error(`the day line's help "${day.help}" did not show left of the day line`)
-    files["days.png"] = await crop(path, join(dir, "days.png"), union(tip, stripRect(s)))
+    files["days.png"] = await framed(c, taken.path, taken.all, sid, [tip, stripRect(s)], "center", join(dir, "days.png"))
     files["days.png"].strip = describe(s)
     files["days.png"].help = day.help
     files["days.png"].tip = tip.map(Math.round)
   } finally {
     await hovering
   }
-}
-
-/** The box of what changed between two shots inside `rect`, with dev/crop.py --changed; undefined when nothing did. */
-async function changes(before, after, rect) {
-  const { stdout } = await promisify(execFile)("python3", ["-I", join(repo, "dev/crop.py"), "--changed", before, after, ...rect.map((v) => String(Math.round(v)))])
-  const text = stdout.trim()
-  return text === "none" ? undefined : text.split(" ").map(Number)
 }
 
 /** The words of Settings as the app shows them: its button, the tabs of its left column and what the shortcuts page lists for Waypoints. */
@@ -415,8 +506,9 @@ async function readLabels(c) {
 
 /**
  * One disposable profile: the demo and two-day sessions in `language`, the app in that language,
- * the eight pictures; then, with `labels`, the app's words in every language. Each language gets
- * its own profile, so the app shows no tab of another language.
+ * the heroes in a wide window and the feature pictures in a narrow one (two compositors, one
+ * after the other, both at scale 2); then, with `labels`, the app's words in every language. Each
+ * language gets its own profile, so the app shows no tab of another language.
  */
 async function run(language, opts, report, labels) {
   const dir = join(opts.out, language)
@@ -426,26 +518,49 @@ async function run(language, opts, report, labels) {
     async (profile) => {
       const mock = await startMock(profile.ports.mock)
       try {
-        const compositor = await startCompositor(profile)
+        let compositor = await startCompositor(profile, DESK)
         await profile.exec(CLI, ["service", "start"], { timeout: 60_000 })
         const api = apiClient(profile)
         const helper = helperChannel(profile.root)
         const shots = join(profile.root, "shots")
         mkdirSync(shots, { recursive: true })
-        const c = { profile, compositor, api, helper, shots, numbering, tool: (...args) => tool(profile, compositor, ...args) }
+        const c = { profile, api, helper, shots, numbering }
+        const use = (each) => {
+          c.compositor = compositor = each
+          c.tool = (...args) => tool(profile, each, ...args)
+        }
+        use(compositor)
         console.log(`${language}: seeding the sample sessions…`)
         const [demoSession, daysSession] = await Promise.all([seedDemo(api, profile, language), seedDays(api, profile, language)])
         const sessions = { demo: demoSession, days: daysSession }
+        const plugins = pluginsFolder(profile, helper, true)
         // The app's clock: the sample session starts at 10:42 local time.
-        c.app = createApp(profile, compositor, helper, { plugins: pluginsFolder(profile, helper, true), tz: clockAt(demoSession.started, CLOCK) })
+        const tz = clockAt(demoSession.started, CLOCK)
+        c.app = createApp(profile, compositor, helper, { plugins, tz })
         try {
           try {
             const light = await heroLight(c, language, sessions, dir, files)
             const dark = await heroDark(c, language, sessions, dir, files)
-            console.log(`${language}: strip light ${light}; dark ${dark.strip}; footer ${JSON.stringify(dark.footer)}`)
-            await preview(c, dir, files)
-            await reuse(c, dir, files)
-            await marks(c, dir, files)
+            console.log(`${language}: heroes: strip light ${light}; dark ${dark.strip}; footer ${JSON.stringify(dark.footer)}`)
+            if (labels)
+              for (const [code, lang] of Object.entries(LANGUAGES)) {
+                await c.app.launch({ LANG: lang })
+                report.labels[code] = await readLabels(c)
+                console.log(`labels ${code} (LANG=${lang}): ${JSON.stringify(report.labels[code])}`)
+              }
+            // The narrow window: a second compositor (the app keeps the dark scheme and the marks).
+            await c.app.stop()
+            await compositor.stop()
+            use(await startCompositor(profile, NARROW))
+            c.app = createApp(profile, compositor, helper, { plugins, tz })
+            await c.app.launch({ LANG: LANGUAGES[language] })
+            await jump(c, sessions.demo.id, dir, files)
+            // The other scenes read the conversation at its end, where the app shows no "↓" button.
+            await toTheEnd(c, sessions.demo.id)
+            await preview(c, sessions.demo.id, dir, files)
+            await reuse(c, sessions.demo.id, dir, files)
+            await marks(c, sessions.demo.id, dir, files)
+            await time(c, sessions.demo.id, dir, files)
             await days(c, language, sessions, dir, files)
           } catch (error) {
             // What the window showed when it went wrong, next to where the pictures would have gone.
@@ -454,12 +569,6 @@ async function run(language, opts, report, labels) {
             throw error
           }
           for (const [name, file] of Object.entries(files)) console.log(`${language}/${name}: ${JSON.stringify(file)}`)
-          if (labels)
-            for (const [code, lang] of Object.entries(LANGUAGES)) {
-              await c.app.launch({ LANG: lang })
-              report.labels[code] = await readLabels(c)
-              console.log(`labels ${code} (LANG=${lang}): ${JSON.stringify(report.labels[code])}`)
-            }
         } finally {
           await c.app.stop()
         }
