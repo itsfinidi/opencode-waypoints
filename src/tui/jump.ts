@@ -29,22 +29,25 @@ const hasText = (message: StoreMessage) => typeof message.text === "string" && m
  * How to reach `target` with the terminal's own commands: the number of "previous user message"
  * steps after "last user message", or why it can't be proved, so the timeline opens instead.
  * The store's user messages must be exactly the model's waypoints, in order: a staged revert, a
- * missing page or a message the model does not number all make them differ. A prompt queued while
- * the agent works is in the store too (2.6.6), and the terminal's navigation walks over it: one
- * the model knows as pending is left out of the comparison and counted as a step.
+ * missing page or a message the model does not number all make them differ. One case is known
+ * and allowed: a prompt sent while the agent works ("steer") is in the 2.6.6 store after the
+ * other user messages, and the terminal's navigation walks over it, so it counts as a step. A
+ * pending entry anywhere else, or a "queue" one, was never seen there and falls back.
  */
 export function planJump(model: Model, store: readonly StoreMessage[], target: MessageID): JumpPlan {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" }
   const waypoints: MessageID[] = []
-  const pending = new Set<string>()
+  const steer = new Set<string>()
   for (const item of model.items) {
     if (item.kind === "waypoint") waypoints.push(item.id)
-    else if (item.kind === "pending") pending.add(item.id)
+    else if (item.kind === "pending" && item.delivery === "steer") steer.add(item.id)
   }
   const storeUsers = store.filter((message) => typeof message === "object" && message !== null && message.type === "user")
-  const numbered = storeUsers.filter((message) => !pending.has(message.id))
+  // The waypoints first, in order, then only steer prompts.
+  const numbered = storeUsers.slice(0, waypoints.length)
   if (numbered.length !== waypoints.length || numbered.some((message, index) => message.id !== waypoints[index]))
     return { kind: "timeline", reason: "mismatch" }
+  if (storeUsers.slice(waypoints.length).some((message) => !steer.has(message.id))) return { kind: "timeline", reason: "mismatch" }
   const at = storeUsers.findIndex((message) => message.id === target)
   const entry = storeUsers[at]
   if (entry === undefined) return { kind: "timeline", reason: "mismatch" }

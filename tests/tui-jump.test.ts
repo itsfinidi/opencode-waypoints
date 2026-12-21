@@ -79,11 +79,12 @@ describe("planJump", () => {
     expect(planJump(m, store(list), id(2))).toEqual({ kind: "steps", steps: 2 })
   })
 
-  test("a queued prompt the store already lists is a step, not a mismatch", () => {
-    // Seen in the 2.6.6 terminal: a prompt queued while the agent works is in its store as a user
-    // message with its text, after the others, and the terminal's own navigation walks over it.
+  test("a steer prompt the store lists after the last waypoint is a step, not a mismatch", () => {
+    // Seen in the 2.6.6 terminal: a prompt sent while the agent works ("delivery": "steer") is in
+    // its store as a user message with its text, after the others, and the terminal's own
+    // navigation walks over it (dev/check-tui.mjs T11).
     const list = users(4)
-    const pending: PendingInput[] = [{ id: "msg_9001", delivery: "queue", text: "later" }, { id: "msg_9002", delivery: "steer", text: "now" }]
+    const pending: PendingInput[] = [{ id: "msg_9001", delivery: "steer", text: "later" }, { id: "msg_9002", delivery: "steer", text: "now" }]
     const m = model(list, pending)
     const one = [...store(list), { id: "msg_9001", type: "user", text: "later" }]
     expect(planJump(m, one, id(2))).toEqual({ kind: "steps", steps: 3 })
@@ -96,6 +97,23 @@ describe("planJump", () => {
     // A user message the model has neither as a waypoint nor as pending still proves nothing.
     expect(planJump(m, [...both, { id: "msg_9003", type: "user", text: "who" }], id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
     expect(planJump(model(list), one, id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
+  })
+
+  test("a pending entry the terminal was not seen to walk over falls back", () => {
+    const list = users(4)
+    // "queue": never seen in the terminal's store, so how its navigation treats it is not known.
+    const queued = model(list, [{ id: "msg_9001", delivery: "queue", text: "later" }])
+    expect(planJump(queued, [...store(list), { id: "msg_9001", type: "user", text: "later" }], id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
+    // A steer entry before a waypoint: not where the terminal was seen to put one.
+    const steer = model(list, [{ id: "msg_9001", delivery: "steer", text: "now" }])
+    const middle = [...store(list.slice(0, 3)), { id: "msg_9001", type: "user", text: "now" }, ...store(list.slice(3))]
+    expect(planJump(steer, middle, id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
+    // A steer entry after a queue entry: the queue one still decides.
+    const mixed = model(list, [{ id: "msg_9001", delivery: "queue", text: "later" }, { id: "msg_9002", delivery: "steer", text: "now" }])
+    const after = [...store(list), { id: "msg_9001", type: "user", text: "later" }, { id: "msg_9002", type: "user", text: "now" }]
+    expect(planJump(mixed, after, id(2))).toEqual({ kind: "timeline", reason: "mismatch" })
+    // A queue entry the store does not list yet changes nothing.
+    expect(planJump(mixed, [...store(list), { id: "msg_9002", type: "user", text: "now" }], id(2))).toEqual({ kind: "steps", steps: 3 })
   })
 
   test("unknown target", () => {

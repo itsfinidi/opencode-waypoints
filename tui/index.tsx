@@ -703,15 +703,16 @@ var hasText = (message) => typeof message.text === "string" && message.text.trim
 function planJump(model, store, target) {
   if (!model.waypoints.has(target)) return { kind: "timeline", reason: "unknown" };
   const waypoints = [];
-  const pending = /* @__PURE__ */ new Set();
+  const steer = /* @__PURE__ */ new Set();
   for (const item of model.items) {
     if (item.kind === "waypoint") waypoints.push(item.id);
-    else if (item.kind === "pending") pending.add(item.id);
+    else if (item.kind === "pending" && item.delivery === "steer") steer.add(item.id);
   }
   const storeUsers = store.filter((message) => typeof message === "object" && message !== null && message.type === "user");
-  const numbered = storeUsers.filter((message) => !pending.has(message.id));
+  const numbered = storeUsers.slice(0, waypoints.length);
   if (numbered.length !== waypoints.length || numbered.some((message, index) => message.id !== waypoints[index]))
     return { kind: "timeline", reason: "mismatch" };
+  if (storeUsers.slice(waypoints.length).some((message) => !steer.has(message.id))) return { kind: "timeline", reason: "mismatch" };
   const at = storeUsers.findIndex((message) => message.id === target);
   const entry = storeUsers[at];
   if (entry === void 0) return { kind: "timeline", reason: "mismatch" };
