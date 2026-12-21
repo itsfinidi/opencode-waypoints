@@ -29,8 +29,9 @@ opencode plugin add opencode-waypoints
 ```
 
 An npm entry moves to it with `opencode plugin update opencode-waypoints`.
-Remove a GitHub-tag entry or a local copy first: the command you used with
-`remove` instead of `add`, or its path in `opencode.json(c)`.
+Before installing from npm, remove a GitHub-tag entry or a local copy: the
+command you used with `remove` instead of `add`, or its path in
+`opencode.json(c)`.
 
 ### Compatibility
 

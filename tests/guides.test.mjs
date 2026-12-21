@@ -5,12 +5,10 @@ import { expect, test } from "vitest"
 import { messages } from "../src/i18n"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
-// Whether npm has the package's version. While it does not, the guides lead with the GitHub tag and
-// must not offer `opencode plugin add opencode-waypoints`, which would install the older version.
-// The pull request that follows the npm publication sets this to true and asks for that line again,
-// and in all ten guides also rewrites the plain text the version checks cannot see: the "coming
-// soon" note on npm and "npm still has 0.4.0" under the install command, and "this command keeps
-// 0.4.0 for now" and "To have 0.5.0 today" in the update section.
+// Whether npm has the package's version. True: the guides lead with `opencode plugin add
+// opencode-waypoints`. Set it to false on a release branch whose version reaches GitHub before npm;
+// then the guides lead with the GitHub tag and must not offer that line, which would install the
+// older version.
 const npmHasVersion = true
 // Guide → the interface dictionary its reader sees. OpenCode has no European Portuguese
 // interface, so that guide quotes the Brazilian labels.
