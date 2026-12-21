@@ -36,14 +36,17 @@ path that was added, removed or modified. The only exceptions are the paths in `
 (`profile.mjs`), each listed with its reason. They are what your running OpenCode rewrites
 by itself:
 - its databases and its log;
-- the shell output and git snapshots of your open sessions;
+- the shell output and git snapshots of your open sessions, and the temporary git index your
+  server writes and removes while it takes a snapshot;
 - the checkout these scripts run from, when it is one of OpenCode's session worktrees.
 
 A change to an ignored path is still printed as `ignored: <path> (…)`. The databases are
 ignored only when modified, and in `log/` only files that already existed: a new log file
 fails the check. In `snapshot/` a new file is accepted only inside a `snapshot/<hash>/`
 folder that was already there before the run (your server adds git objects to a project it
-already snapshots); a new `snapshot/<hash>/` folder, or any removal, fails the check.
+already snapshots); a new `snapshot/<hash>/` folder, or any other removal, fails the check.
+The one removal accepted there is the server's temporary git index: a file named
+`index.opencode-<time>-<pid>-<random>` directly in a `snapshot/<hash>/<hash>/` folder.
 
 This check can fail on the safe side: when your own OpenCode writes a new file during a run
 (a new log, the snapshot of a new project, `tool-output/`), or another of OpenCode's worktrees changes while a
