@@ -24,7 +24,7 @@
 > [!IMPORTANT]
 > **O Waypoints 0.5 precisa do OpenCode Desktop 2.6.1 ou posterior.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
 
-Um plugin não oficial para o OpenCode Desktop: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique à distância de um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. O OpenCode não tem interface em português europeu, por isso as imagens e os nomes citados neste guia são os da interface em português do Brasil.
+Um plugin não oficial para o OpenCode Desktop: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. As imagens e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/br/hero-dark.png">
@@ -96,7 +96,7 @@ Uma linha pontilhada para um novo dia, uma contínua para uma compactação.
 opencode plugin add github:itsfinidi/opencode-waypoints#v0.5.0
 ```
 
-Ative-o quando o OpenCode Desktop perguntar; não pede nenhuma permissão especial. **npm:** brevemente (o npm ainda tem a 0.4.0).
+Ative-o quando o OpenCode Desktop perguntar; não pede nenhuma permissão. **npm:** brevemente (a versão mais recente no npm ainda é a 0.4.0).
 
 <details>
 <summary><strong>Pasta local, ZIP ou à mão</strong></summary>
@@ -134,7 +134,7 @@ Ative-o quando o OpenCode Desktop perguntar; não pede nenhuma permissão especi
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores, e o Waypoints 0.5 não carrega no OpenCode Desktop 2.5.1. Aí, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
+O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores, e o Waypoints 0.5 não carrega no OpenCode Desktop 2.5.1. Nessa versão, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -146,9 +146,9 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.2.1
 <details>
 <summary><strong>Atualizar ou desinstalar</strong></summary>
 
-Uma entrada global adiciona o plugin a todas as janelas. Para desinstalar, substitua `add` por `remove` no comando que usou; numa cópia local, retire o caminho dela de `opencode.json(c)`.
+Uma só entrada global adiciona o plugin a todas as janelas. Para desinstalar, substitua `add` por `remove` no comando que usou; numa cópia local, retire o caminho dela de `opencode.json(c)`.
 
-Uma entrada do GitHub fica presa à sua etiqueta. Para a passar para uma versão mais recente, retire-a e adicione a nova etiqueta.
+Uma entrada do GitHub mantém-se na sua tag. Para a mudar para uma versão mais recente, retire-a e adicione a nova tag.
 
 Uma entrada npm mantém-se na versão que instalou até a atualizar. A versão 0.5.0 ainda não está no npm: por agora, este comando mantém a 0.4.0, e passa a entrada para a 0.5.0 quando esta for lá publicada.
 
@@ -195,15 +195,15 @@ Por baixo de cada resposta, **↑ #7 · 16:37** diz a qual das suas mensagens el
 
 #### Marcas
 
-Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito numa das suas mensagens e escolha uma linha como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para a retirar. Quando uma sessão tem marcas, um quadrado **★** no fundo da faixa mostra apenas as mensagens marcadas; volte a clicar nele para as ver todas.
+Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito numa das suas mensagens e escolha uma opção como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para a retirar. Quando uma sessão tem marcas, um quadrado **★** na parte de baixo da faixa mostra apenas as mensagens marcadas; volte a clicar nele para as ver todas.
 
-As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop guarda-as neste computador para todas as suas janelas, e não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para as versões seguintes.
+As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop guarda-as neste computador para todas as janelas, e não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para as versões seguintes.
 
 #### Usar de novo
 
-O menu de um quadrado e o das suas mensagens na conversa têm também **Usar de novo**. Põe o texto dessa mensagem na caixa onde escreve, onde está o cursor, e passa-lhe o teclado, para que o possa alterar antes de o enviar. Se o que já tinha escrito não terminar num espaço ou numa mudança de linha, o texto entra numa linha nova. O Waypoints nunca envia nada e nunca substitui nem apaga o que já tinha escrito. Os anexos não são copiados; numa mensagem que os tinha, a linha diz **Usar de novo (sem anexos)**. Num comando, recebe o que escreveu. Se a mensagem não puder ser lida, um aviso breve di-lo.
+O menu de um quadrado e o das suas mensagens na conversa têm também **Usar de novo**. Põe o texto dessa mensagem na caixa onde escreve, onde está o cursor, e leva o teclado para lá, para que o possa alterar antes de o enviar. Se o que já tinha escrito não terminar num espaço ou numa mudança de linha, o texto entra numa linha nova. O Waypoints nunca envia nada e nunca substitui nem apaga o que já tinha escrito. Os anexos não são copiados; numa mensagem que os tinha, a opção diz **Usar de novo (sem anexos)**. Num comando, recebe o que escreveu. Se a mensagem não puder ser lida, um aviso breve di-lo.
 
-Só funciona na sessão que está a ver: no menu de um quadrado, a linha fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo: o menu dela na conversa não tem essa linha e, no menu do seu quadrado, a linha fica desativada. Com as Configurações abertas, a linha no menu de um quadrado não faz nada; feche-as primeiro.
+Só funciona na sessão que está a ver: no menu de um quadrado, a opção fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo: o menu dela na conversa não tem essa opção e, no menu do seu quadrado, a opção fica desativada. Com as Configurações abertas, a opção no menu de um quadrado não faz nada; feche-as primeiro.
 
 #### Compactação
 
@@ -247,11 +247,11 @@ Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 <details>
 <summary><strong>Compatibilidade, limites e o que foi verificado</strong></summary>
 
-Verificado em Linux com um perfil descartável e sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção da própria aplicação executaram um conjunto de verificações dentro da aplicação real, primeiro com o OpenCode Desktop 2.6.1 e depois novamente com o 2.6.4 e o 2.6.6; as verificações desta versão correram com o 2.6.6. Abrangem a faixa ao lado do painel lateral e das Configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas a partir dos dois menus e depois de um reinício, o filtro **★**, **↑ #7** por baixo das respostas com a hora da mensagem a que respondem (hoje e, noutro dia, a data, em inglês e em espanhol), **Usar de novo** a partir dos dois menus (o que já estava escrito fica, o texto entra numa linha própria, nada é enviado, e a linha de uma mensagem com um anexo), **Usar de novo** com as Configurações abertas, a compactação, desfazer e voltar a enviar, mensagens em fila de espera, uma mensagem só com um anexo, sessões de subagentes, dois dias numa sessão, mudar de sessão depressa, os dois interruptores, os quatro comandos, todos listados na paleta de comandos e um deles escolhido a partir dela, os temas claro e escuro, o deslocamento fluido em sessões de 230 e 3000 mensagens, instalar o pacote a partir de um registo npm local descartável com a sua janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comandos, também se experimentaram `opencode plugin update` e `opencode plugin remove` com esse registo. Os gestos foram simulados, não a mão de uma pessoa. Para tudo o resto, testes automáticos simulam a aplicação.
+Verificado em Linux com um perfil descartável e sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção da própria aplicação executaram um conjunto de verificações dentro da aplicação real, primeiro com o OpenCode Desktop 2.6.1 e depois novamente com o 2.6.4 e o 2.6.6; as verificações desta versão correram com o 2.6.6. Abrangem a faixa ao lado do painel lateral e das Configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas a partir dos dois menus e depois de um reinício, o filtro **★**, **↑ #7** por baixo das respostas com a hora da mensagem a que respondem (hoje e, noutro dia, a data, em inglês e em espanhol), **Usar de novo** a partir dos dois menus (o que já estava escrito fica, o texto entra numa linha própria, nada é enviado, e a opção de uma mensagem com um anexo), **Usar de novo** com as Configurações abertas, a compactação, desfazer e voltar a enviar, mensagens em fila de espera, uma mensagem só com um anexo, sessões de subagentes, dois dias numa sessão, mudar de sessão depressa, os dois interruptores, os quatro comandos, todos listados na paleta de comandos e um deles escolhido a partir dela, os temas claro e escuro, o deslocamento fluido em sessões de 230 e 3000 mensagens, instalar o pacote a partir de um registo npm local descartável com a sua janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comandos, também se experimentaram `opencode plugin update` e `opencode plugin remove` com esse registo. Os gestos foram simulados, não a mão de uma pessoa. Para tudo o resto, testes automáticos simulam a aplicação.
 
 Não verificado: o uso diário num perfil real, sessões respondidas por um modelo real, Windows, macOS, vários servidores, idiomas escritos da direita para a esquerda, sessões bifurcadas, a instalação a partir do GitHub, a aplicação a executar uma cópia atualizada, e temas que não sejam o claro e o escuro da própria aplicação. Em Windows e macOS só correm os testes automáticos.
 
-A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints lê as mensagens através da API do próprio servidor, que não faz parte dela. Depois de uma atualização do OpenCode, uma parte pode deixar de funcionar: essa parte oculta-se, o resto continua a funcionar e **Waypoints: diagnóstico** indica qual. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma da aplicação; como o OpenCode não tem português europeu, este guia cita a interface em português do Brasil. Os guias que não estão em inglês, como este, foram traduzidos sem revisão de um falante nativo; as correções são bem-vindas.
+A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints lê as mensagens através da API do próprio servidor, que não faz parte dela. Depois de uma atualização do OpenCode, uma parte pode deixar de funcionar: essa parte oculta-se, o resto continua a funcionar e **Waypoints: diagnóstico** indica qual. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma da aplicação. Os guias que não estão em inglês, como este, foram traduzidos sem revisão de um falante nativo; as correções são bem-vindas.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
 
