@@ -217,7 +217,7 @@ function terminal(c) {
       return current
     },
     /** Starts the terminal in `session` (a key of c.sessions), stopping the one before. */
-    async open(session, { cols = SIZE.cols, rows = SIZE.rows, env = {}, ready = /Waypoints · \d+/, fresh = false } = {}) {
+    async open(session, { cols = SIZE.cols, rows = SIZE.rows, env = {}, ready = /Waypoints · \d+/, fresh = false, settle = true } = {}) {
       const key = JSON.stringify({ session, cols, rows, env })
       if (!fresh && current?.key === key && (await driver.call("alive")).alive) return
       await term.stop()
@@ -232,7 +232,8 @@ function terminal(c) {
           throw new Error(`the terminal did not show ${ready} within 60 s`)
         }
       }
-      await term.settle()
+      // `settle: false` returns as soon as `ready` shows, for what must happen right at start (W2).
+      if (settle) await term.settle()
     },
     async stop() {
       if (current === null) return
@@ -317,8 +318,8 @@ const expect = (condition, message) => {
 const hex = (color) => String(color ?? "").replace(/^#/, "").toLowerCase()
 
 /** Clicks square `number` and returns the seconds until `landed` shows (null when it never does). */
-async function clickSquare(c, number, landed, { button = 0, timeout = 5000 } = {}) {
-  const screen = await c.term.screen()
+async function clickSquare(c, number, landed, { button = 0, timeout = 5000, settle = true } = {}) {
+  const screen = await c.term.screen({ settle })
   const cell = screen.cell(number)
   expect(cell, `square ${number} is not on screen`)
   const started = Date.now()
@@ -492,8 +493,11 @@ const STEPS = [
       screen = await c.term.screen()
       expect(screen.cell(1) && screen.cell(230), "★ off did not bring every square back")
       // W2: a mark set as soon as the terminal starts must not wipe the marks saved before.
-      await c.term.open("long", { fresh: true, ready: /\[\s*5\]/ })
-      await clickSquare(c, 5, null, { button: 2 })
+      // No settling: the right click goes out as soon as [ 5] is drawn.
+      const started = Date.now()
+      await c.term.open("long", { fresh: true, ready: /\[\s*5\]/, settle: false })
+      await clickSquare(c, 5, null, { button: 2, settle: false })
+      const clickedAfter = (Date.now() - started) / 1000
       await chooseMark(c, 5, "blue")
       await c.term.open("long", { fresh: true })
       screen = await c.term.screen()
@@ -505,7 +509,7 @@ const STEPS = [
       const book = stored?.sessions?.[`local/${c.sessions.long}`] ?? {}
       expect(two === green && five === blue, `W2: after a restart square 2 is ${two}, square 5 is ${five}`)
       expect(Object.values(book).sort().join(",") === "blue,green", `W2: on disk ${JSON.stringify(Object.values(book))}`)
-      return { status: "PASS", detail: `right click → Green: 2 is ${green}; /wp-mark 2 opens the same dialog; green after a restart; ★ shows only 2; W2: 5 marked Blue at start, both kept after a restart (on disk: ${Object.values(book).sort().join(", ")})` }
+      return { status: "PASS", detail: `right click → Green: 2 is ${green}; /wp-mark 2 opens the same dialog; green after a restart; ★ shows only 2; W2: right click on 5 ${clickedAfter.toFixed(2)} s after the terminal started (as soon as [ 5] was drawn, no settling), Blue, both kept after a restart (on disk: ${Object.values(book).sort().join(", ")})` }
     },
   },
   {
@@ -614,16 +618,37 @@ const STEPS = [
         const took = await slashJump(c, 3, atTop("pending 3"))
         await c.term.dump("t11-wp-3", "T11: /wp 3 while 7 waits")
         expect(took !== null, "/wp 3 did not land on pending 3")
-        detail = `"${grid.header.text}", squares ${grid.cells.map((cell) => cell.label).join(" ")}; pending fg ${dot.fg} vs ${one.fg}; /wp 3 in ${took.toFixed(2)} s`
+        detail = `steer: "${grid.header.text}", squares ${grid.cells.map((cell) => cell.label).join(" ")}; pending fg ${dot.fg} vs ${one.fg}; /wp 3 in ${took.toFixed(2)} s`
+        // A "queue" prompt is in the terminal's store too, but drawn under the transcript ("1 queued
+        // · …"), and its navigation does not walk over it: the jump must open Jump to message, never
+        // land on a wrong message.
+        await c.term.wait(/┃ {1,3}pending 7/, 5000)
+        await c.api.post(`/api/session/${id}/prompt`, { text: "pending 8", delivery: "queue" })
+        const shown = await c.term.wait(/queued · pending 8/, 10_000)
+        expect(shown !== null, "the queue prompt 8 is not shown as queued")
+        await c.term.settle()
+        await c.term.type("/wp 3")
+        await c.term.settle(0.4, 3)
+        await c.term.key.enter()
+        // Read without settling: the agent's spinner keeps the screen moving past the toast's life.
+        const timeline = await c.term.wait(/Search timeline/, 5000)
+        const refused = c.texts.en["tui.jump.timeline"].replace("{{number}}", "3").slice(0, 40)
+        const toasted = await c.term.wait(refused, 5000)
+        await c.term.dump("t11-queue-wp-3", "T11: /wp 3 with the queue prompt 8")
+        expect(timeline !== null, "with a queue prompt /wp 3 did not open Jump to message")
+        expect(toasted !== null, "with a queue prompt /wp 3 gave no toast naming Jump to message")
+        await c.term.key.esc()
+        await c.term.settle()
+        detail += `; queue: 8 shown as "1 queued · pending 8", /wp 3 opened Jump to message with the toast`
       } finally {
         await fetch(`${c.mockBase}/release`, { method: "POST" }).catch(() => {})
         await c.api.post(`/api/experimental/session/${id}/wait`).catch(() => {})
       }
-      // Only the check's own two prompts were sent: "/wp 3" ran as a command, it was not sent.
+      // Only the check's own three prompts were sent: "/wp 3" ran as a command, it was not sent.
       await c.api.post(`/api/experimental/session/${id}/wait`)
       const sent = (await c.api.messages(id)).filter((message) => message.type === "user").map((message) => JSON.stringify(message).match(/pending \d+|\/wp[^"]*/)?.[0])
-      expect(sent.join(",") === "pending 1,pending 2,pending 3,pending 4,pending 5,pending 6,pending 7", `the session's messages are ${sent.join(",")}`)
-      return { status: "PASS", detail: `${detail}; afterwards the session has exactly pending 1–7` }
+      expect(sent.join(",") === "pending 1,pending 2,pending 3,pending 4,pending 5,pending 6,pending 7,pending 8", `the session's messages are ${sent.join(",")}`)
+      return { status: "PASS", detail: `${detail}; afterwards the session has exactly pending 1–8` }
     },
   },
   {
@@ -743,10 +768,13 @@ async function sidebarScroll(c) {
     await c.term.resize(SIZE.cols, rows)
     await c.term.settle(0.5, 10)
     const seen = []
+    const states = {}
     const look = async (what) => {
       const screen = await c.term.screen()
       const grid = screen.grid()
-      seen.push(`${what} ${grid ? `header row ${grid.header.y}, ${grid.lines.length} rows/${grid.cells.length} squares` : "no header"}`)
+      const state = grid ? `header row ${grid.header.y}, ${grid.lines.length} rows/${grid.cells.length} squares` : "no header"
+      states[what] = state
+      seen.push(`${what} ${state}`)
       return screen
     }
     const screen = await look("start")
@@ -762,6 +790,10 @@ async function sidebarScroll(c) {
     await c.term.wheel(x, y, "up", 12)
     await look("up×12")
     out.push(`160×${rows}: ${seen.join(", ")}`)
+    // Bounded: once scrolled, more scrolling changes nothing; at 160×16 the grid fits and never goes.
+    const scrolled = [states["down×3"], states["down×6"], states["down×9"]]
+    expect(scrolled.every((state) => state === scrolled[0]), `M28 at 160×${rows}: the grid changed while scrolling: ${seen.join(", ")}`)
+    if (rows === 16) expect(Object.values(states).every((state) => state === states.start && state !== "no header"), `M28 at 160×16: ${seen.join(", ")}`)
   }
   await c.term.resize(SIZE.cols, SIZE.rows)
   await c.term.settle(0.5, 10)
