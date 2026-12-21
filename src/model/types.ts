@@ -45,6 +45,9 @@ export type Item =
   | { kind: "pending"; id: MessageID; delivery: "steer" | "queue"; preview: string }
   | { kind: "compaction"; id: MessageID; created: number; status: "running" | "completed"; reason: "auto" | "manual" }
 
+/** A numbered message of the user. */
+export type Waypoint = Extract<Item, { kind: "waypoint" }>
+
 export interface Model {
   /** Waypoints with compaction marks between them, then pending prompts. */
   readonly items: readonly Item[]
@@ -52,4 +55,6 @@ export interface Model {
   readonly count: number
   /** The number of each waypoint, by message id. */
   readonly numbers: ReadonlyMap<MessageID, number>
+  /** Each waypoint, by message id: the same items `items` has. */
+  readonly waypoints: ReadonlyMap<MessageID, Waypoint>
 }

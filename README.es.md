@@ -26,7 +26,7 @@
 > [!WARNING]
 > **Waypoints 0.4 necesita OpenCode Desktop 2.6.1 o posterior.** OpenCode Desktop 2.6 ya no carga Waypoints 0.2.1 ni las versiones anteriores. Si sigues en OpenCode Desktop 2.5.1, quédate en Waypoints 0.2.1: la última parte de la instalación, más abajo, explica cómo.
 
-¿Una sesión larga y lo que pediste hace una hora queda muy arriba? Este plugin no oficial para OpenCode Desktop añade una columna de cuadrados numerados en el borde derecho de la ventana, uno por cada mensaje que enviaste. Pulsa un cuadrado y la conversación salta a ese mensaje. Bajo cada respuesta, **↑ #7** da el número del mensaje al que contesta, así «el 7» significa lo mismo en los dos sitios. Waypoints solo lee tu sesión: nunca envía, rebobina ni borra nada.
+¿Una sesión larga y lo que pediste hace una hora queda muy arriba? Este plugin no oficial para OpenCode Desktop añade una columna de cuadrados numerados en el borde derecho de la ventana, uno por cada mensaje que enviaste. Pulsa un cuadrado y la conversación salta a ese mensaje. Bajo cada respuesta, **↑ #7 · 16:37** da el número del mensaje al que contesta y la hora a la que lo enviaste, así «el 7» significa lo mismo en los dos sitios. Waypoints solo lee tu sesión: nunca envía, rebobina ni borra nada. Si se lo pides, también puede volver a poner uno de tus mensajes en el cuadro donde escribes.
 
 ![Una sesión de ejemplo con el tema oscuro y la tira de cuadrados numerados en el borde derecho de la ventana: el cuadrado ↩ arriba, tres cuadrados marcados, unos puntos suspensivos en lugar de dos mensajes, el cuadrado ★ y ↑ #4 bajo una respuesta](docs/screenshots/es.png)
 
@@ -112,13 +112,15 @@ Abre una sesión en la que hayas enviado al menos dos mensajes. La tira es una c
 
 El número es la posición del mensaje entre los tuyos en esa sesión, empezando en 1. No cambia cuando se carga historial más antiguo ni cuando se compacta el contexto. Si rebobinas y envías otra cosa, los mensajes rebobinados se borran y sus números se vuelven a usar.
 
-Bajo cada respuesta, **↑ #7** dice a cuál de tus mensajes contesta. Haz clic derecho en uno de tus mensajes y su menú muestra su número, **Mensaje #7**. Un mensaje que solo lleva adjuntos cuenta. Uno que sigue esperando en la cola no: se muestra como un cuadrado atenuado sin número hasta que se entrega.
+Bajo cada respuesta, **↑ #7 · 16:37** dice a cuál de tus mensajes contesta y a qué hora lo enviaste; otro día muestra también la fecha, y otro año, el año. Haz clic derecho en uno de tus mensajes y su menú muestra su número, **Mensaje #7**. Un mensaje que solo lleva adjuntos cuenta. Uno que sigue esperando en la cola no: se muestra como un cuadrado atenuado sin número hasta que se entrega.
 
 ### Marcas
 
 Haz clic derecho en un cuadrado y elige uno de los cinco colores en **Marcar**. En la conversación, haz clic derecho en uno de tus mensajes y elige una fila como **Marcar en rojo**. El cuadrado toma ese color. Elige **Quitar marca** en cualquiera de los dos menús para borrarla. Cuando una sesión tiene marcas, un cuadrado **★** al final de la tira muestra solo los mensajes marcados; púlsalo otra vez para verlos todos.
 
 Las marcas se guardan por sesión y siguen al mensaje, no a su número. OpenCode Desktop las almacena en este equipo para todas sus ventanas, y no se copian a una sesión bifurcada. Las marcas hechas con Waypoints 0.2 no pasan a la 0.4.
+
+El menú de un cuadrado y el de tus mensajes en la conversación tienen también **Volver a usar**: pone el texto de ese mensaje donde está el cursor en el cuadro donde escribes y lleva allí el teclado, para que lo cambies antes de enviarlo. Nunca envía nada ni borra lo que tenías escrito. Los adjuntos no se copian; si el mensaje los tenía, la fila dice **Volver a usar (sin adjuntos)**. Si era un comando, recibes lo que tecleaste. Solo funciona en la sesión que estás viendo: en el menú de un cuadrado la fila aparece desactivada cuando no se puede usar. Un mensaje que solo lleva adjuntos no tiene texto que volver a usar. Si el mensaje no se puede leer, un aviso breve lo dice.
 
 ### Compactación
 
@@ -133,7 +135,7 @@ Una línea punteada entre dos cuadrados indica dónde empieza un día nuevo, seg
 Abre **Ajustes › Waypoints**: **Ctrl+,** abre los ajustes en Linux (en OpenCode Desktop 2.6.1 también el engranaje de la barra superior de la ventana), y **Waypoints** es una página de su columna izquierda. Tiene dos interruptores:
 
 - **Mostrar la tira de mensajes**
-- **Mostrar el número en cada mensaje** enciende y apaga **↑ #7** bajo las respuestas.
+- **Mostrar el número en cada mensaje** enciende y apaga **↑ #7 · 16:37** bajo las respuestas.
 
 En la paleta de comandos (**Ctrl+K** en Linux):
 

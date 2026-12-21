@@ -202,7 +202,8 @@ async function messageMenu(c, messageKey) {
   return menu
 }
 
-const markRows = (menu) => menu.rows.filter((row) => /^popup-item-plugin-msg:opencode-waypoints\./.test(row.key ?? ""))
+/** Waypoints' colour rows in the app's message menu ("Mark <colour>", "Remove mark"), not "Use again". */
+const markRows = (menu) => menu.rows.filter((row) => /^popup-item-plugin-msg:opencode-waypoints\.(mark\.|unmark$)/.test(row.key ?? ""))
 
 /**
  * Waypoints' marks as the app stored them: `state` (name `plugin.opencode-waypoints`, key
@@ -229,6 +230,54 @@ finally:
 /** Types `text` with the virtual keyboard (X keysyms of ASCII letters are their codes). */
 async function type(c, text) {
   for (const char of text) await c.tool("input.py", "key", char.charCodeAt(0).toString(16))
+}
+
+/** A text with every character past ASCII but the arrow spelled out: "4:37\u{202F}PM" shows its narrow space. */
+const visible = (text) => JSON.stringify(String(text ?? "")).replace(/[^\x20-\x7e↑·]/gu, (char) => `\\u{${char.codePointAt(0).toString(16).toUpperCase()}}`)
+
+/**
+ * The footers under the replies of `sessionId` on screen, each with the time the app itself gives
+ * for its question (the helper's I18n.Date, worked out apart from Waypoints) and the text expected.
+ */
+async function footersWithTimes(c, sessionId) {
+  const [numbers, all] = await Promise.all([list(c, sessionId), elements(c)])
+  const footers = readFooters(all).filter((f) => f.sessionId === sessionId)
+  const out = []
+  for (const f of footers) {
+    const question = numbers.answerOf.get(f.messageId)
+    const created = numbers.all.find((m) => m.id === numbers.users[(question ?? 0) - 1])?.time?.created
+    const time = typeof created === "number" ? await c.helper.order("timeText", { ms: created }) : undefined
+    out.push({ ...f, question, style: time?.style, expected: time ? `↑ #${question} · ${time.text}` : undefined })
+  }
+  return out
+}
+
+/** The routed session's composer: its text, whether the screen has one and whether it holds the keyboard. */
+const composer = (c) => c.helper.order("composer")
+
+/** A session of two sample questions for "Use again": the first with an attachment and text, the second text only. */
+async function reuseSession(c) {
+  if (c.reuse) return c.reuse
+  const sandbox = join(c.profile.root, "work", "sandbox")
+  const id = (await c.api.post("/api/session", { title: "waypoints · use again", location: { directory: sandbox } })).id
+  const uri = `data:text/plain;base64,${Buffer.from("a sample note\n").toString("base64")}`
+  const texts = ["Sample question with a note", "Sample question to use again"]
+  await c.api.post(`/api/session/${id}/prompt`, { text: texts[0], files: [{ uri, name: "note.txt" }] })
+  await c.api.post(`/api/experimental/session/${id}/wait`)
+  await c.api.post(`/api/session/${id}/prompt`, { text: texts[1] })
+  await c.api.post(`/api/experimental/session/${id}/wait`)
+  c.reuse = { id, texts }
+  return c.reuse
+}
+
+/** Waits until the composer holds `text` (inserted by "Use again"); resolves with the composer, or the last one seen. */
+async function composerWith(c, text, timeout = 6000) {
+  let last
+  const found = await until(async () => {
+    last = await composer(c)
+    return last.text.includes(text) ? last : null
+  }, timeout)
+  return found ?? last
 }
 
 // ---- The steps.
@@ -865,7 +914,7 @@ export const STEPS = [
         await checkPreview(c, before, first, "1 attachment", "ok")
         await checkPreview(c, before, second, "second message, with text", "ok")
         const menu = await until(async () => readMenu(await elements(c)), 4000)
-        expect(menu?.rows.some((row) => row.key === "popup-item-number" && row.label === "Message #2"), "right-click missed square 2")
+        expect(menu?.rows.some((row) => row.key === "popup-item-number" && row.label === "Message #2"), `right-click missed square 2 (menu: ${menu ? menu.rows.map((row) => `${row.key} "${row.label}"`).join(", ") || "no rows" : "none"})`)
         expect(await until(async () => !headers(await elements(c)).length, 2000), "preview stayed open over the menu")
       } finally {
         await hovering
@@ -943,6 +992,163 @@ export const STEPS = [
       expect(dated.length, `gaps: ${gaps.map((e) => JSON.stringify(e.help)).join("; ")}`)
       const g = dated[0]
       return pass(`gap ${g.from}–${g.to}: "${g.help}"; draws ${g.dotted} dotted-line dots and ${g.bars} compaction bar(s)`)
+    },
+  },
+  {
+    id: "T1",
+    title: "the footer under a reply gives its question's time: the time today, day and time another day",
+    run: async (c) => {
+      // The days session: 1–15 the day before (the time zone's midnight fell between 15 and 16), 16–30 today.
+      const sid = c.sessions.days
+      await open(c, sid)
+      await c.helper.order("scroll", { sessionId: sid, messageId: (await list(c, sid)).users.at(-1) })
+      await sleep(1500)
+      const wrong = (footers) => footers.filter((f) => f.number !== f.question || f.text !== f.expected)
+      const today = await until(async () => {
+        const footers = (await footersWithTimes(c, sid)).filter((f) => f.question >= 16)
+        return footers.length && !wrong(footers).length ? footers : null
+      }, 6000)
+      await shot(c, "t1-footer-today")
+      const seenToday = today || (await footersWithTimes(c, sid)).filter((f) => f.question >= 16)
+      expect(today, `footers of today: ${seenToday.map((f) => `${visible(f.text)} (expected ${visible(f.expected)}, ${f.style})`).join("; ") || "none"}`)
+      expect(today.every((f) => f.style === "time"), `a question of today is not "time": ${today.map((f) => f.style)}`)
+      // Back to the day before: 15 and its reply.
+      const s = await bring(c, 15)
+      await c.app.ins.action(square(s, 15).key, "click")
+      await settled(c, sid)
+      const before = await until(async () => {
+        const footers = (await footersWithTimes(c, sid)).filter((f) => f.question <= 15)
+        return footers.length && !wrong(footers).length ? footers : null
+      }, 6000)
+      await shot(c, "t1-footer-day-before")
+      const seenBefore = before || (await footersWithTimes(c, sid)).filter((f) => f.question <= 15)
+      expect(before, `footers of the day before: ${seenBefore.map((f) => `${visible(f.text)} (expected ${visible(f.expected)}, ${f.style})`).join("; ") || "none"}`)
+      expect(before.every((f) => f.style !== "time"), `a question of the day before shows only the time: ${before.map((f) => f.text)}`)
+      // Leave the conversation at its end again: the app remembers where a session was read, and R19 opens it there.
+      await c.helper.order("scroll", { sessionId: sid, messageId: (await list(c, sid)).users.at(-1) })
+      await settled(c, sid)
+      const last = today.at(-1)
+      c.t1 = { en: last.text }
+      return pass(`today: ${today.map((f) => visible(f.text)).join(", ")}; the day before: ${before.map((f) => visible(f.text)).join(", ")}; each the app's own I18n.Date of its question (TZ ${c.tz})`)
+    },
+  },
+  {
+    id: "U1",
+    title: "Use again from the app's message menu: the draft stays, the text goes in on a line of its own, nothing is sent",
+    run: async (c) => {
+      const { id, texts } = await reuseSession(c)
+      await open(c, id)
+      await sleep(1500)
+      const numbers = await list(c, id)
+      expect(numbers.users.length === 2, `${numbers.users.length} questions in the sample session`)
+      // What the server answers for the message, and for one that does not exist (as a rewound one).
+      const real = await c.helper.order("get", { path: `/api/session/${id}/message/${numbers.users[1]}` })
+      const missingID = `${numbers.users[1].slice(0, -6)}zzzzzz`
+      const missing = await c.helper.order("get", { path: `/api/session/${id}/message/${missingID}` })
+      c.u1 = { real, missing }
+      const draft = await c.helper.order("draft", { text: "Sample draft" })
+      expect(draft === "Sample draft", `the draft reads ${visible(draft)}`)
+      const sent = (await c.api.messages(id)).length
+      // The question with a note: its row says the note stays behind.
+      let menu = await messageMenu(c, `u-${numbers.users[0]}`)
+      const filesRows = menu.rows.filter((row) => /opencode-waypoints\.reuse(\.files)?$/.test(row.key ?? ""))
+      await shot(c, "u1-message-menu-note")
+      await escape(c)
+      await sleep(400)
+      expect(filesRows.length === 1 && /reuse\.files$/.test(filesRows[0].key) && filesRows[0].label === "Use again (without attachments)" && !filesRows[0].disabled, `rows on the question with a note: ${JSON.stringify(filesRows)}`)
+      // The text-only question: "Use again".
+      menu = await messageMenu(c, `u-${numbers.users[1]}`)
+      const rows = menu.rows.filter((row) => /opencode-waypoints\.reuse(\.files)?$/.test(row.key ?? ""))
+      await shot(c, "u1-message-menu")
+      if (!(rows.length === 1 && /\.reuse$/.test(rows[0].key) && rows[0].label === "Use again" && !rows[0].disabled)) {
+        await escape(c)
+        throw new Error(`rows on the text-only question: ${JSON.stringify(rows)}`)
+      }
+      await c.app.ins.action(rows[0].key, "click")
+      const after = await composerWith(c, texts[1])
+      await sleep(2000)
+      const count = (await c.api.messages(id)).length
+      await shot(c, "u1-composer")
+      expect(after.text === `Sample draft\n${texts[1]}`, `the composer reads ${visible(after.text)}, not the draft, a line break and the text`)
+      expect(count === sent, `${count - sent} messages more in the session: something was sent`)
+      await c.helper.order("draft", { text: "" })
+      return pass(
+        `note row "${filesRows[0].label}"; "${rows[0].label}" turned the draft "Sample draft" into ${visible(after.text)} (composer focused: ${after.focused}); ${count} messages before and after; ` +
+          `GET of the message ok=${real.ok} status=${real.status}; GET of a message that does not exist ok=${missing.ok} status=${missing.status} error ${JSON.stringify(missing.error)}`,
+      )
+    },
+  },
+  {
+    id: "U2",
+    title: "Use again from a square's menu; with Settings open picking it inserts nothing and breaks nothing",
+    run: async (c) => {
+      const { id, texts } = await reuseSession(c)
+      await open(c, id)
+      await sleep(1000)
+      // Does Text() show InsertText at once (same task) on the conversation? Waypoints relies on it.
+      await c.helper.order("draft", { text: "" })
+      const probe = await c.helper.order("insertProbe", { text: "Sample probe" })
+      c.u2 = { probe }
+      const draft = await c.helper.order("draft", { text: "Sample draft" })
+      expect(draft === "Sample draft", `the draft reads ${visible(draft)}`)
+      const sent = (await c.api.messages(id)).length
+      const squareMenu = async (number) => {
+        const s = await strip(c)
+        const target = square(s, number)
+        expect(target, `square ${number} not shown: ${describeStrip(s)}`)
+        await c.app.ins.action(target.key, "contextMenu")
+        const menu = await until(async () => readMenu(await elements(c)), 5000)
+        expect(menu, `the menu of square ${number} did not open`)
+        return menu.rows.find((row) => row.key === "popup-item-reuse")
+      }
+      const noteRow = await squareMenu(1)
+      await escape(c)
+      await sleep(400)
+      expect(noteRow?.label === "Use again (without attachments)" && !noteRow.disabled, `square 1 (with a note): ${JSON.stringify(noteRow)}`)
+      const row = await squareMenu(2)
+      await shot(c, "u2-square-menu")
+      if (!(row?.label === "Use again" && !row.disabled)) {
+        await escape(c)
+        throw new Error(`square 2: ${JSON.stringify(row)}`)
+      }
+      await c.app.ins.action("popup-item-reuse", "click")
+      const after = await composerWith(c, texts[1])
+      await sleep(2000)
+      const count = (await c.api.messages(id)).length
+      await shot(c, "u2-composer")
+      expect(after.text === `Sample draft\n${texts[1]}`, `the composer reads ${visible(after.text)}, not the draft, a line break and the text`)
+      expect(count === sent, `${count - sent} messages more in the session: something was sent`)
+      await c.helper.order("draft", { text: "" })
+      // Settings: the app keeps the session's composer "active" under it, so the row is offered as
+      // the app decides; the plugin cannot see Settings. Picking it must insert nothing and break nothing.
+      const settings = await openSettings(c)
+      expect(settings, "Settings did not open")
+      const inSettings = await composer(c)
+      c.u2.settingsProbe = await c.helper.order("insertProbe", { text: "Sample probe" })
+      let offered
+      let inside
+      try {
+        offered = await squareMenu(2)
+        await shot(c, "u2-square-menu-settings")
+        if (offered && !offered.disabled) {
+          await c.app.ins.action("popup-item-reuse", "click")
+          await sleep(2500)
+          inside = await composer(c)
+        } else await escape(c)
+        await sleep(400)
+      } finally {
+        if ((await elements(c)).some((each) => each.key === "settings-page")) await escape(c)
+        await sleep(1200)
+      }
+      const closed = await composer(c)
+      const problems = await c.helper.order("console", { plugin: "opencode-waypoints" })
+      const noisy = problems.filter((line) => line.level !== "log" && line.level !== "info" && line.level !== "debug")
+      const probed = (p) => `same task ${visible(p.same)}, a frame later ${visible(p.frame)}`
+      const settingsNote = `in Settings (composer active ${inSettings.active}, routed ${inSettings.routed === id ? "this session" : inSettings.routed}) the row is "${offered?.label}" ${offered?.disabled ? "disabled" : "enabled"}${inside ? `; picked, the composer reads ${visible(inside.text)}` : ""}; after Settings closed it reads ${visible(closed.text)}; InsertText then Text(): conversation ${probed(c.u2.probe)}, Settings ${probed(c.u2.settingsProbe)}`
+      expect(offered?.label === "Use again", `no Use again row in Settings: ${JSON.stringify(offered)}`)
+      expect(closed.text === "" && (!inside || inside.text === ""), `something was inserted from Settings: ${settingsNote}`)
+      expect(!noisy.length, `console: ${noisy.map((line) => `${line.level}: ${line.message}`).join(" | ")}`)
+      return pass(`square 1 "${noteRow.label}"; square 2 "${row.label}" turned the draft into ${visible(after.text)} (focused: ${after.focused}); ${count} messages before and after; ${settingsNote}`)
     },
   },
   {
@@ -1252,6 +1458,42 @@ export const STEPS = [
       await shot(c, "r18-settings-es")
       await escape(c)
       return pass(`"${settingsLabel}" › left column "${c.r18es.before}" / [${tab.label}] / "${c.r18es.after}"; first line of the page: ${heading.join(" | ")}; switches: ${switches.join(" | ")}`)
+    },
+  },
+  {
+    id: "T1es",
+    title: "the footer's time in Spanish, and the Use again rows",
+    run: async (c) => {
+      // R18es left the app in Spanish.
+      const sid = c.sessions.days
+      await open(c, sid)
+      await c.helper.order("scroll", { sessionId: sid, messageId: (await list(c, sid)).users.at(-1) })
+      await sleep(1500)
+      const today = await until(async () => {
+        const footers = (await footersWithTimes(c, sid)).filter((f) => f.question >= 16)
+        return footers.length && footers.every((f) => f.number === f.question && f.text === f.expected && f.style === "time") ? footers : null
+      }, 6000)
+      await shot(c, "t1-footer-today-es")
+      const seen = today || (await footersWithTimes(c, sid)).filter((f) => f.question >= 16)
+      expect(today, `footers of today: ${seen.map((f) => `${visible(f.text)} (expected ${visible(f.expected)}, ${f.style})`).join("; ") || "none"}`)
+      c.t1 = { ...c.t1, es: today.at(-1).text }
+      const times = `today: ${today.map((f) => visible(f.text)).join(", ")}`
+      // The rows of "Use again" as Spanish shows them, on a square of the sample session.
+      if (!c.reuse) return skip(`${times}; the Use again rows were not checked: the sample session was not made (U1)`)
+      await open(c, c.reuse.id)
+      await sleep(1000)
+      const labels = []
+      for (const number of [1, 2]) {
+        const target = square(await strip(c), number)
+        expect(target, `square ${number} not shown`)
+        await c.app.ins.action(target.key, "contextMenu")
+        const menu = await until(async () => readMenu(await elements(c)), 5000)
+        labels.push(menu?.rows.find((row) => row.key === "popup-item-reuse")?.label)
+        if (menu) await escape(c)
+        await sleep(400)
+      }
+      expect(labels[0] === "Volver a usar (sin adjuntos)" && labels[1] === "Volver a usar", `rows: ${JSON.stringify(labels)}`)
+      return pass(`${times}; square 1 "${labels[0]}", square 2 "${labels[1]}"`)
     },
   },
 ]

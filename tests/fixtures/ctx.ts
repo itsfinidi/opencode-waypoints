@@ -110,11 +110,18 @@ export function fakeServer() {
   const RequestAsync = vi.fn(async (_method: string, path: string, _body?: unknown, options?: { server?: string }) => {
     const server = options?.server ?? "local"
     paths.push({ server, path })
-    const match = /^\/api\/session\/([^/?]+)(\/message\?.*|\/inbox)?$/.exec(path)
+    const match = /^\/api\/session\/([^/?]+)(\/message\?.*|\/message\/[^/?]+|\/inbox)?$/.exec(path)
     const id = decodeURIComponent(match?.[1] ?? "")
     const stored = sessions.get(`${server}/${id}`)
     if (!match || !stored) return { text: "", ...gone(path, id) }
     if (match[2] === "/inbox") return { ok: true, status: 200, json: { data: stored.inbox }, text: "" }
+    if (match[2]?.startsWith("/message/")) {
+      // One message; a missing one is a 404, which `RequestAsync` gives as status 0.
+      const messageID = decodeURIComponent(match[2].slice("/message/".length))
+      const message = stored.messages.find((each) => each.id === messageID)
+      if (!message) return { text: "", ok: false, status: 0, error: `GET ${path}: Message not found: ${messageID}: http status: 404` }
+      return { ok: true, status: 200, json: { data: message }, text: "" }
+    }
     if (match[2]) return { text: "", ...(await messageServer(id, () => stored.messages).request(path)) }
     return { ok: true, status: 200, json: { data: stored.data }, text: "" }
   })
@@ -216,6 +223,7 @@ export function fakeCtx(options: FakeOptions = {}) {
     Toast: { Show: vi.fn(), Info: vi.fn(), Success: vi.fn(), Error: vi.fn() },
     Layout: { Focus: vi.fn() },
     Dialog: { AlertAsync: vi.fn(async (_spec: unknown) => {}) },
+    Composer: { Active: vi.fn(() => true), Text: vi.fn(() => ""), InsertText: vi.fn((_text: string) => {}), SetText: vi.fn((_text: string) => {}), Focus: vi.fn() },
   }
   // One event signal per server, whatever the prefix.
   const serverEvents = new Map<string, ReturnType<typeof fakeSignal>>()
@@ -248,6 +256,9 @@ export function fakeCtx(options: FakeOptions = {}) {
     }
   }
   const Disposing = fakeSignal()
+  // Each signal the plugin creates; a slot's is the one created last before the slot is added.
+  const signals: ReturnType<typeof scriptSignal>[] = []
+  const slotSignals = new Map<string, ReturnType<typeof scriptSignal> | undefined>()
   const ctx = {
     id: "opencode-waypoints",
     half: "window",
@@ -258,8 +269,15 @@ export function fakeCtx(options: FakeOptions = {}) {
       if (!(name in services)) throw new Error(`no service ${name}`)
       return services[name]
     },
-    CreateSignal: () => scriptSignal(),
-    AddSlot: (spec: (typeof slots)[number]) => contribution(slots, spec),
+    CreateSignal: () => {
+      const signal = scriptSignal()
+      signals.push(signal)
+      return signal
+    },
+    AddSlot: (spec: (typeof slots)[number]) => {
+      slotSignals.set(spec.id, signals.at(-1))
+      return contribution(slots, spec)
+    },
     AddCommand: (spec: unknown) => contribution(added.commands, spec),
     AddMenuItem: (spec: unknown) => contribution(added.menuItems, spec),
     AddSettingsPage: (spec: unknown) => contribution(added.settings, spec),
@@ -297,6 +315,13 @@ export function fakeCtx(options: FakeOptions = {}) {
       I18n: { Changed: ReturnType<typeof fakeSignal> }
       Layout: { Focus: ReturnType<typeof vi.fn> }
       Dialog: { AlertAsync: ReturnType<typeof vi.fn> }
+      Composer: {
+        Active: ReturnType<typeof vi.fn>
+        Text: ReturnType<typeof vi.fn>
+        InsertText: ReturnType<typeof vi.fn>
+        SetText: ReturnType<typeof vi.fn>
+        Focus: ReturnType<typeof vi.fn>
+      }
     },
     /** The app switches to another language. */
     speak(next: keyof typeof messages) {
@@ -342,6 +367,8 @@ export function fakeCtx(options: FakeOptions = {}) {
       turns.set(sessionID, loaded)
       ;(services.Timeline as { Changed: ReturnType<typeof fakeSignal> }).Changed.emit()
     },
+    /** The signal slot `id` draws again on: the one the plugin created last before adding it. */
+    signalOf: (id: string) => slotSignals.get(id),
     /** What the slot `id` draws now. */
     render(id: string, props: Record<string, unknown>) {
       const slot = slots.find((each) => each.id === id)

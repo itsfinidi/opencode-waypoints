@@ -12,6 +12,7 @@ import { createMarkStore, keepMarks } from "./marks"
 import { addMenus } from "./menus"
 import { addRail, type Rail } from "./rail"
 import { trackReplies } from "./replies"
+import { createReuse } from "./reuse"
 import { serverRequest, sessionFacts, trackSession } from "./session"
 import { addSettingsPage } from "./settings"
 
@@ -67,10 +68,18 @@ export function startWindow(ctx: WindowContext, host: Host): void {
       })
       // Each part on its own: one that fails is left out and `diagnose` names it.
       const parts = createParts()
+      // Reads a message only when asked to use it again, from the server of the session it is in.
+      const reuse = createReuse(ctx, {
+        feed,
+        session,
+        request: (route) => serverRequest(server, route),
+        toast: (text) => guard("reuse.toast", () => void ctx.GetService("Toast").Show({ title: text }), undefined),
+        t: (key) => ctx.GetService("I18n").T(key),
+      })
       let rail: Rail | undefined
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })))
-      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies }))
-      addMenus(ctx, { ui: host.ui, feed, session, marks, parts })
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })))
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }))
+      addMenus(ctx, { ui: host.ui, feed, session, marks, reuse, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }))
       guard(

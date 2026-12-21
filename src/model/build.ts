@@ -1,9 +1,9 @@
-import type { Item, MessageID, Model, ModelInput } from "./types"
+import type { Item, MessageID, Model, ModelInput, Waypoint } from "./types"
 
 /** Longest preview, in code points, before stepping back to a whole character. */
 export const PREVIEW_MAX = 280
 
-const EMPTY: Model = { items: [], count: 0, numbers: new Map() }
+const EMPTY: Model = { items: [], count: 0, numbers: new Map(), waypoints: new Map() }
 
 /**
  * One line of plain text for a preview: whitespace collapsed, cut after `limit` code
@@ -84,6 +84,7 @@ export function buildModel(input: ModelInput): Model {
 
   const items: Item[] = []
   const numbers = new Map<MessageID, number>()
+  const waypoints = new Map<MessageID, Waypoint>()
   let next = 0
   const placeCompactionsBefore = (created: number) => {
     for (let item = compactions[next]; item && item.created < created; item = compactions[++next])
@@ -95,11 +96,13 @@ export function buildModel(input: ModelInput): Model {
     placeCompactionsBefore(user.created)
     const number = numbers.size + 1
     numbers.set(user.id, number)
-    items.push({ kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files })
+    const waypoint: Waypoint = { kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files }
+    waypoints.set(user.id, waypoint)
+    items.push(waypoint)
   }
   placeCompactionsBefore(Infinity)
   for (const item of input.pending) items.push({ kind: "pending", id: item.id, delivery: item.delivery, preview: preview(item.text) })
-  return { items, count: numbers.size, numbers }
+  return { items, count: numbers.size, numbers, waypoints }
 }
 
 /**

@@ -21,6 +21,9 @@ const app = {
   ja: { settings: "設定", shortcuts: "ショートカット" },
   ko: { settings: "설정", shortcuts: "단축키" },
 }
+// The time the guides quote under a reply, as the app writes it in each language: English and
+// Korean use a 12-hour clock, every other locale 16:37. A literal sample, not derived from Intl.
+const times = { en: "4:37 PM", es: "16:37", fr: "16:37", de: "16:37", it: "16:37", br: "16:37", zh: "16:37", ja: "16:37", ko: "오후 4:37" }
 const file = (code) => (code ? `README.${code}.md` : "README.md")
 const text = (code) => readFileSync(join(root, file(code)), "utf8")
 const english = text("")
@@ -56,10 +59,10 @@ test("every relative link of the guides leads to a file in the repository", () =
 test.each(Object.entries(guides))("guide %s quotes the interface as its reader sees it (%s)", (code, locale) => {
   const guide = text(code)
   const ui = messages[locale]
-  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "menu.mark.red"]
+  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "menu.mark.red", "menu.reuse", "menu.reuse.files"]
   for (const key of keys) expect(guide, key).toContain(`**${ui[key]}**`)
-  // "↑ #7" under a reply and "Message #7" in the menu of the message it answers, as the app shows them.
-  expect(guide, "footer.answer").toContain(`**${ui["footer.answer"].replace("{{number}}", "7")}**`)
+  // "↑ #7 · 4:37 PM" under a reply and "Message #7" in the menu of the message it answers, as the app shows them.
+  expect(guide, "footer.answerAt").toContain(`**${ui["footer.answerAt"].replace("{{number}}", "7").replace("{{time}}", times[locale])}**`)
   expect(guide, "menu.number").toContain(`**${ui["menu.number"].replace("{{number}}", "7")}**`)
   // Where the switches are, and where a command gets a shortcut.
   expect(guide).toContain(`**${app[locale].settings} › ${ui["settings.title"]}**`)

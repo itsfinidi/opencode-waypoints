@@ -26,7 +26,7 @@
 > [!WARNING]
 > **Waypoints 0.4 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure.** OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes. Si vous restez sur OpenCode Desktop 2.5.1, restez sur Waypoints 0.2.1 : la dernière partie de l’installation, plus bas, explique comment.
 
-Longue session, et ce que vous avez demandé il y a une heure se trouve quelque part tout en haut ? Cette extension non officielle pour OpenCode Desktop ajoute une colonne de carrés numérotés sur le bord droit de la fenêtre, un par message envoyé. Cliquez sur un carré et la conversation saute à ce message. Sous chaque réponse, **↑ #7** donne le numéro du message auquel elle répond : « le 7 » désigne donc la même chose aux deux endroits. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
+Longue session, et ce que vous avez demandé il y a une heure se trouve quelque part tout en haut ? Cette extension non officielle pour OpenCode Desktop ajoute une colonne de carrés numérotés sur le bord droit de la fenêtre, un par message envoyé. Cliquez sur un carré et la conversation saute à ce message. Sous chaque réponse, **↑ #7 · 16:37** donne le numéro du message auquel elle répond et l’heure à laquelle vous l’avez envoyé : « le 7 » désigne donc la même chose aux deux endroits. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien. Si vous le lui demandez, il peut aussi remettre l’un de vos messages dans la zone où vous écrivez.
 
 ![Une session d’exemple au thème sombre avec la bande de carrés numérotés sur le bord droit de la fenêtre : le carré ↩ en haut, trois carrés marqués, des points de suspension à la place de deux messages, le carré ★ et ↑ #4 sous une réponse](docs/screenshots/en.png)
 
@@ -112,13 +112,15 @@ Ouvrez une session où vous avez envoyé au moins deux messages. La bande est un
 
 Le numéro est la position du message parmi les vôtres dans cette session, à partir de 1. Il ne change pas quand un historique plus ancien se charge ni quand le contexte est compacté. Si vous annulez des messages puis envoyez autre chose, les messages annulés sont supprimés et leurs numéros sont réutilisés.
 
-Sous chaque réponse, **↑ #7** indique à quel message de votre part elle répond. Faites un clic droit sur l’un de vos messages : son menu affiche son numéro, **Message #7**. Un message qui ne contient que des pièces jointes compte. Un message encore en file d’attente ne compte pas : il apparaît comme un carré estompé, sans numéro, jusqu’à ce qu’il soit remis.
+Sous chaque réponse, **↑ #7 · 16:37** indique à quel message de votre part elle répond et à quelle heure vous l’avez envoyé ; un autre jour, il affiche aussi la date, et une autre année, l’année. Faites un clic droit sur l’un de vos messages : son menu affiche son numéro, **Message #7**. Un message qui ne contient que des pièces jointes compte. Un message encore en file d’attente ne compte pas : il apparaît comme un carré estompé, sans numéro, jusqu’à ce qu’il soit remis.
 
 ### Marques
 
 Faites un clic droit sur un carré et choisissez l’une des cinq couleurs sous **Marquer**. Dans la conversation, faites un clic droit sur l’un de vos messages et choisissez une ligne comme **Marquer en rouge**. Le carré prend cette couleur. Choisissez **Retirer la marque** dans l’un ou l’autre menu pour l’effacer. Quand une session a des marques, un carré **★** en bas de la bande n’affiche que les messages marqués ; cliquez de nouveau dessus pour les voir tous.
 
 Les marques sont conservées par session et suivent le message, pas son numéro. OpenCode Desktop les enregistre sur cet ordinateur pour toutes ses fenêtres, et elles ne sont pas copiées dans une session créée par bifurcation. Les marques faites avec Waypoints 0.2 ne sont pas reprises dans la 0.4.
+
+Le menu d’un carré et celui de vos messages dans la conversation proposent aussi **Réutiliser** : le texte de ce message est placé à l’endroit du curseur dans la zone où vous écrivez, et le clavier y passe, pour que vous puissiez le modifier avant de l’envoyer. Rien n’est jamais envoyé, et ce que vous aviez déjà écrit n’est jamais effacé. Les pièces jointes ne sont pas copiées ; pour un message qui en avait, la ligne indique **Réutiliser (sans pièces jointes)**. Pour une commande, vous retrouvez ce que vous aviez tapé. Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, la ligne est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser. Si le message ne peut pas être lu, un bref avis le signale.
 
 ### Compactage
 
@@ -133,7 +135,7 @@ Un trait en pointillé entre deux carrés indique où commence un nouveau jour, 
 Ouvrez **Paramètres › Waypoints** : **Ctrl+,** ouvre les paramètres sous Linux (dans OpenCode Desktop 2.6.1, l’engrenage de la barre supérieure de la fenêtre aussi), et **Waypoints** est une page de leur colonne de gauche. Elle contient deux interrupteurs :
 
 - **Afficher la bande des messages**
-- **Afficher le numéro sur chaque message** active ou désactive **↑ #7** sous les réponses.
+- **Afficher le numéro sur chaque message** active ou désactive **↑ #7 · 16:37** sous les réponses.
 
 Dans la palette de commandes (**Ctrl+K** sous Linux) :
 

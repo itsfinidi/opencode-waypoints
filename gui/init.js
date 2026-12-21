@@ -74,6 +74,13 @@ function oldestFirst(newestFirst) {
     return true;
   });
 }
+async function fetchUserText(request, sessionID, messageID) {
+  const response = await request(`/api/session/${encodeURIComponent(sessionID)}/message/${encodeURIComponent(messageID)}`);
+  if (!response.ok) return void 0;
+  const input = toUserInput(shape(response.json)?.data);
+  if (input === void 0 || input.id !== messageID) return void 0;
+  return { text: input.displayText ?? input.text, files: input.files };
+}
 function toUserInput(message) {
   const value = shape(message);
   if (!value || value.type !== "user") return void 0;
@@ -225,7 +232,7 @@ function visibleItems(model, marks, onlyMarked) {
 
 // src/model/build.ts
 var PREVIEW_MAX = 280;
-var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map() };
+var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map(), waypoints: /* @__PURE__ */ new Map() };
 function preview(text, limit = PREVIEW_MAX) {
   const points = [];
   let space = false;
@@ -268,6 +275,7 @@ function buildModel(input) {
   const compactions = input.compactions.filter((item) => item.status !== "failed" && !hidden(item.id)).toSorted((left, right) => left.created - right.created);
   const items = [];
   const numbers = /* @__PURE__ */ new Map();
+  const waypoints = /* @__PURE__ */ new Map();
   let next = 0;
   const placeCompactionsBefore = (created2) => {
     for (let item = compactions[next]; item && item.created < created2; item = compactions[++next])
@@ -278,11 +286,13 @@ function buildModel(input) {
     placeCompactionsBefore(user.created);
     const number = numbers.size + 1;
     numbers.set(user.id, number);
-    items.push({ kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files });
+    const waypoint = { kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files };
+    waypoints.set(user.id, waypoint);
+    items.push(waypoint);
   }
   placeCompactionsBefore(Infinity);
   for (const item of input.pending) items.push({ kind: "pending", id: item.id, delivery: item.delivery, preview: preview(item.text) });
-  return { items, count: numbers.size, numbers };
+  return { items, count: numbers.size, numbers, waypoints };
 }
 
 // src/source/facts.ts
@@ -559,7 +569,7 @@ function addCommands(ctx, deps) {
 
 // src/app/diagnose.ts
 var VERSION = true ? "0.4.0" : "dev";
-var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
+var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {
     try {
@@ -600,6 +610,70 @@ function showDiagnose(ctx, deps) {
   if (dialog) return dialog.AlertAsync({ title, body });
   ctx.GetService("Toast").Show({ title, description: body, persistent: true });
 }
+
+// src/dates.ts
+var DAY_MS = 864e5;
+function dayOf(created2) {
+  try {
+    const date = new Date(created2);
+    const day = date.getFullYear() * 1e4 + (date.getMonth() + 1) * 100 + date.getDate();
+    return Number.isNaN(day) ? 0 : day;
+  } catch {
+    return 0;
+  }
+}
+function daysBetween(from, to) {
+  try {
+    return Math.round((midnight(to) - midnight(from)) / DAY_MS);
+  } catch {
+    return Number.NaN;
+  }
+}
+function formatTime(text, created2, now) {
+  return attempt(() => {
+    if (!isDate(created2)) return "";
+    const style = dayOf(created2) === dayOf(now) ? "time" : sameYear(created2, now) ? "monthDayTime" : "monthDayYearTime";
+    return text.date(created2, style);
+  });
+}
+function formatDay(text, created2, now) {
+  return attempt(() => {
+    if (!isDate(created2)) return "";
+    const days = daysBetween(now, created2);
+    const word = Number.isNaN(days) ? null : text.relativeDay(days);
+    if (typeof word === "string" && word !== "") return word;
+    return text.date(created2, sameYear(created2, now) ? "monthDay" : "monthDayYear");
+  });
+}
+function formatSpan(text, from, to, now) {
+  return attempt(() => {
+    if (!isDate(from) || !isDate(to)) return "";
+    const start = Math.min(from, to);
+    const end = Math.max(from, to);
+    const style = sameYear(start, now) && sameYear(end, now) ? "monthDay" : "monthDayYear";
+    const first = text.date(start, style);
+    if (dayOf(start) === dayOf(end)) return first;
+    const last = text.date(end, style);
+    return typeof first === "string" && typeof last === "string" ? `${first} \u2013 ${last}` : "";
+  });
+}
+var isDate = (time) => typeof time === "number" && !Number.isNaN(new Date(time).getTime());
+var midnight = (time) => {
+  const date = new Date(time);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+};
+var sameYear = (left, right) => {
+  const year = new Date(left).getFullYear();
+  return !Number.isNaN(year) && year === new Date(right).getFullYear();
+};
+var attempt = (text) => {
+  try {
+    const result = text();
+    return typeof result === "string" ? result : "";
+  } catch {
+    return "";
+  }
+};
 
 // src/app/session.ts
 function shownList(feed, session) {
@@ -720,8 +794,9 @@ function sessionFacts(request) {
 
 // src/app/footer.ts
 function addFooter(ctx, deps) {
-  const { ui: ui2, feed, session, store, replies } = deps;
+  const { ui: ui2, feed, session, store, replies, now, delay } = deps;
   const i18n = ctx.GetService("I18n");
+  const date = { date: (ms, style) => i18n.Date(ms, style), relativeDay: (days) => i18n.RelativeDay(days) ?? null };
   const changed = ctx.CreateSignal();
   const fire = () => guard("footer.changed", () => changed.Fire(), void 0);
   feed.onChange(fire);
@@ -729,6 +804,43 @@ function addFooter(ctx, deps) {
   replies.onChange(fire);
   settingsValue(store).Changed.Connect(fire);
   i18n.Changed.Connect(fire);
+  let tick;
+  let disposed = false;
+  let drawn = guard("footer.day", () => dayOf(now()), 0);
+  ctx.Disposing.Connect(
+    () => guard(
+      "footer.dispose",
+      () => {
+        disposed = true;
+        tick?.cancel();
+      },
+      void 0
+    )
+  );
+  const check = () => guard(
+    "footer.day",
+    () => {
+      if (disposed) return;
+      const today = dayOf(now());
+      if (today !== drawn) {
+        drawn = today;
+        fire();
+      }
+    },
+    void 0
+  );
+  const schedule = () => guard(
+    "footer.day",
+    () => {
+      if (disposed) return;
+      tick = delay(60, () => {
+        check();
+        schedule();
+      });
+    },
+    void 0
+  );
+  schedule();
   ctx.AddSlot({
     id: "answer",
     at: "session.message.footer",
@@ -740,9 +852,12 @@ function addFooter(ctx, deps) {
         const id = props?.messageId;
         if (!shown || typeof id !== "string" || props.sessionId !== void 0 && props.sessionId !== shown.sessionID) return null;
         const question = replies.questionOf(id);
-        const number = question === void 0 ? void 0 : shown.model.numbers.get(question);
-        if (number === void 0) return null;
-        return ui2.text(i18n.T("footer.answer", { number: i18n.Number(number) }), { size: 10, color: "text-weak" });
+        const waypoint = question === void 0 ? void 0 : shown.model.waypoints.get(question);
+        if (waypoint === void 0) return null;
+        const number = i18n.Number(waypoint.number);
+        const time = formatTime(date, waypoint.created, now());
+        const text = time === "" ? i18n.T("footer.answer", { number }) : i18n.T("footer.answerAt", { number, time });
+        return ui2.text(text, { size: 10, color: "text-weak" });
       },
       null
     )
@@ -792,7 +907,7 @@ function keepMarks(feed, marks, keyOf) {
 
 // src/app/menus.ts
 function addMenus(ctx, deps) {
-  const { ui: ui2, feed, session, marks, parts } = deps;
+  const { ui: ui2, feed, session, marks, reuse, parts } = deps;
   parts.add("menu.number", () => {
     const i18n = ctx.GetService("I18n");
     ctx.AddSlot({
@@ -881,71 +996,41 @@ function addMenus(ctx, deps) {
       );
     });
   });
-}
-
-// src/dates.ts
-var DAY_MS = 864e5;
-function dayOf(created2) {
-  try {
-    const date = new Date(created2);
-    const day = date.getFullYear() * 1e4 + (date.getMonth() + 1) * 100 + date.getDate();
-    return Number.isNaN(day) ? 0 : day;
-  } catch {
-    return 0;
-  }
-}
-function daysBetween(from, to) {
-  try {
-    return Math.round((midnight(to) - midnight(from)) / DAY_MS);
-  } catch {
-    return Number.NaN;
-  }
-}
-function formatTime(text, created2, now) {
-  return attempt(() => {
-    if (!isDate(created2)) return "";
-    const style = dayOf(created2) === dayOf(now) ? "time" : sameYear(created2, now) ? "monthDayTime" : "monthDayYearTime";
-    return text.date(created2, style);
+  parts.add("menu.reuse", () => {
+    const i18n = ctx.GetService("I18n");
+    if (typeof ctx.GetService("Composer").InsertText !== "function") throw new Error("The composer cannot take text");
+    const rows = [
+      ["reuse", "menu.reuse", "ready"],
+      ["reuse.files", "menu.reuse.files", "ready-without-files"]
+    ];
+    relabelled("menu.reuse", i18n, (into) => {
+      for (const [id, title, state] of rows)
+        into.push(
+          ctx.AddMenuItem({
+            menu: "session.message",
+            id,
+            title: i18n.T(title),
+            order: MARK_COLORS.length + 1,
+            when: (messageId, context) => guard(
+              "menu.when",
+              () => {
+                const message = shape(context);
+                const sessionID = message?.sessionId;
+                const target = safeID(messageId);
+                return message?.role === "user" && typeof sessionID === "string" && target !== void 0 && reuse.state(sessionID, target) === state;
+              },
+              false
+            ),
+            // Only in the session the menu was opened on: `run` does nothing once another is routed.
+            run: (messageId, context) => {
+              const asked = guard("menu.reuse.run", () => ({ target: safeID(messageId), sessionID: safeID(shape(context)?.sessionId) }), void 0);
+              return asked?.target === void 0 || asked.sessionID === void 0 ? void 0 : reuse.run(asked.sessionID, asked.target);
+            }
+          })
+        );
+    });
   });
 }
-function formatDay(text, created2, now) {
-  return attempt(() => {
-    if (!isDate(created2)) return "";
-    const days = daysBetween(now, created2);
-    const word = Number.isNaN(days) ? null : text.relativeDay(days);
-    if (typeof word === "string" && word !== "") return word;
-    return text.date(created2, sameYear(created2, now) ? "monthDay" : "monthDayYear");
-  });
-}
-function formatSpan(text, from, to, now) {
-  return attempt(() => {
-    if (!isDate(from) || !isDate(to)) return "";
-    const start = Math.min(from, to);
-    const end = Math.max(from, to);
-    const style = sameYear(start, now) && sameYear(end, now) ? "monthDay" : "monthDayYear";
-    const first = text.date(start, style);
-    if (dayOf(start) === dayOf(end)) return first;
-    const last = text.date(end, style);
-    return typeof first === "string" && typeof last === "string" ? `${first} \u2013 ${last}` : "";
-  });
-}
-var isDate = (time) => typeof time === "number" && !Number.isNaN(new Date(time).getTime());
-var midnight = (time) => {
-  const date = new Date(time);
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-};
-var sameYear = (left, right) => {
-  const year = new Date(left).getFullYear();
-  return !Number.isNaN(year) && year === new Date(right).getFullYear();
-};
-var attempt = (text) => {
-  try {
-    const result = text();
-    return typeof result === "string" ? result : "";
-  } catch {
-    return "";
-  }
-};
 
 // src/model/back.ts
 var BACK_MAX = 20;
@@ -1351,7 +1436,7 @@ var WIDTH = 34;
 var PITCH = 26;
 var ARRIVAL_SECONDS = 1.5;
 function addRail(ctx, deps) {
-  const { ui: ui2, feed, session, marks, store, replies } = deps;
+  const { ui: ui2, feed, session, marks, store, replies, reuse } = deps;
   const timeline = ctx.GetService("Timeline");
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), void 0);
   const i18n = ctx.GetService("I18n");
@@ -1520,6 +1605,7 @@ function addRail(ctx, deps) {
       fire();
     }
     const current = marks.of(shown.key).marks[id];
+    const again = reuse.state(shown.id, id);
     const picked = await menu.OpenAsync({
       x,
       y,
@@ -1527,9 +1613,12 @@ function addRail(ctx, deps) {
         { id: "number", title: texts.t("menu.number", { number: texts.number(number) }), enabled: false },
         { kind: "separator" },
         { id: "mark", title: texts.t("mark.submenu"), children: MARK_COLORS.map((color) => ({ id: `mark:${color}`, title: texts.t(`mark.${color}`), checked: current === color })) },
-        { id: "unmark", title: texts.t("mark.remove"), enabled: current !== void 0 }
+        { id: "unmark", title: texts.t("mark.remove"), enabled: current !== void 0 },
+        { kind: "separator" },
+        { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
     });
+    if (picked === "reuse") return reuse.run(shown.id, id);
     if (picked === "unmark") marks.set(shown.key, id, void 0);
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor2(picked.slice(5))) marks.set(shown.key, id, picked.slice(5));
   }
@@ -1741,6 +1830,66 @@ function trackReplies(ctx, session) {
   };
 }
 
+// src/app/reuse.ts
+var onItsOwnLine = (draft, text) => draft === "" || /\s$/.test(draft) ? text : `
+${text}`;
+function createReuse(ctx, deps) {
+  const { feed, session, request, toast, t } = deps;
+  const composer = () => ctx.GetService("Composer");
+  const writable = (sessionID) => composer().Active() === true && safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID;
+  async function reuse(sessionID, id) {
+    const messageID = safeID(id);
+    const current = session.current();
+    if (messageID === void 0 || current === void 0) return;
+    if (safeID(sessionID) === void 0 || current.id !== sessionID || safeID(shape(ctx.GetService("Sessions").Routed())?.id) !== sessionID) return;
+    let message;
+    try {
+      message = await fetchUserText(request(current.server), current.id, messageID);
+    } catch {
+      message = void 0;
+    }
+    if (!writable(current.id)) return;
+    if (message === void 0 || message.text.trim() === "") {
+      toast(t("reuse.failed"));
+      return;
+    }
+    const box = composer();
+    box.InsertText(onItsOwnLine(draftOf(box), message.text));
+    box.Focus();
+  }
+  function draftOf(box) {
+    try {
+      const text = box.Text();
+      return typeof text === "string" ? text : "";
+    } catch {
+      return "";
+    }
+  }
+  return {
+    state: (sessionID, id) => guard(
+      "reuse.state",
+      () => {
+        const shown = shownList(feed, session);
+        if (shown === void 0 || typeof sessionID !== "string" || shown.sessionID !== sessionID || typeof id !== "string") return "unavailable";
+        const waypoint = shown.model.waypoints.get(id);
+        if (waypoint === void 0 || waypoint.preview === "" || !writable(sessionID)) return "unavailable";
+        return waypoint.files > 0 ? "ready-without-files" : "ready";
+      },
+      "unavailable"
+    ),
+    run: (sessionID, id) => new Promise(
+      (resolve) => guardAsync("reuse.run", () => {
+        const done = reuse(sessionID, id);
+        done.then(
+          () => resolve(),
+          () => resolve()
+        );
+        return done;
+      })
+    )
+  };
+}
+
 // src/app/window.ts
 function safeDelay(task2) {
   return (seconds, fn) => {
@@ -1780,10 +1929,17 @@ function startWindow(ctx, host) {
         return shown?.id === sessionID ? markKey(shown.server, shown.id) : void 0;
       });
       const parts = createParts();
+      const reuse = createReuse(ctx, {
+        feed,
+        session,
+        request: (route) => serverRequest(server, route),
+        toast: (text) => guard("reuse.toast", () => void ctx.GetService("Toast").Show({ title: text }), void 0),
+        t: (key) => ctx.GetService("I18n").T(key)
+      });
       let rail;
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })));
-      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies }));
-      addMenus(ctx, { ui: host.ui, feed, session, marks, parts });
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })));
+      parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
+      addMenus(ctx, { ui: host.ui, feed, session, marks, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));
       guard(

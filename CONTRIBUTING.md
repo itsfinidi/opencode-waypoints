@@ -31,7 +31,8 @@ would trigger npm's Git dependency preparation inside OpenCode.
 Rules the code must keep:
 
 - The plugin never changes a session. It reads messages and stores its own marks
-  and two settings.
+  and two settings. It may put text in the composer when the user asks; it never
+  sends and never replaces what is written.
 - Nothing may throw or reject into the app. Every callback the app calls goes
   through `guard` (`src/app/guard.ts`): a part that fails hides itself and
   **Waypoints: diagnostics** names it.
@@ -42,8 +43,8 @@ Rules the code must keep:
   that its session does not exist.
 - Only `src/app` talks to the app, and only the session's own server is
   contacted.
-- Message text goes only into `ui.text` content and hover texts, never into
-  keys, ids or node names.
+- Message text goes only into `ui.text` content, hover texts and the composer
+  when the user asks to use a message again, never into keys, ids or node names.
 
 ### Translations
 

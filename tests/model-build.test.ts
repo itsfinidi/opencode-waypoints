@@ -24,6 +24,23 @@ test("a child session has no waypoints", () => {
   const model = buildModel(input({ child: true, users: [u("msg_1", 1)] }))
   expect(model.items).toEqual([])
   expect(model.count).toBe(0)
+  expect(model.waypoints.size).toBe(0)
+})
+
+test("waypoints holds each numbered waypoint by id, the same item the list has", () => {
+  const model = buildModel(
+    input({
+      users: [u("msg_1", 10), u("msg_2", 20, "second"), u("msg_3", 30), u("msg_4", 40)],
+      pending: [{ id: "msg_3", delivery: "queue", text: "later" }],
+      revertMessageID: "msg_4",
+    }),
+  )
+  expect(model.waypoints.get("msg_2")).toMatchObject({ kind: "waypoint", number: 2, created: 20, preview: "second", files: 0 })
+  expect(model.waypoints.get("msg_2")).toBe(model.items[1])
+  // A pending prompt and a message hidden by a staged revert are not waypoints.
+  expect(model.waypoints.has("msg_3")).toBe(false)
+  expect(model.waypoints.has("msg_4")).toBe(false)
+  expect([...model.waypoints.keys()]).toEqual([...model.numbers.keys()])
 })
 
 test("pending prompts are last and unnumbered", () => {
