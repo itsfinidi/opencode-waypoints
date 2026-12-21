@@ -26,7 +26,7 @@
 > [!WARNING]
 > **Waypoints 0.4 needs OpenCode Desktop 2.6.1 or later.** OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions. If you stay on OpenCode Desktop 2.5.1, stay on Waypoints 0.2.1: the last part of the installation below says how.
 
-Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop adds a column of numbered squares at the right edge of the window, one for each message you sent. Click a square and the conversation jumps to that message. Under each reply, **↑ #7 · 16:37** gives the number of the message it answers and the time you sent it, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything. When you ask it to, it can also put one of your messages back in the box where you type.
+Long session, and the thing you asked an hour ago is somewhere far above? This unofficial plugin for OpenCode Desktop adds a column of numbered squares at the right edge of the window, one for each message you sent. Click a square and the conversation jumps to that message. Under each reply, **↑ #7 · 4:37 PM** gives the number of the message it answers and the time you sent it, so "the 7" means the same thing in both places. Waypoints only reads your session: it never sends, rewinds or deletes anything. When you ask it to, it can also put one of your messages back in the box where you type.
 
 ![A sample session in the dark theme with the strip of numbered squares at the right edge of the window: the ↩ square at the top, three marked squares, an ellipsis in place of two messages, the ★ square, and ↑ #4 under a reply](docs/screenshots/en.png)
 
@@ -112,7 +112,7 @@ Open a session where you sent at least two messages. The strip is a narrow colum
 
 The number is the position of the message among yours in that session, starting at 1. It does not change when older history loads or when the context is compacted. If you rewind and send something else, the rewound messages are deleted and their numbers are used again.
 
-Under each reply, **↑ #7 · 16:37** says which of your messages it answers and the time you sent it; on another day it also shows the date, and in another year the year. Right-click one of your messages and its menu shows its number, **Message #7**. A message with only attachments counts. A message still waiting in the queue does not: it shows as a dimmed square without a number until it is delivered.
+Under each reply, **↑ #7 · 4:37 PM** says which of your messages it answers and the time you sent it; on another day it also shows the date, and in another year the year. Right-click one of your messages and its menu shows its number, **Message #7**. A message with only attachments counts. A message still waiting in the queue does not: it shows as a dimmed square without a number until it is delivered.
 
 ### Marks
 
@@ -135,7 +135,7 @@ A dotted line between two squares shows where a new day starts, by this computer
 Open **Settings › Waypoints**: **Ctrl+,** opens Settings on Linux (in OpenCode Desktop 2.6.1 the gear in the window’s top bar does too), and **Waypoints** is a page in its left column. It has two switches:
 
 - **Show the message strip**
-- **Show the number on each message** turns **↑ #7 · 16:37** under the replies on and off.
+- **Show the number on each message** turns **↑ #7 · 4:37 PM** under the replies on and off.
 
 In the command palette (**Ctrl+K** on Linux):
 
