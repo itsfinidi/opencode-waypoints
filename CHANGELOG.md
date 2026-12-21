@@ -57,8 +57,9 @@ markdown replies, the command palette opened right after a jump (it stays
 open), a jump picked in the command palette, marks after a restart, ★, ↩, the
 day and compaction lines, a narrow terminal, a subagent session, queued
 messages, and the package in `opencode.json`, in `cli.json` and from a
-throwaway local npm registry. Not checked: Windows, macOS, a real model, a
-server on another computer, and the install from GitHub.
+throwaway local npm registry, and a local copy (ZIP or clone, also with its
+`node_modules` installed) in either file. Not checked: Windows, macOS, a real
+model, a server on another computer, and the install from GitHub.
 
 ## [0.5.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.5.0) — The time under each reply, and Use again
 
