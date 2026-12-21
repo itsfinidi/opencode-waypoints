@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest"
+import { problems } from "../src/guard"
 import { buildModel } from "../src/model/build"
 import type { Marks } from "../src/model/marks"
 import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
 import { MIN_SLOTS } from "../src/model/window"
-import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, type GridCell, type GridLine } from "../src/tui/grid"
+import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
 
 const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
 /** Noon of a local day of December 2026: a day line falls where `day` changes. */
@@ -218,5 +219,95 @@ describe("gridSize", () => {
     expect(gridSize(24, { width: 37, top: 23 })).toEqual({ width: 37, rows: 0 })
     expect(gridSize(24, { width: 37, top: Number.NaN })).toEqual({ width: 37, rows: 22 })
     expect(gridSize(45.7, { width: 37.9, top: 8.4 })).toEqual({ width: 37, rows: 35 })
+  })
+})
+
+describe("watchBox", () => {
+  type Box = { name: string; onLifecyclePass: (() => void) | null }
+  const box = (name: string): Box => ({ name, onLifecyclePass: null })
+  /** A watch whose "after the paint" timers run when `flush` says, recording what it measured. */
+  function setup(measure: (box: Box) => void = () => {}) {
+    const measured: string[] = []
+    const timers: (() => void)[] = []
+    const watch = watchBox<Box>((value) => (measured.push(value.name), measure(value)), (fn) => void timers.push(fn))
+    const flush = () => {
+      for (const fn of timers.splice(0)) fn()
+    }
+    return { watch, measured, timers, flush }
+  }
+
+  test("every paint asks for one measurement after it, however many passes ran", () => {
+    const { watch, measured, timers, flush } = setup()
+    const a = box("a")
+    watch.attach(a)
+    expect(watch.current()).toBe(a)
+    a.onLifecyclePass!()
+    a.onLifecyclePass!()
+    expect(timers).toHaveLength(1)
+    expect(measured).toEqual([])
+    flush()
+    expect(measured).toEqual(["a"])
+    a.onLifecyclePass!()
+    flush()
+    expect(measured).toEqual(["a", "a"])
+  })
+
+  test("a detached box is never measured again, even by a timer already set", () => {
+    const { watch, measured, timers, flush } = setup()
+    const a = box("a")
+    const detach = watch.attach(a)
+    a.onLifecyclePass!()
+    detach()
+    flush()
+    expect(measured).toEqual([])
+    expect(a.onLifecyclePass).toBeNull()
+    expect(watch.current()).toBeUndefined()
+    expect(timers).toHaveLength(0)
+  })
+
+  test("hidden and shown again: the new box is measured as the first one was", () => {
+    const { watch, measured, flush } = setup()
+    const a = box("a")
+    const detach = watch.attach(a)
+    a.onLifecyclePass!()
+    flush()
+    detach()
+    const b = box("b")
+    watch.attach(b)
+    expect(watch.current()).toBe(b)
+    b.onLifecyclePass!()
+    flush()
+    b.onLifecyclePass!()
+    flush()
+    expect(measured).toEqual(["a", "b", "b"])
+  })
+
+  test("detaching an old box after a new one came keeps the new one", () => {
+    const { watch, measured, flush } = setup()
+    const a = box("a")
+    const detachA = watch.attach(a)
+    const b = box("b")
+    watch.attach(b)
+    detachA()
+    expect(watch.current()).toBe(b)
+    b.onLifecyclePass!()
+    flush()
+    expect(measured).toEqual(["b"])
+  })
+
+  test("a measurement that throws stays inside and the next paint measures again", () => {
+    let fail = true
+    const { watch, measured, flush } = setup(() => {
+      if (fail) throw new Error("boom")
+    })
+    const a = box("a")
+    watch.attach(a)
+    a.onLifecyclePass!()
+    expect(() => flush()).not.toThrow()
+    fail = false
+    a.onLifecyclePass!()
+    flush()
+    expect(measured).toEqual(["a", "a"])
+    expect(problems().get("tui.grid.size")).toBe("Error: failed")
   })
 })

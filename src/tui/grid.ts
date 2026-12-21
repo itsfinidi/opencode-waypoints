@@ -3,6 +3,7 @@
 // `[  7]`. Every cell of a session has the same width, the width of its largest number, so a
 // row never ends in a cut cell. The component draws the cells side by side with no spacing.
 import { dayOf } from "../dates"
+import { guard } from "../guard"
 import { withDays } from "../model/days"
 import { visibleItems, type MarkColor, type Marks } from "../model/marks"
 import type { MessageID, Model } from "../model/types"
@@ -148,4 +149,65 @@ export function gridSize(screen: number, box: { width: number; top: number } | u
   if (box === undefined) return { width: ASSUMED_WIDTH, rows: height - ASSUMED_SPARE_ROWS }
   const top = Math.min(height, whole(box.top))
   return { width: whole(box.width), rows: Math.max(0, height - top - FOOTER_ROWS) }
+}
+
+/** A renderable with OpenTUI's lifecycle hook: the only thing `watchBox` touches of it. */
+export interface Watched {
+  onLifecyclePass: (() => void) | null
+}
+
+export interface BoxWatch<Box> {
+  /** Starts measuring `box` after every paint; the returned function stops it for good. */
+  attach(box: Box): () => void
+  /** The box attached last and not detached, to measure on other occasions (a resize). */
+  current(): Box | undefined
+}
+
+/**
+ * Measures the grid's box after each paint. The terminal's native scene (2.6.6) refuses a
+ * "layout-changed" listener on a box, and `onSizeChange` misses a box that only moves, so the box's
+ * own lifecycle pass, which runs at every paint before its layout, asks `later` for one `measure`
+ * after it. Every box has its own liveness: a box hidden and shown again is a new box that measures
+ * as the first did, and a detached one is never measured again. Failures are kept as `tui.grid.size`.
+ */
+export function watchBox<Box extends Watched>(measure: (box: Box) => void, later: (fn: () => void) => void): BoxWatch<Box> {
+  let current: Box | undefined
+  return {
+    attach(box) {
+      let alive = true
+      let scheduled = false
+      const hook = () =>
+        guard(
+          "tui.grid.size",
+          () => {
+            if (!alive || scheduled) return
+            scheduled = true
+            later(() =>
+              guard(
+                "tui.grid.size",
+                () => {
+                  scheduled = false
+                  if (alive) measure(box)
+                },
+                undefined,
+              ),
+            )
+          },
+          undefined,
+        )
+      box.onLifecyclePass = hook
+      current = box
+      return () =>
+        guard(
+          "tui.grid.size",
+          () => {
+            alive = false
+            if (current === box) current = undefined
+            if (box.onLifecyclePass === hook) box.onLifecyclePass = null
+          },
+          undefined,
+        )
+    },
+    current: () => current,
+  }
 }

@@ -499,6 +499,45 @@ function gridSize(screen, box) {
   const top = Math.min(height, whole2(box.top));
   return { width: whole2(box.width), rows: Math.max(0, height - top - FOOTER_ROWS) };
 }
+function watchBox(measure, later) {
+  let current;
+  return {
+    attach(box) {
+      let alive = true;
+      let scheduled = false;
+      const hook = () => guard(
+        "tui.grid.size",
+        () => {
+          if (!alive || scheduled) return;
+          scheduled = true;
+          later(
+            () => guard(
+              "tui.grid.size",
+              () => {
+                scheduled = false;
+                if (alive) measure(box);
+              },
+              void 0
+            )
+          );
+        },
+        void 0
+      );
+      box.onLifecyclePass = hook;
+      current = box;
+      return () => guard(
+        "tui.grid.size",
+        () => {
+          alive = false;
+          if (current === box) current = void 0;
+          if (box.onLifecyclePass === hook) box.onLifecyclePass = null;
+        },
+        void 0
+      );
+    },
+    current: () => current
+  };
+}
 
 // src/tui/GridView.tsx
 var LEFT = 0;
@@ -508,52 +547,26 @@ function Grid(props) {
   const theme = () => app.context.theme;
   const [box, setBox] = createSignal(void 0, { equals: (a, b) => a?.width === b?.width && a?.top === b?.top });
   const [screen, setScreen] = createSignal(guard("tui.grid.size", () => app.context.renderer.height, 0));
-  const measure = (node2) => guard(
+  const measure = (node) => guard(
     "tui.grid.size",
     () => {
-      if (node2 === void 0) return;
-      const width = Math.trunc(node2.width);
-      const top = Math.trunc(node2.y);
+      if (node === void 0) return;
+      const width = Math.trunc(node.width);
+      const top = Math.trunc(node.y);
       if (Number.isFinite(width) && width > 0 && Number.isFinite(top)) setBox({ width, top });
       setScreen(app.context.renderer.height);
     },
     void 0
   );
-  let node;
-  const resized = () => measure(node);
+  const watch = watchBox((box2) => measure(box2), (fn) => setTimeout(fn));
+  const resized = () => measure(watch.current());
   guard("tui.grid.size", () => app.context.renderer.on("resize", resized), void 0);
   onCleanup(() => guard("tui.grid.size", () => app.context.renderer.off("resize", resized), void 0));
-  let scheduled = false;
-  let gone = false;
-  const afterPaint = () => {
-    if (scheduled || gone) return;
-    scheduled = true;
-    setTimeout(
-      () => guard(
-        "tui.grid.size",
-        () => {
-          scheduled = false;
-          if (!gone) measure(node);
-        },
-        void 0
-      )
-    );
-  };
   const attach = (value) => guard(
     "tui.grid.size",
     () => {
-      node = value;
-      value.onLifecyclePass = () => guard("tui.grid.size", afterPaint, void 0);
-      onCleanup(
-        () => guard(
-          "tui.grid.size",
-          () => {
-            gone = true;
-            value.onLifecyclePass = null;
-          },
-          void 0
-        )
-      );
+      const detach = watch.attach(value);
+      onCleanup(detach);
     },
     void 0
   );

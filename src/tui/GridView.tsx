@@ -11,7 +11,7 @@ import type { MessageID } from "../model/types"
 import type { FeedState } from "../source/feed"
 import { compactionHelp, dayHelp, type Texts } from "../view/texts"
 import { MARK_HEX } from "../view/colors"
-import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, type GridCell, type GridLine } from "./grid"
+import { cellWidth, focusOf, gridLayout, gridRows, gridSize, rule, watchBox, type GridCell, type GridLine } from "./grid"
 import type { Jumper } from "./jump"
 import type { TuiState } from "./state"
 
@@ -55,50 +55,21 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
       },
       undefined,
     )
-  let node: BoxRenderable | undefined
-  const resized = () => measure(node)
+  /**
+   * The grid's own box, measured after every paint (see `watchBox`): `onSizeChange` misses a box that
+   * only moves when a section above it in the sidebar grows or shrinks. Hiding the grid destroys its
+   * box; showing it again attaches the new one, which `current()` then gives to a resize.
+   */
+  const watch = watchBox<BoxRenderable>((box) => measure(box), (fn) => setTimeout(fn))
+  const resized = () => measure(watch.current())
   guard("tui.grid.size", () => app.context.renderer.on("resize", resized), undefined)
   onCleanup(() => guard("tui.grid.size", () => app.context.renderer.off("resize", resized), undefined))
-  /**
-   * The grid's own box. `onSizeChange` fires only when its size changes; when a section above it in
-   * the sidebar grows or shrinks, the box only moves. The terminal's native scene (2.6.6) refuses a
-   * "layout-changed" listener on a box ("Native scene does not support layout-changed hooks"), so the
-   * box uses its own lifecycle pass, which the scene runs at every paint, before that paint's layout:
-   * the pass only asks for one measurement right after the paint, when the box is where it was drawn.
-   * The signals change only when the box has moved, which paints once more and then settles.
-   */
-  let scheduled = false
-  let gone = false
-  const afterPaint = () => {
-    if (scheduled || gone) return
-    scheduled = true
-    setTimeout(() =>
-      guard(
-        "tui.grid.size",
-        () => {
-          scheduled = false
-          if (!gone) measure(node)
-        },
-        undefined,
-      ),
-    )
-  }
   const attach = (value: BoxRenderable) =>
     guard(
       "tui.grid.size",
       () => {
-        node = value
-        value.onLifecyclePass = () => guard("tui.grid.size", afterPaint, undefined)
-        onCleanup(() =>
-          guard(
-            "tui.grid.size",
-            () => {
-              gone = true
-              value.onLifecyclePass = null
-            },
-            undefined,
-          ),
-        )
+        const detach = watch.attach(value)
+        onCleanup(detach)
       },
       undefined,
     )
