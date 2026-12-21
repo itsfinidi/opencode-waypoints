@@ -13,8 +13,11 @@ export type ReuseState = "ready" | "ready-without-files" | "unavailable"
 export interface Reuse {
   /** What a row or a button for this message of `sessionID` should offer now. Never throws. */
   state(sessionID: string, id: MessageID): ReuseState
-  /** Reads the message again and inserts its text in the composer. Never rejects. */
-  run(id: MessageID): Promise<void>
+  /**
+   * Reads message `id` of `sessionID` again and inserts its text in the composer; does nothing when
+   * `sessionID` is no longer the routed session. Never rejects.
+   */
+  run(sessionID: string, id: MessageID): Promise<void>
 }
 
 export interface ReuseDeps {
@@ -34,11 +37,14 @@ export function createReuse(ctx: WindowContext, deps: ReuseDeps): Reuse {
   /** The composer on screen is the one of `sessionID`: not Settings, not a draft, not another session. */
   const writable = (sessionID: string) => composer().Active() === true && safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID
 
-  async function reuse(id: MessageID): Promise<void> {
+  async function reuse(sessionID: string, id: MessageID): Promise<void> {
     const messageID = safeID(id)
     // The session and its server as they are now: the answer must still be for this one.
     const current = session.current()
     if (messageID === undefined || current === undefined) return
+    // The row was offered for `sessionID`; the user went elsewhere before picking it: nothing to
+    // ask, nothing to say, nothing to insert.
+    if (safeID(sessionID) === undefined || current.id !== sessionID || safeID(shape(ctx.GetService("Sessions").Routed())?.id) !== sessionID) return
     let message: Awaited<ReturnType<typeof fetchUserText>>
     try {
       message = await fetchUserText(request(current.server), current.id, messageID)
@@ -71,10 +77,10 @@ export function createReuse(ctx: WindowContext, deps: ReuseDeps): Reuse {
         },
         "unavailable",
       ),
-    run: (id) =>
+    run: (sessionID, id) =>
       new Promise<void>((resolve) =>
         guardAsync("reuse.run", () => {
-          const done = reuse(id)
+          const done = reuse(sessionID, id)
           // Settles either way; a failure is recorded by `guardAsync`.
           done.then(
             () => resolve(),

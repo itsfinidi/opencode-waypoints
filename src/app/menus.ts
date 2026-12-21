@@ -161,9 +161,10 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
                 },
                 false,
               ),
-            run: (messageId) => {
-              const target = guard("menu.reuse.run", () => safeID(messageId), undefined)
-              return target === undefined ? undefined : reuse.run(target)
+            // Only in the session the menu was opened on: `run` does nothing once another is routed.
+            run: (messageId, context) => {
+              const asked = guard("menu.reuse.run", () => ({ target: safeID(messageId), sessionID: safeID(shape(context)?.sessionId) }), undefined)
+              return asked?.target === undefined || asked.sessionID === undefined ? undefined : reuse.run(asked.sessionID, asked.target)
             },
           }),
         )

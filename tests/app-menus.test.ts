@@ -166,6 +166,19 @@ test("menu offers to use a question again", async () => {
   expect(fake.services.Composer.SetText).not.toHaveBeenCalled()
 })
 
+test("menu uses a question again only in the session its menu was opened on", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  const before = fake.server.paths.length
+  // The row was offered for this session; the app hands back another one, or none, when picked.
+  await row(fake, "Use again").run(msgID(2), context(msgID(2), "user", OTHER))
+  await row(fake, "Use again").run(msgID(2), { messageId: msgID(2), role: "user" })
+  await row(fake, "Use again").run(msgID(2), context(msgID(2), "user", "bad id!"))
+  expect(fake.server.paths).toHaveLength(before)
+  expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
+  expect(fake.services.Toast.Show).not.toHaveBeenCalled()
+})
+
 test("menu offers no reuse on a reply, another session, without a composer or before the list", async () => {
   const fake = opened()
   expect(rows(fake, msgID(2)).map(([title]) => title)).not.toContain("Use again")

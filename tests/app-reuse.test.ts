@@ -99,7 +99,7 @@ test("reuse is unavailable before the list is complete", async () => {
 test("reuse inserts the message's text at the caret and focuses the composer, never replacing the draft", async () => {
   const { fake, reuse, toast } = await opened()
   fake.services.Composer.Text.mockReturnValue("Sample draft")
-  await reuse.run(msgID(1))
+  await reuse.run(SESSION, msgID(1))
   const composer = fake.services.Composer
   expect(composer.InsertText.mock.calls).toEqual([["Sample question"]])
   expect(composer.Focus).toHaveBeenCalledTimes(1)
@@ -112,14 +112,14 @@ test("reuse inserts the message's text at the caret and focuses the composer, ne
 
 test("reuse inserts what the user typed for a command, not its expansion", async () => {
   const { fake, reuse } = await opened()
-  await reuse.run(msgID(4))
+  await reuse.run(SESSION, msgID(4))
   expect(fake.services.Composer.InsertText.mock.calls).toEqual([["/sample-command"]])
 })
 
 test("reuse inserts nothing when the user went to another session meanwhile", async () => {
   const { fake, reuse, toast } = await opened()
   const release = holdMessage(fake)
-  const done = reuse.run(msgID(1))
+  const done = reuse.run(SESSION, msgID(1))
   await fake.clock.flush()
   fake.route(session(OTHER))
   release()
@@ -131,10 +131,29 @@ test("reuse inserts nothing when the user went to another session meanwhile", as
   expect(fake.server.paths.some((each) => each.path === `/api/session/${SESSION}/message/${msgID(1)}`)).toBe(true)
 })
 
+test("reuse does nothing for a session that is not the routed one", async () => {
+  const { fake, reuse, toast } = await opened()
+  // Another session's id while this one is routed: nothing is asked of any server.
+  const before = fake.server.paths.length
+  await expect(reuse.run(OTHER, msgID(1))).resolves.toBeUndefined()
+  expect(fake.server.paths).toHaveLength(before)
+  // The menu was opened on this session, and the user went to another one before picking.
+  fake.route(session(OTHER))
+  await fake.clock.flush()
+  const switched = fake.server.paths.length
+  await expect(reuse.run(SESSION, msgID(1))).resolves.toBeUndefined()
+  expect(fake.server.paths).toHaveLength(switched)
+  expect(fake.server.paths.some((each) => /\/message\/msg_/.test(each.path))).toBe(false)
+  expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
+  expect(fake.services.Composer.Focus).not.toHaveBeenCalled()
+  expect(toast).not.toHaveBeenCalled()
+  expect(reuseProblems()).toEqual([])
+})
+
 test("reuse inserts nothing when the composer went away meanwhile", async () => {
   const { fake, reuse } = await opened()
   const release = holdMessage(fake)
-  const done = reuse.run(msgID(1))
+  const done = reuse.run(SESSION, msgID(1))
   await fake.clock.flush()
   fake.services.Composer.Active.mockReturnValue(false)
   release()
@@ -146,7 +165,7 @@ test("reuse inserts nothing when the composer went away meanwhile", async () => 
 test("reuse says it could not read a message the server no longer has", async () => {
   const { fake, reuse, toast } = await opened()
   // Rewound away after the menu opened.
-  await reuse.run(msgID(99))
+  await reuse.run(SESSION, msgID(99))
   expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
   expect(reuseProblems()).toEqual([])
@@ -155,7 +174,7 @@ test("reuse says it could not read a message the server no longer has", async ()
 test("reuse says it could not read a message when the server fails", async () => {
   const { fake, reuse, toast } = await opened()
   fake.server.RequestAsync.mockRejectedValue(new Error("Sample question"))
-  await expect(reuse.run(msgID(1))).resolves.toBeUndefined()
+  await expect(reuse.run(SESSION, msgID(1))).resolves.toBeUndefined()
   expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
   expect(reuseProblems()).toEqual([])
@@ -165,7 +184,7 @@ test("reuse treats a message with only whitespace as unreadable", async () => {
   const { fake, reuse, toast } = await opened()
   // The list still shows text; the message read now has none.
   fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: [user(msgID(1), AT, "  \n ")], inbox: [] })
-  await reuse.run(msgID(1))
+  await reuse.run(SESSION, msgID(1))
   expect(toast.mock.calls).toEqual([["Couldn't read that message."]])
   expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
 })
@@ -175,10 +194,10 @@ test("reuse never throws or rejects, and keeps no message text in its problems",
   fake.services.Composer.InsertText.mockImplementation(() => {
     throw new Error("Sample question")
   })
-  await expect(reuse.run(msgID(1))).resolves.toBeUndefined()
+  await expect(reuse.run(SESSION, msgID(1))).resolves.toBeUndefined()
   expect(problems().get("reuse.run")).toBe("Error: failed")
   expect(() => reuse.state(undefined as unknown as string, 42 as unknown as string)).not.toThrow()
-  await expect(reuse.run(undefined as unknown as string)).resolves.toBeUndefined()
+  await expect(reuse.run(SESSION, undefined as unknown as string)).resolves.toBeUndefined()
   fake.services.Composer.Active.mockImplementation(() => {
     throw new Error("Sample question")
   })
@@ -198,5 +217,5 @@ test("reuse is unavailable, without throwing, when the composer service is", asy
   tracker.start()
   await fake.clock.flush()
   expect(reuse.state(SESSION, msgID(1))).toBe("unavailable")
-  await expect(reuse.run(msgID(1))).resolves.toBeUndefined()
+  await expect(reuse.run(SESSION, msgID(1))).resolves.toBeUndefined()
 })

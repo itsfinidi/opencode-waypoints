@@ -1019,9 +1019,10 @@ function addMenus(ctx, deps) {
               },
               false
             ),
-            run: (messageId) => {
-              const target = guard("menu.reuse.run", () => safeID(messageId), void 0);
-              return target === void 0 ? void 0 : reuse.run(target);
+            // Only in the session the menu was opened on: `run` does nothing once another is routed.
+            run: (messageId, context) => {
+              const asked = guard("menu.reuse.run", () => ({ target: safeID(messageId), sessionID: safeID(shape(context)?.sessionId) }), void 0);
+              return asked?.target === void 0 || asked.sessionID === void 0 ? void 0 : reuse.run(asked.sessionID, asked.target);
             }
           })
         );
@@ -1615,8 +1616,8 @@ function addRail(ctx, deps) {
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
     });
-    if (picked === "reuse") await reuse.run(id);
-    else if (picked === "unmark") marks.set(shown.key, id, void 0);
+    if (picked === "reuse") return reuse.run(shown.id, id);
+    if (picked === "unmark") marks.set(shown.key, id, void 0);
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor2(picked.slice(5))) marks.set(shown.key, id, picked.slice(5));
   }
   const actions = {
@@ -1832,10 +1833,11 @@ function createReuse(ctx, deps) {
   const { feed, session, request, toast, t } = deps;
   const composer = () => ctx.GetService("Composer");
   const writable = (sessionID) => composer().Active() === true && safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID;
-  async function reuse(id) {
+  async function reuse(sessionID, id) {
     const messageID = safeID(id);
     const current = session.current();
     if (messageID === void 0 || current === void 0) return;
+    if (safeID(sessionID) === void 0 || current.id !== sessionID || safeID(shape(ctx.GetService("Sessions").Routed())?.id) !== sessionID) return;
     let message;
     try {
       message = await fetchUserText(request(current.server), current.id, messageID);
@@ -1863,9 +1865,9 @@ function createReuse(ctx, deps) {
       },
       "unavailable"
     ),
-    run: (id) => new Promise(
+    run: (sessionID, id) => new Promise(
       (resolve) => guardAsync("reuse.run", () => {
-        const done = reuse(id);
+        const done = reuse(sessionID, id);
         done.then(
           () => resolve(),
           () => resolve()

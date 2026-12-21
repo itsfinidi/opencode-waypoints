@@ -268,10 +268,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" },
       ],
     })
-    // `run` checks again that the composer is still this session's before inserting anything.
-    if (picked === "reuse") await reuse.run(id)
+    // Only in the session the menu was opened on: `run` does nothing once another one is routed,
+    // and checks the composer again before inserting anything.
+    if (picked === "reuse") return reuse.run(shown.id, id)
     // The key was taken before the menu opened: a mark goes to its own session even after a switch.
-    else if (picked === "unmark") marks.set(shown.key, id, undefined)
+    if (picked === "unmark") marks.set(shown.key, id, undefined)
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor(picked.slice(5))) marks.set(shown.key, id, picked.slice(5) as (typeof MARK_COLORS)[number])
   }
 

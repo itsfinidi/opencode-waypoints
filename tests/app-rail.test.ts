@@ -122,6 +122,23 @@ test("picking Use again on a square inserts its question at the caret, keeping t
   expect([...problems().keys()].filter((part) => part.startsWith("rail") || part.startsWith("reuse"))).toEqual([])
 })
 
+test("Use again picked after the user went to another session inserts nothing", async () => {
+  const fake = await shown(3)
+  let pick!: (id: string) => void
+  fake.services.Menu.OpenAsync.mockImplementationOnce(() => new Promise<string>((resolve) => (pick = resolve)))
+  byKey(draw(fake)!, square(2))!.props.onContextMenu({ x: 800, y: 450 })
+  await fake.clock.flush()
+  // The menu is still open while the window routes to another session.
+  fake.route(session(OTHER))
+  await fake.clock.flush()
+  pick("reuse")
+  await fake.clock.flush()
+  expect(fake.server.paths.some((each) => /\/message\/msg_/.test(each.path))).toBe(false)
+  expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
+  expect(fake.services.Composer.Focus).not.toHaveBeenCalled()
+  expect(fake.services.Toast.Show).not.toHaveBeenCalled()
+})
+
 test("the square's Use again is disabled without the session's composer", async () => {
   const fake = await shown(3)
   fake.services.Composer.Active.mockReturnValue(false)
