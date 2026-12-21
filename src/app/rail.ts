@@ -316,19 +316,13 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys }
     if (previewID && !keys.has(previewID)) previewID = undefined
-    const previews = new Map<MessageID, string>()
-    for (const id of keys.keys()) {
-      const text = replies.previewOf(id)
-      if (text) previews.set(id, text)
-    }
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,
       texts,
       {
         entries,
-        previews,
-        ...(previewID ? { previewID } : {}),
+        ...(previewID ? { preview: { id: previewID, reply: replies.previewOf(previewID) } } : {}),
         ...(activeUser !== undefined ? { activeID: activeUser } : {}),
         ...(cursor !== undefined ? { cursorID: cursor } : {}),
         marks: book,

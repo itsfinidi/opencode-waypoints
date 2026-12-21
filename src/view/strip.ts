@@ -28,8 +28,7 @@ const SAFE = /^[A-Za-z0-9_-]+$/
 export interface StripModel {
   /** What to draw, already cut to the window: squares, gaps, day and compaction lines, pending prompts. */
   entries: readonly Entry[]
-  previews: ReadonlyMap<MessageID, string>
-  previewID?: MessageID
+  preview?: { id: MessageID; reply: string | undefined }
   /** The message being read. */
   activeID?: MessageID
   /** The square the keyboard is on. The app draws no focus ring, so the strip draws one. */
@@ -183,8 +182,10 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       : { fill: "surface-1" as const, border: "border-base" as const, hover: "surface-hover" as const }
   const ink = mark ? ui.hex(MARK_HEX[mark].text) : active ? ("text-strong" as const) : ("text-muted" as const)
   const number = ui.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })
-  const tip = !seeking && ui.tooltip
-    ? ui.tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: m.previewID === item.id }, [number, previewCard(ui, x, item, m.previews.get(item.id))])
+  // Scrolling redraws the strip frequently. Only build the card under the pointer.
+  const tooltip = !seeking && ui.tooltip
+  const tip = tooltip && m.preview?.id === item.id
+    ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui, x, item, m.preview.reply)])
     : undefined
   return ui.frame(
     {
@@ -197,7 +198,7 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       role: "button",
       focusable: true,
       label: x.t("square.label", { number: x.number(item.number) }),
-      ...(tip
+      ...(tooltip
         ? { onHover: (event: UiEvent) => a.previewHover(item.id, event?.entered === true) }
         : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" as const }),
       ...look,

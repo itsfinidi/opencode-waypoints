@@ -17,7 +17,6 @@ const NO_MARKS: Marks = { version: 1, marks: {} }
 const actions = (): StripActions => ({ jump: vi.fn(), menu: vi.fn(), page: vi.fn(), back: vi.fn(), filter: vi.fn(), hover: vi.fn(), previewHover: vi.fn(), key: vi.fn() })
 const model = (entries: readonly Entry[], extra: Partial<StripModel> = {}): StripModel => ({
   entries,
-  previews: new Map(),
   marks: NO_MARKS,
   onlyMarked: false,
   hasMarks: false,
@@ -64,8 +63,17 @@ test("a square jumps on a press and opens the menu where the pointer is", () => 
   expect(square.props.help).toBeUndefined()
 })
 
+test("scrolling builds no hidden cards, and hover builds only the current card", () => {
+  const entries = waypoints(9)
+  expect(walk(draw(model(entries))).filter((n) => n.type === "tooltip")).toHaveLength(0)
+  const hovered = draw(model(entries, { preview: { id: "msg_1", reply: undefined } }))
+  expect(walk(hovered).filter((n) => n.type === "tooltip")).toHaveLength(1)
+  expect(textOf(hovered)).toContain("Question 1")
+  expect(textOf(hovered)).not.toContain("Assistant")
+})
+
 test("the native preview keeps the square as its interactive anchor and limits both sections", () => {
-  const root = draw(model(waypoints(3), { previews: new Map([["msg_2", "Sample reply"]]) }))
+  const root = draw(model(waypoints(3), { preview: { id: "msg_2", reply: "Sample reply" } }))
   const square = byKey(root, "sq:msg_2")!
   const tip = walk(square).find((n) => n.type === "tooltip")
   expect(tip?.props.side).toBe("left")
@@ -79,7 +87,7 @@ test("the native preview keeps the square as its interactive anchor and limits b
 })
 
 test("a prompt with only an attachment keeps the count and no empty text block", () => {
-  const root = draw(model([{ ...waypoint(1, ""), files: 1 }]))
+  const root = draw(model([{ ...waypoint(1, ""), files: 1 }], { preview: { id: "msg_1", reply: undefined } }))
   expect(textOf(root)).toContain("1 attachment")
   expect(walk(root).some((n) => n.content === "")).toBe(false)
 })

@@ -1183,7 +1183,8 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
   const number = ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink });
-  const tip = !seeking && ui2.tooltip ? ui2.tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: m.previewID === item.id }, [number, previewCard(ui2, x, item, m.previews.get(item.id))]) : void 0;
+  const tooltip = !seeking && ui2.tooltip;
+  const tip = tooltip && m.preview?.id === item.id ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui2, x, item, m.preview.reply)]) : void 0;
   return ui2.frame(
     {
       key,
@@ -1195,7 +1196,7 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       role: "button",
       focusable: true,
       label: x.t("square.label", { number: x.number(item.number) }),
-      ...tip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" },
+      ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" },
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
@@ -1578,19 +1579,13 @@ function addRail(ctx, deps) {
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
     if (previewID && !keys.has(previewID)) previewID = void 0;
-    const previews = /* @__PURE__ */ new Map();
-    for (const id of keys.keys()) {
-      const text = replies.previewOf(id);
-      if (text) previews.set(id, text);
-    }
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
       texts,
       {
         entries,
-        previews,
-        ...previewID ? { previewID } : {},
+        ...previewID ? { preview: { id: previewID, reply: replies.previewOf(previewID) } } : {},
         ...activeUser !== void 0 ? { activeID: activeUser } : {},
         ...cursor !== void 0 ? { cursorID: cursor } : {},
         marks: book,
