@@ -1,5 +1,5 @@
-// The rows Waypoints adds to a user message's menu: "Message #7", and one row per mark colour
-// plus "Remove mark". The app's message menu takes no submenu, so the colours are flat rows.
+// The rows Waypoints adds to a user message's menu: "Message #7", one row per mark colour plus
+// "Remove mark", and "Use again". The app's message menu takes no submenu, so the colours are flat rows.
 import { MARK_COLORS, markKey, type MarkColor } from "../model/marks"
 import type { MessageID } from "../model/types"
 import type { Feed } from "../source/feed"
@@ -8,6 +8,7 @@ import type { Ui } from "../view/ui"
 import { relabelled, type Parts } from "./contributions"
 import { guard } from "./guard"
 import type { MarkStore } from "./marks"
+import type { Reuse, ReuseState } from "./reuse"
 import { shownList, type SessionTracker } from "./session"
 
 export interface MenuDeps {
@@ -15,6 +16,7 @@ export interface MenuDeps {
   feed: Feed
   session: SessionTracker
   marks: MarkStore
+  reuse: Reuse
   parts: Parts
 }
 
@@ -25,7 +27,7 @@ interface Target {
 }
 
 export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
-  const { ui, feed, session, marks, parts } = deps
+  const { ui, feed, session, marks, reuse, parts } = deps
   // Each part gets the services it needs inside its own guard: one that fails leaves the rest of the window working.
 
   // The number only when the complete list knows it: never in a subagent's session or before the list is there.
@@ -128,6 +130,43 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
           run: (id, context) => mark(id, context, undefined),
         }),
       )
+    })
+  })
+  // "Use again" on a question of the routed session while its composer is on screen; the one
+  // with attachments says they stay behind. Only one of the two rows shows at a time.
+  parts.add("menu.reuse", () => {
+    const i18n = ctx.GetService("I18n")
+    // Without a composer service the part fails here, on its own, and `diagnose` names it.
+    if (typeof ctx.GetService("Composer").InsertText !== "function") throw new Error("The composer cannot take text")
+    const rows: [id: string, title: string, state: ReuseState][] = [
+      ["reuse", "menu.reuse", "ready"],
+      ["reuse.files", "menu.reuse.files", "ready-without-files"],
+    ]
+    relabelled("menu.reuse", i18n, (into) => {
+      for (const [id, title, state] of rows)
+        into.push(
+          ctx.AddMenuItem({
+            menu: "session.message",
+            id,
+            title: i18n.T(title),
+            order: MARK_COLORS.length + 1,
+            when: (messageId, context) =>
+              guard(
+                "menu.when",
+                () => {
+                  const message = shape(context)
+                  const sessionID = message?.sessionId
+                  const target = safeID(messageId)
+                  return message?.role === "user" && typeof sessionID === "string" && target !== undefined && reuse.state(sessionID, target) === state
+                },
+                false,
+              ),
+            run: (messageId) => {
+              const target = guard("menu.reuse", () => safeID(messageId), undefined)
+              return target === undefined ? undefined : reuse.run(target)
+            },
+          }),
+        )
     })
   })
 }

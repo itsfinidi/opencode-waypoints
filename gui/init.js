@@ -74,6 +74,13 @@ function oldestFirst(newestFirst) {
     return true;
   });
 }
+async function fetchUserText(request, sessionID, messageID) {
+  const response = await request(`/api/session/${encodeURIComponent(sessionID)}/message/${encodeURIComponent(messageID)}`);
+  if (!response.ok) return void 0;
+  const input = toUserInput(shape(response.json)?.data);
+  if (input === void 0 || input.id !== messageID) return void 0;
+  return { text: input.displayText ?? input.text, files: input.files };
+}
 function toUserInput(message) {
   const value = shape(message);
   if (!value || value.type !== "user") return void 0;
@@ -562,7 +569,7 @@ function addCommands(ctx, deps) {
 
 // src/app/diagnose.ts
 var VERSION = true ? "0.4.0" : "dev";
-var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"];
+var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {
     try {
@@ -898,7 +905,7 @@ function keepMarks(feed, marks, keyOf) {
 
 // src/app/menus.ts
 function addMenus(ctx, deps) {
-  const { ui: ui2, feed, session, marks, parts } = deps;
+  const { ui: ui2, feed, session, marks, reuse, parts } = deps;
   parts.add("menu.number", () => {
     const i18n = ctx.GetService("I18n");
     ctx.AddSlot({
@@ -985,6 +992,39 @@ function addMenus(ctx, deps) {
           run: (id, context) => mark(id, context, void 0)
         })
       );
+    });
+  });
+  parts.add("menu.reuse", () => {
+    const i18n = ctx.GetService("I18n");
+    if (typeof ctx.GetService("Composer").InsertText !== "function") throw new Error("The composer cannot take text");
+    const rows = [
+      ["reuse", "menu.reuse", "ready"],
+      ["reuse.files", "menu.reuse.files", "ready-without-files"]
+    ];
+    relabelled("menu.reuse", i18n, (into) => {
+      for (const [id, title, state] of rows)
+        into.push(
+          ctx.AddMenuItem({
+            menu: "session.message",
+            id,
+            title: i18n.T(title),
+            order: MARK_COLORS.length + 1,
+            when: (messageId, context) => guard(
+              "menu.when",
+              () => {
+                const message = shape(context);
+                const sessionID = message?.sessionId;
+                const target = safeID(messageId);
+                return message?.role === "user" && typeof sessionID === "string" && target !== void 0 && reuse.state(sessionID, target) === state;
+              },
+              false
+            ),
+            run: (messageId) => {
+              const target = guard("menu.reuse", () => safeID(messageId), void 0);
+              return target === void 0 ? void 0 : reuse.run(target);
+            }
+          })
+        );
     });
   });
 }
@@ -1783,6 +1823,55 @@ function trackReplies(ctx, session) {
   };
 }
 
+// src/app/reuse.ts
+function createReuse(ctx, deps) {
+  const { feed, session, request, toast, t } = deps;
+  const composer = () => ctx.GetService("Composer");
+  const writable = (sessionID) => composer().Active() === true && safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID;
+  async function reuse(id) {
+    const messageID = safeID(id);
+    const current = session.current();
+    if (messageID === void 0 || current === void 0) return;
+    let message;
+    try {
+      message = await fetchUserText(request(current.server), current.id, messageID);
+    } catch {
+      message = void 0;
+    }
+    if (message === void 0 || message.text.trim() === "") {
+      toast(t("reuse.failed"));
+      return;
+    }
+    if (!writable(current.id)) return;
+    const box = composer();
+    box.InsertText(message.text);
+    box.Focus();
+  }
+  return {
+    state: (sessionID, id) => guard(
+      "reuse.state",
+      () => {
+        const shown = shownList(feed, session);
+        if (shown === void 0 || typeof sessionID !== "string" || shown.sessionID !== sessionID || typeof id !== "string") return "unavailable";
+        const waypoint = shown.model.waypoints.get(id);
+        if (waypoint === void 0 || waypoint.preview === "" || !writable(sessionID)) return "unavailable";
+        return waypoint.files > 0 ? "ready-without-files" : "ready";
+      },
+      "unavailable"
+    ),
+    run: (id) => new Promise(
+      (resolve) => guardAsync("reuse.run", () => {
+        const done = reuse(id);
+        done.then(
+          () => resolve(),
+          () => resolve()
+        );
+        return done;
+      })
+    )
+  };
+}
+
 // src/app/window.ts
 function safeDelay(task2) {
   return (seconds, fn) => {
@@ -1822,10 +1911,17 @@ function startWindow(ctx, host) {
         return shown?.id === sessionID ? markKey(shown.server, shown.id) : void 0;
       });
       const parts = createParts();
+      const reuse = createReuse(ctx, {
+        feed,
+        session,
+        request: (route) => serverRequest(server, route),
+        toast: (text) => guard("reuse.toast", () => void ctx.GetService("Toast").Show({ title: text }), void 0),
+        t: (key) => ctx.GetService("I18n").T(key)
+      });
       let rail;
       parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies })));
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
-      addMenus(ctx, { ui: host.ui, feed, session, marks, parts });
+      addMenus(ctx, { ui: host.ui, feed, session, marks, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));
       guard(

@@ -96,7 +96,7 @@ test("diagnose output contains no message text", async () => {
   const lines = spec.body.split("\n")
   expect(lines).toHaveLength(5)
   expect(lines[0]).toMatch(/^Services: .*Timeline/)
-  expect(lines[1]).toBe("Parts added: rail, answer, menu.number, menu.marks, settings, commands")
+  expect(lines[1]).toBe("Parts added: rail, answer, menu.number, menu.marks, menu.reuse, settings, commands")
   expect(lines[2]).toBe(`Message list: ready · ${SESSION} · 2`)
   expect(lines[3]).toMatch(/^Problems: /)
   expect(lines[4]).toMatch(/^Version: .* · contract 1\.21$/)

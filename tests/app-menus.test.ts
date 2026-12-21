@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { problems } from "../src/app/guard"
 import { startWindow } from "../src/app/window"
 import { markKey } from "../src/model/marks"
-import { childSession, inboxItem, msgID, rootSession, transcript } from "./fixtures/api"
+import { assistant, childSession, inboxItem, msgID, rootSession, transcript, user } from "./fixtures/api"
 import { fakeCtx, session } from "./fixtures/ctx"
 import { node } from "./fixtures/ui"
 
@@ -16,7 +16,7 @@ type Item = {
   title: string
   when: (id: string, context?: unknown) => boolean
   enabled?: (id: string, context?: unknown) => boolean
-  run: (id?: string, context?: unknown) => void
+  run: (id?: string, context?: unknown) => unknown
 }
 
 function opened(data: unknown = rootSession(SESSION)) {
@@ -40,6 +40,7 @@ const numberRow = (fake: ReturnType<typeof fakeCtx>, messageId: string, role = "
 const book = (fake: ReturnType<typeof fakeCtx>) => (fake.store.data.get("marks") as { sessions: Record<string, Record<string, string>> } | undefined)?.sessions ?? {}
 
 const COLOURS = ["Mark red", "Mark orange", "Mark green", "Mark blue", "Mark purple"]
+const REUSE = ["Use again", true] as const
 
 test("menu shows number and colours on a user message", async () => {
   const fake = opened()
@@ -47,11 +48,11 @@ test("menu shows number and colours on a user message", async () => {
   expect(fake.slots.find((slot) => slot.id === "number")!.at).toBe("session.message.menu")
   expect(numberRow(fake, msgID(2))!.content).toBe("Message #2")
   expect(items(fake).every((item) => item.menu === "session.message")).toBe(true)
-  expect(rows(fake, msgID(2))).toEqual(COLOURS.map((title) => [title, true]))
+  expect(rows(fake, msgID(2))).toEqual([...COLOURS.map((title) => [title, true]), REUSE])
   row(fake, "Mark green").run(msgID(2), context(msgID(2)))
   expect(book(fake)[HERE]).toEqual({ [msgID(2)]: "green" })
   // The colour it has is shown disabled, and it can be removed.
-  expect(rows(fake, msgID(2))).toEqual([...COLOURS.map((title) => [title, title !== "Mark green"]), ["Remove mark", true]])
+  expect(rows(fake, msgID(2))).toEqual([...COLOURS.map((title) => [title, title !== "Mark green"]), ["Remove mark", true], REUSE])
   row(fake, "Remove mark").run(msgID(2), context(msgID(2)))
   expect(book(fake)[HERE]).toBeUndefined()
 })
@@ -73,7 +74,7 @@ test("menu shows no number and no colour before the list is complete", async () 
   expect(rows(fake, msgID(2))).toEqual([])
   await fake.clock.flush()
   expect(numberRow(fake, msgID(2))!.content).toBe("Message #2")
-  expect(rows(fake, msgID(2))).toHaveLength(5)
+  expect(rows(fake, msgID(2))).toEqual([...COLOURS.map((title) => [title, true]), REUSE])
 })
 
 test("menu offers no colour on a message the list does not keep, but a mark on it can still be removed", async () => {
@@ -138,6 +139,87 @@ test("menu titles follow the language", async () => {
   const fake = opened()
   await fake.clock.flush()
   fake.speak("es")
-  expect(items(fake).map((item) => item.title)).toEqual(["Marcar en rojo", "Marcar en naranja", "Marcar en verde", "Marcar en azul", "Marcar en morado", "Quitar marca"])
+  expect(items(fake).map((item) => item.title)).toEqual([
+    "Marcar en rojo",
+    "Marcar en naranja",
+    "Marcar en verde",
+    "Marcar en azul",
+    "Marcar en morado",
+    "Quitar marca",
+    "Volver a usar",
+    "Volver a usar (sin adjuntos)",
+  ])
   expect(numberRow(fake, msgID(2))!.content).toBe("Mensaje #2")
+})
+
+test("menu offers to use a question again", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  expect(items(fake).filter((item) => item.id.startsWith("reuse")).map((item) => [item.id, item.menu])).toEqual([
+    ["reuse", "session.message"],
+    ["reuse.files", "session.message"],
+  ])
+  fake.services.Composer.Text.mockReturnValue("Sample draft")
+  await row(fake, "Use again").run(msgID(2), context(msgID(2)))
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question"]])
+  expect(fake.services.Composer.Focus).toHaveBeenCalledTimes(1)
+  expect(fake.services.Composer.SetText).not.toHaveBeenCalled()
+})
+
+test("menu offers no reuse on a reply, another session, without a composer or before the list", async () => {
+  const fake = opened()
+  expect(rows(fake, msgID(2)).map(([title]) => title)).not.toContain("Use again")
+  await fake.clock.flush()
+  expect(rows(fake, msgID(2, "a"), "assistant")).toEqual([])
+  expect(rows(fake, msgID(2), "user", OTHER)).toEqual([])
+  // A reply's id with a user's role, as an odd app might send: not a question of the list.
+  expect(rows(fake, msgID(2, "a")).map(([title]) => title)).not.toContain("Use again")
+  fake.services.Composer.Active.mockReturnValue(false)
+  expect(rows(fake, msgID(2)).map(([title]) => title)).not.toContain("Use again")
+})
+
+test("menu offers reuse without attachments on a question that had some, and none on an attachment alone", async () => {
+  const fake = fakeCtx()
+  const at = 1797521844324
+  const list = [
+    user(msgID(1), at, "Sample question with a file", { files: [{ name: "sample.png" }] }),
+    assistant(msgID(1, "a"), at + 10),
+    user(msgID(2), at + 1000, "", { files: [{ name: "sample.png" }] }),
+    assistant(msgID(2, "a"), at + 1010),
+  ]
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: list, inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(rows(fake, msgID(1))).toEqual([...COLOURS.map((title) => [title, true]), ["Use again (without attachments)", true]])
+  expect(rows(fake, msgID(2))).toEqual(COLOURS.map((title) => [title, true]))
+  await row(fake, "Use again (without attachments)").run(msgID(1), context(msgID(1)))
+  expect(fake.services.Composer.InsertText.mock.calls).toEqual([["Sample question with a file"]])
+})
+
+test("menu says when a question could not be read again", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  fake.server.RequestAsync.mockRejectedValue(new Error("Sample question"))
+  await row(fake, "Use again").run(msgID(2), context(msgID(2)))
+  expect(fake.services.Toast.Show.mock.calls).toEqual([[{ title: "Couldn’t read that message" }]])
+  expect(fake.services.Composer.InsertText).not.toHaveBeenCalled()
+  expect([...problems().keys()].filter((part) => part.includes("reuse"))).toEqual([])
+})
+
+test("a broken composer leaves only reuse out, and diagnose names it", async () => {
+  const fake = fakeCtx({ broken: ["Composer"] })
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(rows(fake, msgID(2))).toEqual(COLOURS.map((title) => [title, true]))
+  expect(numberRow(fake, msgID(2))!.content).toBe("Message #2")
+  const diagnose = (fake.added.commands as { id: string; run: () => void }[]).find((each) => each.id === "diagnose")!
+  diagnose.run()
+  await fake.clock.flush()
+  const body = (fake.services.Dialog.AlertAsync.mock.calls[0]![0] as { body: string }).body
+  expect(body).toMatch(/^Services: .*Composer/)
+  expect(body).toContain("menu.reuse: Error: failed")
+  expect(body).not.toMatch(/Parts added: .*menu\.reuse/)
 })

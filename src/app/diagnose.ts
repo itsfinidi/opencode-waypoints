@@ -8,7 +8,7 @@ declare const WAYPOINTS_VERSION: string | undefined
 const VERSION = typeof WAYPOINTS_VERSION === "string" ? WAYPOINTS_VERSION : "dev"
 
 /** The services Waypoints uses. */
-const SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog"] as const
+const SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"] as const
 
 export interface DiagnoseDeps {
   feed: Feed
