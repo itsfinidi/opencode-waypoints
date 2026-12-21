@@ -486,7 +486,8 @@ function rule(label2, width, fill) {
   const head = `${fill}${fill} `;
   const room = columns - head.length;
   if (room <= 0) return head.slice(0, columns);
-  const text = label2.length + 1 <= room ? `${label2} ` : `${label2.slice(0, Math.max(0, room - 1)).trimEnd()} …`.slice(0, room);
+  const cut = label2.slice(0, Math.max(0, room - 2)).trimEnd();
+  const text = label2.length + 1 <= room ? `${label2} ` : (cut === "" ? "…" : `${cut} …`).slice(0, room);
   return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`;
 }
 var SCREEN_ROWS = 24;

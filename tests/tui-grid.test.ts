@@ -182,6 +182,9 @@ describe("rule", () => {
   })
   test("a label wider than the slot is cut, never wrapped", () => {
     expect(rule("Context compacted automatically", 12, "─")).toBe("── Context …")
+    // Seen in the terminal at 160×45 (a 37-column slot): the cut label lost its "…" and read "6:35".
+    expect(rule("Context compacted manually · 6:35 PM", 37, "─")).toBe("── Context compacted manually · 6:3 …")
+    expect(rule("abcdefghij", 8, "─")).toBe("── abc …")
     expect(rule("Today", 0, "╌")).toBe("")
     expect(rule("Today", Number.NaN, "╌")).toBe("")
   })

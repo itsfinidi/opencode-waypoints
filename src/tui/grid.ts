@@ -124,7 +124,9 @@ export function rule(label: string, width: number, fill: string): string {
   const head = `${fill}${fill} `
   const room = columns - head.length
   if (room <= 0) return head.slice(0, columns)
-  const text = label.length + 1 <= room ? `${label} ` : `${label.slice(0, Math.max(0, room - 1)).trimEnd()} …`.slice(0, room)
+  // Cut: room for the kept words, a space and "…".
+  const cut = label.slice(0, Math.max(0, room - 2)).trimEnd()
+  const text = label.length + 1 <= room ? `${label} ` : (cut === "" ? "…" : `${cut} …`).slice(0, room)
   return `${head}${text}${fill.repeat(Math.max(0, room - text.length))}`
 }
 
