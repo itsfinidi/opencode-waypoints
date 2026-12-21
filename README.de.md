@@ -24,7 +24,7 @@
 > [!IMPORTANT]
 > **Waypoints 0.5 braucht OpenCode Desktop 2.6.1 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
 
-Ein inoffizielles Plugin für OpenCode Desktop: ein nummeriertes Quadrat für jede Nachricht, die du gesendet hast, damit die Frage von vor einer Stunde nur einen Klick entfernt ist. Es liest deine Sitzung nur; es sendet nichts, macht nichts rückgängig und löscht nichts.
+Ein inoffizielles Plugin für OpenCode Desktop und auch für OpenCode im Terminal: ein nummeriertes Quadrat für jede Nachricht, die du gesendet hast, damit die Frage von vor einer Stunde nur einen Klick entfernt ist. Es liest deine Sitzung nur; es sendet nichts, macht nichts rückgängig und löscht nichts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/de/hero-dark.png">
@@ -237,7 +237,7 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tas
 - Es ändert nie eine Sitzung. Es sendet nichts, macht nichts rückgängig, zweigt nichts ab und löscht nichts. **Erneut verwenden** setzt nur Text in das Feld, in dem du schreibst; ob du ihn sendest, entscheidest du.
 - Es stellt keine eigenen Netzwerkanfragen. Es liest Nachrichten vom OpenCode-Server, zu dem die Sitzung gehört, und sonst nichts.
 - Es zeigt in Sitzungen von Unteragenten weder Leiste noch Nummern und in Sitzungen mit weniger als zwei Nachrichten von dir keine Leiste.
-- Es funktioniert nicht im Terminal.
+- Im Terminal gibt es keine Vorschau, kein **Erneut verwenden** und keine Nummer oder Uhrzeit unter den Antworten.
 
 </details>
 
@@ -251,6 +251,55 @@ Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein e
 Die Plugin-Schnittstelle von OpenCode Desktop ist noch experimentell, und Waypoints liest die Nachrichten über die eigene API des Servers, die nicht dazugehört. Nach einem OpenCode-Update kann ein Teil ausfallen: Dieser Teil blendet sich aus, der Rest funktioniert weiter, und **Waypoints: Diagnose** nennt ihn. Die Oberfläche des Plugins gibt es auf Englisch, Spanisch, Französisch, Deutsch, Italienisch, Portugiesisch (Brasilien), vereinfachtem Chinesisch, Japanisch und Koreanisch; sie folgt der Sprache der App. Alle nicht englischen Anleitungen, auch diese, wurden ohne muttersprachliche Durchsicht übersetzt; Korrekturen sind willkommen.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
+
+</details>
+
+## Im Terminal
+
+Im Terminal von OpenCode (OpenCode 2.6.6 oder neuer) zeigt Waypoints dieselben Nummern als Raster aus Quadraten in der Seitenleiste. Die Installation oben deckt das mit ab.
+
+<img width="100%" alt="Eine Beispielsitzung im Terminal von OpenCode. In der Seitenleiste rechts, unter Context, das Raster von Waypoints: die Quadrate 1 bis 3, eine gepunktete Linie mit der Aufschrift heute, 4 und 5 (5 grün), eine durchgezogene Linie, wo der Kontext komprimiert wurde, dann 6 bis 10 (7 lila)" src="docs/screenshots/de/terminal.png">
+
+- **Klicke** auf ein Quadrat oder tippe `/wp 7`, um zu Nachricht 7 zu springen.
+- **Rechtsklick** auf ein Quadrat oder `/wp-mark 7`: markieren.
+- **★** zeigt nur die markierten Quadrate; **↩** bringt dich zurück.
+
+<details>
+<summary><strong>Das Terminal: Installation, Verwendung und Grenzen</strong></summary>
+
+#### Installation
+
+Jeder der Wege oben trägt Waypoints in `opencode.json` ein, und von dort laden es OpenCode Desktop und jedes Terminal, das mit diesem OpenCode-Server verbunden ist. Soll es nur im Terminal laufen, trage stattdessen den Pfad einer lokalen Kopie (siehe **Lokaler Ordner, ZIP oder von Hand**) unter `plugins` in `~/.config/opencode/cli.json` ein:
+
+```json
+{
+  "plugins": ["/home/alex/tools/opencode-waypoints"]
+}
+```
+
+#### Verwendung
+
+Das Raster steht in der Seitenleiste unter **Context**, die älteste Nachricht zuerst, mit den Nummern, die OpenCode Desktop zeigt. Seine Kopfzeile lautet **Waypoints · 230**, sobald die vollständige Liste der Nachrichten der Sitzung bekannt ist. Ein markiertes Quadrat nimmt die Farbe seiner Markierung an. Eine gepunktete Linie mit dem Datum zeigt, wo ein neuer Tag beginnt, eine durchgezogene, wo der Kontext komprimiert wurde. Eine Nachricht, die nur Anhänge hat, ist grau; eine, die in der Warteschlange wartet, ist abgeblendet und hat keine Nummer. In einer langen Sitzung zeigt das Raster die erste und die neuesten Nachrichten, mit **[ … ]** anstelle der übrigen: Klicke darauf, um die verborgenen Nachrichten zu sehen. Sitzungen von Unteragenten haben kein Raster.
+
+- **Springen:** Klicke auf ein Quadrat oder tippe `/wp 7` in das Feld, in dem du schreibst.
+- **Markieren:** Rechtsklick auf ein Quadrat oder `/wp-mark 7`. Ein Dialog zeigt die Uhrzeit und den Anfang der Nachricht, die fünf Farben und **Markierung entfernen**.
+- **★** in der Kopfzeile zeigt nur die markierten Quadrate; klicke erneut darauf, um alle zu sehen.
+- **↩** in der Kopfzeile führt zurück zu dem Quadrat, zu dem du davor gesprungen bist, oder nach deinem ersten Sprung zum Ende der Unterhaltung.
+- **Ctrl+P** listet die Befehle des Terminals auf: **Waypoints: zu Nachricht springen…** und **Waypoints: Nachricht markieren…** fragen nach der Nummer; **Waypoints: Zurückgehen**, **Waypoints: Raster ein- oder ausblenden** und **Waypoints: Diagnose** brauchen keine.
+
+Die Texte folgen der Sprache, die dein System einstellt (`LC_ALL`, `LC_MESSAGES` oder `LANG`). Die eigenen Wörter des Terminals, etwa **Jump to message**, sind Englisch.
+
+#### Grenzen
+
+- Bei 120 Spalten oder weniger blendet das Terminal seine Seitenleiste aus, und mit ihr das Raster. Drücke **Ctrl+X**, dann **B**, um sie einzublenden. Das Terminal speichert diese Wahl in seiner `cli.json` und behält sie für alle Sitzungen bei, auch in einem breiteren Fenster: Mit denselben Tasten änderst du sie. `/wp 7` und `/wp-mark 7` funktionieren auch bei ausgeblendeter Seitenleiste.
+- Zu einer Nachricht, die nur Anhänge hat, kommst du nicht: Ein Klick auf ihr Quadrat öffnet stattdessen **Jump to message** des Terminals, mit einem kurzen Hinweis. Dasselbe tut Waypoints immer, wenn es nicht sicher sein kann, bei der richtigen Nachricht zu landen.
+- **↩** kennt nur die Sprünge mit Waypoints, nicht, wohin du von Hand gescrollt hast.
+- Markierungen aus dem Terminal werden auf dem Computer gespeichert, auf dem es läuft, getrennt von denen aus OpenCode Desktop: Ein Quadrat, das im einen markiert ist, ist es im anderen nicht.
+- Es gibt keine Vorschau, kein **Erneut verwenden**, keine Nummer und Uhrzeit unter den Antworten und keine Hervorhebung der Nachricht, die du gerade liest.
+- Im Terminal braucht es OpenCode 2.6.6 oder neuer.
+- Steht Waypoints in `opencode.json`, lädt das Terminal es ebenfalls, auch wenn ein Update den Terminal-Teil mitbringt, und fragt vorher nicht: Das Terminal hat keinen Zustimmungsdialog für Plugins. **Waypoints: Raster ein- oder ausblenden** blendet das Raster aus.
+
+Geprüft im Terminal von OpenCode 2.6.6 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, die Linien für Komprimierung und Tag, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json` und aus einer lokalen Wegwerf-npm-Registry installiert, die spanischen Texte und dass sich keine Sitzung ändert. Klicks und Tasten wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer und andere Designs als das Standarddesign.
 
 </details>
 

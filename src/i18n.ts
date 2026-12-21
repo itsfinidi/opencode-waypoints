@@ -69,10 +69,8 @@ const en = {
   "tui.diagnose.missing": "This terminal lacks {{what}}. Waypoints needs OpenCode 2.6.6 or later.",
 }
 
-/** The terminal's texts. Until they are translated, only English has them and fills them in every language. */
-type Untranslated = Extract<keyof typeof en, `tui.${string}`>
-/** Every key of English; the terminal's untranslated ones may be missing. */
-type Dictionary = Omit<typeof en, Untranslated> & Partial<Pick<typeof en, Untranslated>>
+/** Every key of English, each language in its own words. */
+type Dictionary = typeof en
 
 const es: Dictionary = {
   "rail.label": "Tus mensajes",
@@ -129,6 +127,17 @@ const es: Dictionary = {
   "diagnose.problems": "Problemas",
   "diagnose.none": "Ninguno",
   "diagnose.version": "Versión",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: ir al mensaje…",
+  "tui.command.mark": "Waypoints: marcar un mensaje…",
+  "tui.command.toggle": "Waypoints: mostrar u ocultar la cuadrícula",
+  "tui.command.back": "Waypoints: volver",
+  "tui.jump.unknown": "No hay ningún mensaje {{number}}.",
+  "tui.jump.timeline": "Waypoints no puede ir directamente al mensaje {{number}}. Elígelo en Jump to message.",
+  "tui.mark.title": "Mensaje {{number}}",
+  "tui.diagnose.missing": "A esta terminal le falta {{what}}. Waypoints necesita OpenCode 2.6.6 o posterior.",
 }
 
 // French.
@@ -187,6 +196,17 @@ const fr: Dictionary = {
   "diagnose.problems": "Problèmes",
   "diagnose.none": "Aucun",
   "diagnose.version": "Version",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: aller au message…",
+  "tui.command.mark": "Waypoints: marquer un message…",
+  "tui.command.toggle": "Waypoints: afficher ou masquer la grille",
+  "tui.command.back": "Waypoints: revenir en arrière",
+  "tui.jump.unknown": "Il n’y a pas de message {{number}}.",
+  "tui.jump.timeline": "Waypoints ne peut pas aller directement au message {{number}}. Choisissez-le dans Jump to message.",
+  "tui.mark.title": "Message {{number}}",
+  "tui.diagnose.missing": "Il manque {{what}} à ce terminal. Waypoints nécessite OpenCode 2.6.6 ou une version ultérieure.",
 }
 
 // German.
@@ -245,6 +265,17 @@ const de: Dictionary = {
   "diagnose.problems": "Probleme",
   "diagnose.none": "Keine",
   "diagnose.version": "Version",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: zu Nachricht springen…",
+  "tui.command.mark": "Waypoints: Nachricht markieren…",
+  "tui.command.toggle": "Waypoints: Raster ein- oder ausblenden",
+  "tui.command.back": "Waypoints: Zurückgehen",
+  "tui.jump.unknown": "Es gibt keine Nachricht {{number}}.",
+  "tui.jump.timeline": "Waypoints kann nicht direkt zu Nachricht {{number}} springen. Wähle sie in Jump to message aus.",
+  "tui.mark.title": "Nachricht {{number}}",
+  "tui.diagnose.missing": "Diesem Terminal fehlt {{what}}. Waypoints braucht OpenCode 2.6.6 oder neuer.",
 }
 
 // Italian.
@@ -303,6 +334,17 @@ const it: Dictionary = {
   "diagnose.problems": "Problemi",
   "diagnose.none": "Nessuno",
   "diagnose.version": "Versione",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: vai al messaggio…",
+  "tui.command.mark": "Waypoints: contrassegna un messaggio…",
+  "tui.command.toggle": "Waypoints: mostra o nascondi la griglia",
+  "tui.command.back": "Waypoints: torna indietro",
+  "tui.jump.unknown": "Il messaggio {{number}} non esiste.",
+  "tui.jump.timeline": "Waypoints non può andare direttamente al messaggio {{number}}. Sceglilo in Jump to message.",
+  "tui.mark.title": "Messaggio {{number}}",
+  "tui.diagnose.missing": "In questo terminale manca {{what}}. Waypoints richiede OpenCode 2.6.6 o successivo.",
 }
 
 // Brazilian Portuguese; OpenCode has no European Portuguese interface.
@@ -361,6 +403,17 @@ const br: Dictionary = {
   "diagnose.problems": "Problemas",
   "diagnose.none": "Nenhum",
   "diagnose.version": "Versão",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: ir para a mensagem…",
+  "tui.command.mark": "Waypoints: marcar uma mensagem…",
+  "tui.command.toggle": "Waypoints: mostrar ou ocultar a grade",
+  "tui.command.back": "Waypoints: voltar",
+  "tui.jump.unknown": "Não existe a mensagem {{number}}.",
+  "tui.jump.timeline": "O Waypoints não consegue ir direto para a mensagem {{number}}. Escolha-a em Jump to message.",
+  "tui.mark.title": "Mensagem {{number}}",
+  "tui.diagnose.missing": "Falta {{what}} neste terminal. O Waypoints precisa do OpenCode 2.6.6 ou posterior.",
 }
 
 // Simplified Chinese.
@@ -419,6 +472,17 @@ const zh: Dictionary = {
   "diagnose.problems": "问题",
   "diagnose.none": "无",
   "diagnose.version": "版本",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: 转到消息…",
+  "tui.command.mark": "Waypoints: 标记消息…",
+  "tui.command.toggle": "Waypoints: 显示或隐藏网格",
+  "tui.command.back": "Waypoints: 返回",
+  "tui.jump.unknown": "没有消息 {{number}}。",
+  "tui.jump.timeline": "Waypoints 无法直接转到消息 {{number}}，请在 Jump to message 中选择它。",
+  "tui.mark.title": "消息 {{number}}",
+  "tui.diagnose.missing": "此终端缺少 {{what}}。Waypoints 需要 OpenCode 2.6.6 或更高版本。",
 }
 
 // Japanese.
@@ -477,6 +541,17 @@ const ja: Dictionary = {
   "diagnose.problems": "問題",
   "diagnose.none": "なし",
   "diagnose.version": "バージョン",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: メッセージへ移動…",
+  "tui.command.mark": "Waypoints: メッセージをマーク…",
+  "tui.command.toggle": "Waypoints: グリッドの表示/非表示",
+  "tui.command.back": "Waypoints: 戻る",
+  "tui.jump.unknown": "メッセージ {{number}} はありません。",
+  "tui.jump.timeline": "Waypoints はメッセージ {{number}} に直接移動できません。Jump to message で選んでください。",
+  "tui.mark.title": "メッセージ {{number}}",
+  "tui.diagnose.missing": "このターミナルには {{what}} がありません。Waypoints には OpenCode 2.6.6 以降が必要です。",
 }
 
 // Korean.
@@ -535,6 +610,17 @@ const ko: Dictionary = {
   "diagnose.problems": "문제",
   "diagnose.none": "없음",
   "diagnose.version": "버전",
+  "tui.title": "Waypoints",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.loading": "Waypoints · …",
+  "tui.command.jump": "Waypoints: 메시지로 이동…",
+  "tui.command.mark": "Waypoints: 메시지 마크…",
+  "tui.command.toggle": "Waypoints: 그리드 표시 또는 숨기기",
+  "tui.command.back": "Waypoints: 돌아가기",
+  "tui.jump.unknown": "메시지 {{number}}번이 없습니다.",
+  "tui.jump.timeline": "Waypoints가 메시지 {{number}}번으로 바로 이동할 수 없습니다. Jump to message에서 선택하세요.",
+  "tui.mark.title": "메시지 {{number}}",
+  "tui.diagnose.missing": "이 터미널에는 {{what}}이(가) 없습니다. Waypoints를 쓰려면 OpenCode 2.6.6 이상이 필요합니다.",
 }
 
 export const messages = { en, es, fr, de, it, br, zh, ja, ko }

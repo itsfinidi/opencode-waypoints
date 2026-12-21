@@ -52,5 +52,16 @@
   "settings.title": "Waypoints",
   "square.label": "消息 {{number}}",
   "square.pending.queue": "排队中",
-  "square.pending.steer": "智能体可以接收时会立即发送"
+  "square.pending.steer": "智能体可以接收时会立即发送",
+  "tui.command.back": "Waypoints: 返回",
+  "tui.command.jump": "Waypoints: 转到消息…",
+  "tui.command.mark": "Waypoints: 标记消息…",
+  "tui.command.toggle": "Waypoints: 显示或隐藏网格",
+  "tui.count": "Waypoints · {{count}}",
+  "tui.diagnose.missing": "此终端缺少 {{what}}。Waypoints 需要 OpenCode 2.6.6 或更高版本。",
+  "tui.jump.timeline": "Waypoints 无法直接转到消息 {{number}}，请在 Jump to message 中选择它。",
+  "tui.jump.unknown": "没有消息 {{number}}。",
+  "tui.loading": "Waypoints · …",
+  "tui.mark.title": "消息 {{number}}",
+  "tui.title": "Waypoints"
 }

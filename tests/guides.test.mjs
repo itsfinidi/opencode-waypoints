@@ -8,7 +8,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 // Whether npm has the package's version. True: the guides lead with `opencode plugin add
 // opencode-waypoints`. Set it to false on a release branch whose version reaches GitHub before npm;
 // then the guides lead with the GitHub tag and must not offer that line, which would install the
-// older version.
+// older version. The pull request that follows the npm publication sets this to true and asks for
+// that line again, and in all ten guides also rewrites the plain text the version checks cannot
+// see: the "coming soon" note on npm and "npm still has 0.5.0" under the install command, and
+// "this command keeps 0.5.0 for now" and "To have 0.6.0 today" in the update section.
 const npmHasVersion = true
 // Guide → the interface dictionary its reader sees. OpenCode has no European Portuguese
 // interface, so that guide quotes the Brazilian labels.
@@ -32,7 +35,8 @@ const times = { en: "4:37 PM", es: "16:37", fr: "16:37", de: "16:37", it: "16:37
 // Guide → the folder of its pictures, taken in the app in that language. The European Portuguese
 // guide shows the Brazilian interface, like its labels.
 const pictures = { "": "en", es: "es", fr: "fr", de: "de", it: "it", pt: "br", br: "br", zh: "zh", ja: "ja", ko: "ko" }
-const views = ["hero-dark", "hero-light", "jump", "preview", "marks", "time", "reuse", "days"]
+// The pictures of OpenCode Desktop, and the terminal's (dev/tui/demo.mjs).
+const views = ["hero-dark", "hero-light", "jump", "preview", "marks", "time", "reuse", "days", "terminal"]
 const file = (code) => (code ? `README.${code}.md` : "README.md")
 const text = (code) => readFileSync(join(root, file(code)), "utf8")
 const english = text("")
@@ -41,6 +45,8 @@ const fences = (guide) => [...guide.matchAll(/^ *```[a-z]*\n([\s\S]*?)^ *```/gm)
 const targets = (guide) => [...guide.matchAll(/\]\(([^)\s]+)\)|(?:href|src|srcset)="([^"]+)"/g)].map((match) => match[1] ?? match[2])
 const shape = (guide) => guide.split("\n").map((line) => (/^#{1,6} /.test(line) ? line.match(/^#+/)[0] : /^\s*- /.test(line) ? "-" : /^\s*\d+\. /.test(line) ? "1." : /^\s*\|/.test(line) ? "|" : /^\s*```/.test(line) ? "```" : line.trim() === "" ? "" : "p"))
 const header = (guide) => guide.slice(0, guide.indexOf("\n---\n")).split("\n").filter((line) => !line.startsWith('<p align="center"><strong>'))
+/** The text under the guide's `n`th `## ` heading (1: install, 2: use, 3: the terminal, 4: the project). */
+const section = (guide, n) => guide.split(/^## /m)[n] ?? ""
 
 test.each(Object.keys(guides))("guide %s exists and has the shape of the English one", (code) => {
   expect(existsSync(join(root, file(code)))).toBe(true)
@@ -76,12 +82,33 @@ test.each(Object.entries(guides))("guide %s quotes the interface as its reader s
   const ui = messages[locale]
   const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "menu.mark.red", "menu.reuse", "menu.reuse.files"]
   for (const key of keys) expect(guide, key).toContain(`**${ui[key]}**`)
+  // The terminal's commands, and its section (the terminal's own words are English).
+  const terminal = section(guide, 3)
+  for (const key of ["tui.command.jump", "tui.command.mark", "tui.command.back", "tui.command.toggle", "command.diagnose", "mark.remove"]) expect(terminal, key).toContain(`**${ui[key]}**`)
+  expect(terminal).toContain(`**${ui["tui.count"].replace("{{count}}", "230")}**`)
   // "↑ #7 · 4:37 PM" under a reply and "Message #7" in the menu of the message it answers, as the app shows them.
   expect(guide, "footer.answerAt").toContain(`**${ui["footer.answerAt"].replace("{{number}}", "7").replace("{{time}}", times[locale])}**`)
   expect(guide, "menu.number").toContain(`**${ui["menu.number"].replace("{{number}}", "7")}**`)
   // Where the switches are, and where a command gets a shortcut.
   expect(guide).toContain(`**${app[locale].settings} › ${ui["settings.title"]}**`)
   expect(guide).toContain(`**${app[locale].settings} › ${app[locale].shortcuts}**`)
+})
+
+test.each(Object.keys(guides))("guide %s has the section on the terminal, with its install, commands, picture and limits", (code) => {
+  const guide = text(code)
+  expect(guide.match(/^## .*$/gm), file(code)).toHaveLength(4)
+  const terminal = section(guide, 3)
+  expect(terminal).toContain(`src="docs/screenshots/${pictures[code]}/terminal.png"`)
+  // Install: the opencode.json entry of the install section covers it; cli.json for the terminal only.
+  for (const word of ["`opencode.json`", "`~/.config/opencode/cli.json`", "OpenCode 2.6.6"]) expect(terminal, word).toContain(word)
+  // Use: a click or /wp, a right click or /wp-mark, ★ and ↩.
+  for (const word of ["`/wp 7`", "`/wp-mark 7`", "**★**", "**↩**", "**Ctrl+P**"]) expect(terminal, word).toContain(word)
+  // Limits: the hidden sidebar and its keys, and the terminal's own Jump to message.
+  for (const word of ["**Ctrl+X**", "**B**", "**Jump to message**"]) expect(terminal, word).toContain(word)
+})
+
+test("the English guide no longer says Waypoints does not work in the terminal", () => {
+  expect(english).not.toMatch(/not work in the terminal/)
 })
 
 const install = (guide) => guide.slice(guide.search(/^## /m)).split(/^## /m)[1]

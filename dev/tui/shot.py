@@ -1,13 +1,18 @@
 # Renders a pyte screen as a PNG, with its foreground and background colours, in DejaVu Sans Mono
-# (Pillow). dev/tui/driver.py calls render() for the check's shots. From the command line it
-# replays a raw capture of the terminal's output (the driver's `raw` command) at a given size:
+# (Pillow); wide Chinese, Japanese and Korean characters take two cells, in Noto Sans CJK, in the
+# forms of WAYPOINTS_SHOT_CJK (SC, JP or KR; SC when unset). dev/tui/driver.py calls render() for
+# the check's shots and the guides' terminal pictures. From the command line it replays a raw
+# capture of the terminal's output (the driver's `raw` command) at a given size:
 #
 #   python3 -I dev/tui/shot.py CAPTURE.bin 160x45 OUT.png
-import os, sys
+import os, sys, unicodedata
 
 from PIL import Image, ImageDraw, ImageFont
 
 FONTS = "/usr/share/fonts/truetype/dejavu"
+CJK = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+# The faces of NotoSansCJK-Regular.ttc, by the region whose glyph forms they draw.
+CJK_FACES = {"JP": 0, "KR": 1, "SC": 2, "TC": 3, "HK": 4}
 SIZE = 15
 # What the driver tells the terminal its default colours are (OSC 10 / 11).
 DEFAULT_FG = (0xDD, 0xDD, 0xDD)
@@ -37,12 +42,21 @@ def fonts():
     def load(name):
         return ImageFont.truetype(os.path.join(FONTS, name), SIZE)
 
-    return {
+    face = {
         "regular": load("DejaVuSansMono.ttf"),
         "bold": load("DejaVuSansMono-Bold.ttf"),
         # For what the mono face lacks.
         "fallback": load("DejaVuSans.ttf"),
+        "wide": None,
     }
+    if os.path.exists(CJK):
+        index = CJK_FACES.get(os.environ.get("WAYPOINTS_SHOT_CJK", "SC").upper(), CJK_FACES["SC"])
+        face["wide"] = ImageFont.truetype(CJK, SIZE, index=index)
+    return face
+
+
+def wide(char):
+    return len(char) == 1 and unicodedata.east_asian_width(char) in ("W", "F")
 
 
 def render(screen, path):
@@ -52,25 +66,39 @@ def render(screen, path):
     height = ascent + descent + 2
     image = Image.new("RGB", (screen.columns * width, screen.lines * height), DEFAULT_BG)
     draw = ImageDraw.Draw(image)
+
+    def colours(cell):
+        fg, bg = rgb(cell.fg, DEFAULT_FG), rgb(cell.bg, DEFAULT_BG)
+        return (bg, fg) if cell.reverse else (fg, bg)
+
+    # Every background first: a wide character's glyph runs into the next cell, whose background
+    # would otherwise cover its right half.
+    for y in range(screen.lines):
+        row = screen.buffer[y]
+        for x in range(screen.columns):
+            bg = colours(row[x])[1]
+            if bg != DEFAULT_BG:
+                left, top = x * width, y * height
+                draw.rectangle([left, top, left + width - 1, top + height - 1], fill=bg)
     for y in range(screen.lines):
         row = screen.buffer[y]
         for x in range(screen.columns):
             cell = row[x]
-            fg, bg = rgb(cell.fg, DEFAULT_FG), rgb(cell.bg, DEFAULT_BG)
-            if cell.reverse:
-                fg, bg = bg, fg
-            left, top = x * width, y * height
-            if bg != DEFAULT_BG:
-                draw.rectangle([left, top, left + width - 1, top + height - 1], fill=bg)
             char = cell.data
             if not char or char == " ":
+                continue
+            fg = colours(cell)[0]
+            left, top = x * width, y * height
+            if wide(char) and face["wide"] is not None:
+                # Two cells wide, on the mono face's baseline.
+                draw.text((left, top + 1 + ascent), char, font=face["wide"], fill=fg, anchor="ls")
                 continue
             font = face["bold"] if cell.bold else face["regular"]
             if font.getmask(char).getbbox() is None and char.strip():
                 font = face["fallback"]
             draw.text((left, top + 1), char, font=font, fill=fg)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    image.save(path)
+    image.save(path, optimize=True)
     return path
 
 

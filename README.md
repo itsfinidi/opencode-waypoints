@@ -24,7 +24,7 @@
 > [!IMPORTANT]
 > **Waypoints 0.5 needs OpenCode Desktop 2.6.1 or later.** With OpenCode Desktop 2.5.1, [stay on Waypoints 0.2.1](#desktop-2-5-1).
 
-An unofficial plugin for OpenCode Desktop: one numbered square per message you sent, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
+An unofficial plugin for OpenCode Desktop, and for OpenCode in the terminal too: one numbered square per message you sent, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/hero-dark.png">
@@ -237,7 +237,7 @@ No command has a shortcut. Assign one in **Settings › Shortcuts**.
 - It never changes a session. It does not send, rewind, fork or delete anything. **Use again** only puts text in the box where you type; sending it is up to you.
 - It makes no network requests of its own. It reads messages from the OpenCode server the session belongs to and nothing else.
 - It shows no strip and no numbers in subagent sessions, and no strip in sessions with fewer than two messages of yours.
-- It does not work in the terminal.
+- In the terminal it has no preview, no **Use again** and no number or time under the replies.
 
 </details>
 
@@ -251,6 +251,55 @@ Not checked: everyday use in a real profile, sessions answered by a real model, 
 OpenCode Desktop's plugin interface is still experimental, and Waypoints reads the messages through the server's own API, which is not part of it. After an OpenCode update a part may stop working: that part hides, the rest keeps working, and **Waypoints: diagnostics** says which one. The plugin's interface is in English, Spanish, French, German, Italian, Portuguese (Brazil), Simplified Chinese, Japanese and Korean, and follows the language of the app. The guides in other languages were translated without a native speaker's review; corrections are welcome.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
+
+</details>
+
+## In the terminal
+
+In OpenCode's terminal (OpenCode 2.6.6 or later), Waypoints shows the same numbers as a grid of squares in the sidebar. The install above covers it.
+
+<img width="100%" alt="A sample session in OpenCode's terminal. In the sidebar on the right, under Context, the Waypoints grid: squares 1 to 3, a dotted line marked today, 4 and 5 (5 in green), a solid line where the context was compacted, then 6 to 10 (7 in purple)" src="docs/screenshots/en/terminal.png">
+
+- **Click** a square, or type `/wp 7`, to jump to message 7.
+- **Right-click** a square, or type `/wp-mark 7`, to mark it.
+- **★** shows only the marked squares; **↩** takes you back.
+
+<details>
+<summary><strong>The terminal: install, use and limits</strong></summary>
+
+#### Install
+
+Any of the ways above puts Waypoints in `opencode.json`, and from there OpenCode Desktop and every terminal connected to that OpenCode server load it. To have it only in the terminal, put the path of a local copy (see **Local folder, ZIP or by hand**) in `plugins` in `~/.config/opencode/cli.json` instead:
+
+```json
+{
+  "plugins": ["/home/alex/tools/opencode-waypoints"]
+}
+```
+
+#### Use
+
+The grid is in the sidebar, under **Context**, oldest message first, with the numbers OpenCode Desktop shows. Its header reads **Waypoints · 230** once the complete list of the session's messages is known. A marked square takes the colour of its mark. A dotted line with the date shows where a new day starts, and a solid one where the context was compacted. A message with only attachments is grey; one waiting in the queue is dimmed and has no number. In a long session the grid shows the first and the latest messages, with **[ … ]** in place of the rest: click it to see the messages it hides. Subagent sessions have no grid.
+
+- **Jump:** Click a square, or type `/wp 7` in the box where you type.
+- **Mark:** Right-click a square, or type `/wp-mark 7`. A dialog shows the time and the start of the message, the five colours and **Remove mark**.
+- **★** in the header shows only the marked squares; click it again to see all of them.
+- **↩** in the header goes back to the square you jumped to before, or to the end of the conversation after your first jump.
+- **Ctrl+P** lists the terminal's commands: **Waypoints: go to message…** and **Waypoints: mark message…** ask for the number; **Waypoints: go back**, **Waypoints: show or hide the grid** and **Waypoints: diagnostics** need none.
+
+The texts follow the language your system sets (`LC_ALL`, `LC_MESSAGES` or `LANG`). The terminal's own words, such as **Jump to message**, are in English.
+
+#### Limits
+
+- At 120 columns or less the terminal hides its sidebar, and the grid with it. Press **Ctrl+X**, then **B**, to show it. The terminal saves this choice in its `cli.json` and keeps it for every session, also in a wider window: press the same keys to change it. `/wp 7` and `/wp-mark 7` work with the sidebar hidden.
+- A message with only attachments cannot be reached: a click on its square opens the terminal's **Jump to message** instead, with a short notice. Waypoints does the same whenever it cannot be sure to land on the right message.
+- **↩** knows only the jumps made with Waypoints, not where you scrolled by hand.
+- Marks made in the terminal are kept on the computer where it runs, apart from those of OpenCode Desktop: a square marked in one is not marked in the other.
+- There is no preview, no **Use again**, no number or time under the replies, and no highlight on the message you are reading.
+- It needs OpenCode 2.6.6 or later in the terminal.
+- With Waypoints in `opencode.json`, the terminal loads it as well, also when an update brings the terminal part, and it does not ask first: the terminal has no consent dialog for plugins. **Waypoints: show or hide the grid** hides the grid.
+
+Checked in OpenCode 2.6.6's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction and day lines, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json` and installed from a throwaway local npm registry, the Spanish texts, and that no session changes. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, and themes other than the default one.
 
 </details>
 

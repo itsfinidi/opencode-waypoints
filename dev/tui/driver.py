@@ -175,6 +175,29 @@ def colors(term):
     return out
 
 
+def wide(term):
+    """Per line, the places in its text (pyte's display) of the characters two cells wide.
+
+    The display drops the empty cell after each one, so a column is its place plus the wide
+    characters before it."""
+    from wcwidth import wcwidth  # pyte's own dependency; its display skips the cell the same way
+
+    out = []
+    for y in range(term.rows):
+        row, places, index, stub = term.screen.buffer[y], [], 0, False
+        for x in range(term.cols):
+            if stub:
+                stub = False
+                continue
+            char = row[x].data
+            stub = bool(char) and wcwidth(char[0]) == 2
+            if stub:
+                places.append(index)
+            index += len(char)
+        out.append(places)
+    return out
+
+
 def handle(term, request):
     cmd = request.get("cmd")
     if cmd == "start":
@@ -224,7 +247,7 @@ def handle(term, request):
                 break
         return term, {"elapsed": None}
     elif cmd == "screen":
-        answer = {"lines": [line for line in term.screen.display], "cols": term.cols, "rows": term.rows, "alive": term.alive()}
+        answer = {"lines": [line for line in term.screen.display], "wide": wide(term), "cols": term.cols, "rows": term.rows, "alive": term.alive()}
         if request.get("colors"):
             answer["fg"] = colors(term)
         return term, answer

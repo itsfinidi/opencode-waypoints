@@ -24,7 +24,7 @@
 > [!IMPORTANT]
 > **O Waypoints 0.5 precisa do OpenCode Desktop 2.6.1 ou posterior.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
 
-Um plugin não oficial para o OpenCode Desktop: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. As imagens e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
+Um plugin não oficial para o OpenCode Desktop, e também para o OpenCode no terminal: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. As imagens e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/br/hero-dark.png">
@@ -237,7 +237,7 @@ Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 - Nunca altera uma sessão. Não envia, não desfaz, não bifurca e não elimina nada. **Usar de novo** só põe texto na caixa onde escreve; enviá-lo fica a seu cargo.
 - Não faz pedidos de rede próprios. Lê as mensagens do servidor OpenCode a que a sessão pertence e mais nada.
 - Não mostra a faixa nem números em sessões de subagentes, nem a faixa em sessões com menos de duas mensagens suas.
-- Não funciona no terminal.
+- No terminal não tem pré-visualização, nem **Usar de novo**, nem número ou hora por baixo das respostas.
 
 </details>
 
@@ -251,6 +251,55 @@ Não verificado: o uso diário num perfil real, sessões respondidas por um mode
 A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints lê as mensagens através da API do próprio servidor, que não faz parte dela. Depois de uma atualização do OpenCode, uma parte pode deixar de funcionar: essa parte oculta-se, o resto continua a funcionar e **Waypoints: diagnóstico** indica qual. A interface do plugin está em inglês, espanhol, francês, alemão, italiano, português (Brasil), chinês simplificado, japonês e coreano, e segue o idioma da aplicação. Os guias que não estão em inglês, como este, foram traduzidos sem revisão de um falante nativo; as correções são bem-vindas.
 
 [Desktop API](https://opencode.ai/docs/build/plugins/gui/)
+
+</details>
+
+## No terminal
+
+No terminal do OpenCode (OpenCode 2.6.6 ou posterior), o Waypoints mostra os mesmos números numa grelha de quadrados na barra lateral. A instalação acima já a inclui.
+
+<img width="100%" alt="Uma sessão de exemplo no terminal do OpenCode, com os textos do Waypoints em português do Brasil. Na barra lateral à direita, por baixo de Context, a grelha do Waypoints: os quadrados 1 a 3, uma linha pontilhada que diz hoje, 4 e 5 (5 a verde), uma linha contínua onde o contexto foi compactado e depois 6 a 10 (7 a roxo)" src="docs/screenshots/br/terminal.png">
+
+- **Clique** num quadrado, ou escreva `/wp 7`, para saltar para a mensagem 7.
+- **Clique com o botão direito** num quadrado, ou escreva `/wp-mark 7`, para o marcar.
+- **★** mostra apenas os quadrados marcados; **↩** leva-o de volta.
+
+<details>
+<summary><strong>O terminal: instalação, utilização e limites</strong></summary>
+
+#### Instalação
+
+Qualquer uma das formas acima põe o Waypoints no `opencode.json`, e é daí que o carregam o OpenCode Desktop e todos os terminais ligados a esse servidor OpenCode. Para o ter só no terminal, ponha antes o caminho de uma cópia local (ver **Pasta local, ZIP ou à mão**) em `plugins` no `~/.config/opencode/cli.json`:
+
+```json
+{
+  "plugins": ["/home/alex/tools/opencode-waypoints"]
+}
+```
+
+#### Utilização
+
+A grelha fica na barra lateral, por baixo de **Context**, com a mensagem mais antiga primeiro e os mesmos números que o OpenCode Desktop mostra. O cabeçalho diz **Waypoints · 230** assim que a lista completa das mensagens da sessão é conhecida. Um quadrado marcado fica com a cor da sua marca. Uma linha pontilhada com a data mostra onde começa um novo dia, e uma contínua onde o contexto foi compactado. Uma mensagem só com anexos fica a cinzento; uma que espera na fila fica esbatida e sem número. Numa sessão longa, a grelha mostra a primeira mensagem e as mais recentes, com **[ … ]** no lugar das restantes: clique nele para ver as mensagens que esconde. As sessões de subagentes não têm grelha.
+
+- **Saltar:** clique num quadrado ou escreva `/wp 7` na caixa onde escreve.
+- **Marcar:** clique com o botão direito num quadrado ou escreva `/wp-mark 7`. Uma caixa de diálogo mostra a hora e o início da mensagem, as cinco cores e **Remover marca**.
+- **★** no cabeçalho mostra apenas os quadrados marcados; volte a clicar para os ver todos.
+- **↩** no cabeçalho volta ao quadrado para onde saltou antes, ou ao fim da conversa depois do primeiro salto.
+- **Ctrl+P** lista os comandos do terminal: **Waypoints: ir para a mensagem…** e **Waypoints: marcar uma mensagem…** pedem o número; **Waypoints: voltar**, **Waypoints: mostrar ou ocultar a grade** e **Waypoints: diagnóstico** não pedem nada.
+
+Os textos seguem o idioma definido pelo seu sistema (`LC_ALL`, `LC_MESSAGES` ou `LANG`); como não há português europeu, aparecem em português do Brasil. As palavras do próprio terminal, como **Jump to message**, estão em inglês.
+
+#### Limites
+
+- Com 120 colunas ou menos, o terminal esconde a barra lateral, e com ela a grelha. Prima **Ctrl+X** e depois **B** para a mostrar. O terminal guarda esta escolha no seu `cli.json` e mantém-na em todas as sessões, também numa janela mais larga: prima as mesmas teclas para a mudar. `/wp 7` e `/wp-mark 7` funcionam com a barra lateral escondida.
+- Não é possível ir para uma mensagem que só tem anexos: um clique no seu quadrado abre antes o **Jump to message** do terminal, com um aviso breve. O Waypoints faz o mesmo sempre que não tem a certeza de chegar à mensagem certa.
+- **↩** só conhece os saltos feitos com o Waypoints, não os deslocamentos feitos à mão.
+- As marcas feitas no terminal ficam guardadas no computador onde ele corre, à parte das do OpenCode Desktop: um quadrado marcado num não aparece marcado no outro.
+- Não há pré-visualização, nem **Usar de novo**, nem número ou hora por baixo das respostas, nem destaque da mensagem que está a ler.
+- Precisa do OpenCode 2.6.6 ou posterior no terminal.
+- Com o Waypoints no `opencode.json`, o terminal também o carrega, mesmo quando uma atualização traz a parte do terminal, e não pergunta antes: o terminal não tem caixa de diálogo de consentimento para plugins. **Waypoints: mostrar ou ocultar a grade** esconde a grelha.
+
+Verificado no terminal do OpenCode 2.6.6 em Linux, executado sem ecrã num perfil descartável, com sessões de exemplo respondidas por um modelo falso: a grelha em sessões de 2, 30 e 230 mensagens, cliques e `/wp` perto do início, a meio e no fim, uma mensagem só com um anexo, marcas feitas com o botão direito e com `/wp-mark` que se mantêm após um reinício, **★**, **↩**, as linhas de compactação e de dia, um terminal estreito e outro baixo, uma sessão de subagente, mensagens na fila, o Waypoints no `opencode.json`, no `cli.json` e instalado a partir de um registo npm local e descartável, os textos em espanhol, e que nenhuma sessão muda. Os cliques e as teclas foram simulados. Não verificado: Windows, macOS, um modelo real, um servidor noutro computador e temas que não sejam o predefinido.
 
 </details>
 

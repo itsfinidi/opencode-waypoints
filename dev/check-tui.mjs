@@ -8,8 +8,9 @@
 // Usage: node dev/check-tui.mjs [--via folder|npm] [--only ID,ID...] [--keep] [--shots DIR]
 //   --via folder  Waypoints from this checkout's built files (package.json's exports, tui/ and
 //                 gui/), copied into the profile and named in its cli.json (default).
-//   --via npm     Waypoints packed and installed from a throwaway local registry with
-//                 `opencode plugin add`, then the grid and clicks on the installed copy (N1).
+//   --via npm     Waypoints packed (with an npm cache of its own) and installed from a throwaway
+//                 local registry with `opencode plugin add`, which must download the archive from
+//                 it; then the grid and clicks on the installed copy (N1).
 //   --only        Runs only these steps (setup still runs; a step that needs an earlier one may fail).
 //   --keep        Stops everything but keeps the profile folder, and prints its path.
 //   --shots DIR   Where the screens go (text and PNG). Default:
@@ -150,12 +151,25 @@ const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 class Screen {
   constructor(reply) {
     this.lines = reply.lines
+    // Per line, the places in its text of characters two cells wide (Chinese, Japanese, Korean):
+    // the text has one character for their two cells, so columns and places differ after them.
+    this.wide = reply.wide ?? []
     this.fg = reply.fg ?? null
     this.cols = reply.cols
     this.rows = reply.rows
     this.text = reply.lines.map((line) => line.trimEnd()).join("\n")
   }
-  /** The first place `pattern` matches: 1-based x and y. */
+  /** The 0-based column of place `index` in line `y` (0-based). */
+  column(y, index) {
+    return index + (this.wide[y] ?? []).filter((place) => place < index).length
+  }
+  /** The place in line `y`'s text of the character at 0-based column `col` (or the wide one it is in). */
+  place(y, col) {
+    let index = col
+    for (const place of this.wide[y] ?? []) if (this.column(y, place) < col) index--
+    return Math.max(0, index)
+  }
+  /** The first place `pattern` matches: 1-based x (a column) and y. */
   find(pattern, { from = 0, minX = 1, maxX = Infinity } = {}) {
     const re = typeof pattern === "string" ? new RegExp(escape(pattern)) : pattern
     for (let y = from; y < this.lines.length; y++) {
@@ -163,7 +177,7 @@ class Screen {
       const flags = re.flags.includes("g") ? re.flags : re.flags + "g"
       const all = new RegExp(re.source, flags)
       for (let match = all.exec(line); match; match = all.exec(line)) {
-        const x = match.index + 1
+        const x = this.column(y, match.index) + 1
         if (x >= minX && x <= maxX) return { x, y: y + 1, text: match[0] }
         if (match[0] === "") all.lastIndex++
       }
@@ -186,12 +200,13 @@ class Screen {
     if (!head) return null
     const lines = []
     for (let y = head.y; y < this.lines.length; y++) {
-      const rest = this.lines[y].slice(head.x - 1)
+      const start = this.place(y, head.x - 1)
+      const rest = this.lines[y].slice(start)
       const cells = []
       const re = /\[\s*(\d+|…|·)\s*\]/g
       let end = 0
       for (let match = re.exec(rest); match && match.index === end; match = re.exec(rest)) {
-        const x = head.x + match.index
+        const x = this.column(y, start + match.index) + 1
         const label = match[1]
         cells.push({ label, number: /^\d+$/.test(label) ? Number(label) : undefined, x, y: y + 1, width: match[0].length, fg: this.fg?.[y]?.[x - 1] ?? null })
         end = match.index + match[0].length
@@ -679,12 +694,14 @@ const STEPS = [
       const screen = await c.term.screen()
       await c.term.dump("t13-palette-es", "T13: LANG=es_ES.UTF-8, the palette")
       await c.term.key.esc()
-      const toggle = c.texts.es["tui.command.toggle"] ?? c.texts.en["tui.command.toggle"]
+      // Spanish, not English: the terminal's own texts have a Spanish dictionary entry since 0.6.
+      const toggle = c.texts.es["tui.command.toggle"]
       const diagnose = c.texts.es["command.diagnose"]
+      expect(toggle && toggle !== c.texts.en["tui.command.toggle"], `tui.command.toggle has no Spanish text in src/i18n.ts`)
       expect(screen.has(diagnose), `the palette has no "${diagnose}"`)
       expect(screen.has(toggle), `the palette has no "${toggle}"`)
-      const translated = c.texts.es["tui.command.toggle"] !== undefined
-      return { status: "PASS", detail: `"${diagnose}" and "${toggle}"${translated ? "" : " (tui.command.toggle has no Spanish yet: English, as the dictionary falls back)"}` }
+      expect(!screen.has(c.texts.en["tui.command.toggle"]), `the palette still has the English "${c.texts.en["tui.command.toggle"]}"`)
+      return { status: "PASS", detail: `"${diagnose}" and "${toggle}", no "${c.texts.en["tui.command.toggle"]}"` }
     },
   },
 ]
@@ -827,8 +844,8 @@ async function configure(c, where) {
   await sleep(1000)
 }
 
-/** English, Spanish and the mark colours, read from the source the bundle is built from. */
-function sourceTexts() {
+/** The dictionaries of `languages` (English and Spanish unless named) and the mark colours, read from the source the bundle is built from. */
+function sourceTexts(languages = ["en", "es"]) {
   const source = readFileSync(join(repo, "src/i18n.ts"), "utf8")
   const block = (name) => {
     const start = source.indexOf(`const ${name}`)
@@ -840,7 +857,7 @@ function sourceTexts() {
   const colors = readFileSync(join(repo, "src/view/colors.ts"), "utf8")
   const markHex = {}
   for (const match of colors.matchAll(/(\w+): \{ fill: "(#[0-9a-f]{6})"/g)) markHex[match[1]] = match[2]
-  return { texts: { en: block("en"), es: block("es") }, markHex }
+  return { texts: Object.fromEntries(languages.map((language) => [language, block(language)])), markHex }
 }
 
 async function main() {
@@ -912,13 +929,19 @@ async function installFromRegistry(c, body) {
   const bin = join(profile.root, "bin")
   for (const name of ["node", "npm"]) if (!existsSync(join(bin, name))) symlinkSync(join(dirname(process.execPath), name), join(bin, name))
   await profile.exec(process.execPath, [join(repo, "scripts/build.mjs")], { cwd: repo })
-  await profile.exec(process.execPath, [join(repo, "scripts/pack.mjs")], { cwd: profile.root, env: { npm_execpath: "" } })
+  // `npm pack` keeps what it packs in its cache. In the profile's own cache (~/.npm) the install
+  // could take the archive from there and never download it, so packing uses a cache of its own.
+  const packCache = join(profile.root, "pack-cache")
+  await profile.exec(process.execPath, [join(repo, "scripts/pack.mjs")], { cwd: profile.root, env: { npm_execpath: "", npm_config_cache: packCache } })
   const { name, version } = JSON.parse(readFileSync(join(repo, "package.json"), "utf8"))
-  const registry = await serveRegistry(join(profile.root, `${name}-${version}.tgz`))
+  const tarball = `${name}-${version}.tgz`
+  const registry = await serveRegistry(join(profile.root, tarball))
   try {
     writeFileSync(join(profile.root, ".npmrc"), `registry=${registry.url}\n`)
     const added = await profile.exec(CLI, ["plugin", "add", name], { env: { NPM_CONFIG_REGISTRY: registry.url }, timeout: 300_000 })
     console.log(`opencode plugin add: ${(added.stdout + added.stderr).trim().split("\n").at(-1)}`)
+    // The archive came from the registry: its download is among the requests.
+    expect(registry.requests.includes(`GET /${name}/-/${tarball}`), `the archive was not downloaded from the registry: ${registry.requests.join(", ")}`)
     const config = JSON.parse(readFileSync(join(profile.env.XDG_CONFIG_HOME, "opencode/opencode.json"), "utf8"))
     const cli = join(profile.env.XDG_CONFIG_HOME, "opencode/cli.json")
     expect(!existsSync(cli), "a cli.json exists: the grid could come from somewhere else")
