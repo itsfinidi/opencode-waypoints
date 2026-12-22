@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.6.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.6.1) — Marks for screen readers
+
+- In OpenCode Desktop, the name a screen reader gets for a marked square now
+  says its colour: "Message 7, marked red". Until now it was only "Message 7",
+  and the colour was only painted. It is in the nine languages of the
+  interface. Translations were written without a native speaker's review;
+  corrections are welcome.
+- Nothing else changes in OpenCode Desktop or in the terminal.
+- The guides say what was checked with OpenCode 2.6.7.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.6.1`.
+
+### Compatibility
+
+As before: OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the
+terminal. On Linux, in disposable profiles with sample sessions answered by a
+fake model, `node dev/check.mjs` ran in OpenCode Desktop 2.6.7, also with a
+session of 3000 messages and installed from a throwaway local npm registry, and
+`node dev/check-tui.mjs` ran in OpenCode 2.6.7's terminal, from a folder, from
+that kind of registry and as a local copy. They read the square's name in the
+app; no screen reader was used. Not checked: Windows, macOS, a real model, and
+a server on another computer.
+
 ## [0.6.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.6.0) — Waypoints in the terminal
 
 - Waypoints now works in OpenCode's terminal too, in OpenCode 2.6.6 or

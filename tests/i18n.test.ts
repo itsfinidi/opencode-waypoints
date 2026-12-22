@@ -59,6 +59,16 @@ test("the reply footer and the menu row show the number the strip shows", () => 
   }
 })
 
+test("a marked square's name starts like an unmarked one's and is different for each colour", () => {
+  const colors = ["red", "orange", "green", "blue", "purple"]
+  for (const [locale, dictionary] of Object.entries(messages)) {
+    const texts = dictionary as Record<string, string>
+    const labels = colors.map((color) => texts[`square.label.${color}`])
+    for (const label of labels) expect(label?.startsWith(texts["square.label"]!), `${locale}: ${label}`).toBe(true)
+    expect(new Set([texts["square.label"], ...labels]).size, locale).toBe(colors.length + 1)
+  }
+})
+
 test("the two parts of the preview have distinct labels in every locale", () => {
   for (const dictionary of Object.values(messages)) {
     expect(dictionary["preview.user"]).toBeTruthy()
