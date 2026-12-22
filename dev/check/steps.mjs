@@ -495,6 +495,10 @@ export const STEPS = [
       s = await strip(c)
       const red = square(s, target.number)
       expect(red.ink === INK.red, `number on red is ${red.ink}`)
+      // The name a screen reader gets: the colour on the marked square, only the number on the others.
+      expect(red.label === `Message ${target.number}, marked red`, `the red square's name is "${red.label}"`)
+      const unmarked = s.squares.filter((entry) => entry.number !== target.number)
+      expect(unmarked.every((entry) => entry.label === `Message ${entry.number}`), `names of the unmarked squares: ${unmarked.map((entry) => entry.label).join(" | ")}`)
       expect(s.star.on, "no ★ with a mark")
       await c.app.ins.action("star:on", "click")
       const filtered = await until(async () => {
@@ -506,7 +510,7 @@ export const STEPS = [
       const all = await until(async () => ((await strip(c)).squares.length > 1 ? true : null), 5000)
       expect(all, "★ again did not show every square")
       c.r5 = { id: target.id, number: target.number }
-      return pass(`square ${target.number} red (ink ${red.ink}); menu: "${numberRow.label}" disabled, "Mark ▸", "Remove mark" ${unmark?.disabled ? "disabled" : "enabled"}; ★ showed only ${target.number}, again showed all`)
+      return pass(`square ${target.number} red (ink ${red.ink}, name "${red.label}"); menu: "${numberRow.label}" disabled, "Mark ▸", "Remove mark" ${unmark?.disabled ? "disabled" : "enabled"}; ★ showed only ${target.number}, again showed all`)
     },
   },
   {

@@ -88,7 +88,7 @@ A dotted line for a new day, a solid one for a compaction.
 </tr>
 </table>
 
-## Install · v0.6.0
+## Install · v0.6.1
 
 **Already have Waypoints?** For npm, run `opencode plugin update opencode-waypoints` instead. For a GitHub tag or a local copy, first remove it: your command with `remove` instead of `add`, or its path in `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Enable it when OpenCode Desktop asks; it requests no capability. Or, to pin this release:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
 ```
 
 <details>
 <summary><strong>Local folder, ZIP or by hand</strong></summary>
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.1.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.6.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.6.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -192,7 +192,7 @@ Under each reply, **↑ #7 · 4:37 PM** says which of your messages it answers a
 
 #### Marks
 
-Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them.
+Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them. A screen reader is also told the colour: **Message 7, marked red**.
 
 Marks are kept for each session and follow the message, not its number. OpenCode Desktop stores them on this computer for every window, and they are not copied to a forked session. Marks made with Waypoints 0.2 do not carry over to later versions.
 
@@ -244,9 +244,9 @@ No command has a shortcut. Assign one in **Settings › Shortcuts**.
 <details>
 <summary><strong>Compatibility, limits and what was checked</strong></summary>
 
-Checked on Linux with a disposable profile and sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app, first with OpenCode Desktop 2.6.1 and again with 2.6.4 and 2.6.6; the checks of this version ran with 2.6.6. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies with the time of the message they answer (today, and the date on another day, in English and Spanish), **Use again** from both menus (what you had written stays, the text goes on a line of its own, nothing is sent, and the row for a message with an attachment), **Use again** with Settings open, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. This version was also installed from npm and from its GitHub tag in a disposable profile, checking the consent dialog and the strip. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
+Checked on Linux with a disposable profile and sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app, first with OpenCode Desktop 2.6.1 and again with 2.6.4, 2.6.6 and 2.6.7; the checks of this version ran with 2.6.7. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies with the time of the message they answer (today, and the date on another day, in English and Spanish), **Use again** from both menus (what you had written stays, the text goes on a line of its own, nothing is sent, and the row for a message with an attachment), **Use again** with Settings open, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. Version 0.6.0 was also installed from npm and from its GitHub tag in a disposable profile, checking the consent dialog and the strip. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
 
-Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, forked sessions, the app running an updated copy, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
+Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, a screen reader, forked sessions, the app running an updated copy, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
 
 OpenCode Desktop's plugin interface is still experimental, and Waypoints reads the messages through the server's own API, which is not part of it. After an OpenCode update a part may stop working: that part hides, the rest keeps working, and **Waypoints: diagnostics** says which one. The plugin's interface is in English, Spanish, French, German, Italian, Portuguese (Brazil), Simplified Chinese, Japanese and Korean, and follows the language of the app. The guides in other languages were translated without a native speaker's review; corrections are welcome.
 
@@ -299,7 +299,7 @@ The texts follow the language your system sets (`LC_ALL`, `LC_MESSAGES` or `LANG
 - It needs OpenCode 2.6.6 or later in the terminal.
 - With Waypoints in `opencode.json`, the terminal loads it as well, also when an update brings the terminal part, and it does not ask first: the terminal has no consent dialog for plugins. **Waypoints: show or hide the grid** hides the grid.
 
-Checked in OpenCode 2.6.6's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, the first jump in a terminal just opened, in a session with markdown replies and a compaction summary, the command palette opened right after a jump (it stays open), a jump picked in the command palette, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction and day lines, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json` and installed from a throwaway local npm registry, a local copy (ZIP or clone) in either file, the Spanish texts, and that no session changes. This version was also installed from npm and from its GitHub tag, checking the grid, jumps by clicking a square and **Waypoints: diagnostics**, plus `opencode plugin remove` for npm. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, and themes other than the default one.
+Checked in OpenCode 2.6.7's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, the first jump in a terminal just opened, in a session with markdown replies and a compaction summary, the command palette opened right after a jump (it stays open), a jump picked in the command palette, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction and day lines, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json` and installed from a throwaway local npm registry, a local copy (ZIP or clone) in either file, the Spanish texts, and that no session changes. Version 0.6.0 was also installed from npm and from its GitHub tag, checking the grid, jumps by clicking a square and **Waypoints: diagnostics**, plus `opencode plugin remove` for npm. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, and themes other than the default one.
 
 </details>
 

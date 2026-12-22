@@ -86,6 +86,8 @@ test.each(Object.entries(guides))("guide %s quotes the interface as its reader s
   // "↑ #7 · 4:37 PM" under a reply and "Message #7" in the menu of the message it answers, as the app shows them.
   expect(guide, "footer.answerAt").toContain(`**${ui["footer.answerAt"].replace("{{number}}", "7").replace("{{time}}", times[locale])}**`)
   expect(guide, "menu.number").toContain(`**${ui["menu.number"].replace("{{number}}", "7")}**`)
+  // What a screen reader is given for a marked square.
+  expect(guide, "square.label.red").toContain(`**${ui["square.label.red"]?.replace("{{number}}", "7")}**`)
   // Where the switches are, and where a command gets a shortcut.
   expect(guide).toContain(`**${app[locale].settings} › ${ui["settings.title"]}**`)
   expect(guide).toContain(`**${app[locale].settings} › ${app[locale].shortcuts}**`)

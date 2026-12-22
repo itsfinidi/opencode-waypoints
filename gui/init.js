@@ -568,7 +568,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.6.0" : "dev";
+var VERSION = true ? "0.6.1" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has = (name) => {
@@ -1280,7 +1280,8 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       center: true,
       role: "button",
       focusable: true,
-      label: x.t("square.label", { number: x.number(item.number) }),
+      // The colour is only painted: the name says it to a screen reader.
+      label: x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) }),
       ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" },
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.

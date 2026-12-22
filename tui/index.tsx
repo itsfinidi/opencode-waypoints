@@ -903,6 +903,11 @@ function whenQuiet(frame, timers2) {
 var en = {
   "rail.label": "Your messages",
   "square.label": "Message {{number}}",
+  "square.label.red": "Message {{number}}, marked red",
+  "square.label.orange": "Message {{number}}, marked orange",
+  "square.label.green": "Message {{number}}, marked green",
+  "square.label.blue": "Message {{number}}, marked blue",
+  "square.label.purple": "Message {{number}}, marked purple",
   "square.pending.steer": "Will be sent as soon as the agent can take it",
   "square.pending.queue": "Queued",
   "preview.user": "You",
@@ -971,6 +976,11 @@ var en = {
 var es = {
   "rail.label": "Tus mensajes",
   "square.label": "Mensaje {{number}}",
+  "square.label.red": "Mensaje {{number}}, marcado en rojo",
+  "square.label.orange": "Mensaje {{number}}, marcado en naranja",
+  "square.label.green": "Mensaje {{number}}, marcado en verde",
+  "square.label.blue": "Mensaje {{number}}, marcado en azul",
+  "square.label.purple": "Mensaje {{number}}, marcado en morado",
   "square.pending.steer": "Se enviará en cuanto el agente pueda",
   "square.pending.queue": "En cola",
   "preview.user": "Tú",
@@ -1039,6 +1049,11 @@ var es = {
 var fr = {
   "rail.label": "Vos messages",
   "square.label": "Message {{number}}",
+  "square.label.red": "Message {{number}}, marqué en rouge",
+  "square.label.orange": "Message {{number}}, marqué en orange",
+  "square.label.green": "Message {{number}}, marqué en vert",
+  "square.label.blue": "Message {{number}}, marqué en bleu",
+  "square.label.purple": "Message {{number}}, marqué en violet",
   "square.pending.steer": "Sera envoyé dès que l’agent pourra le recevoir",
   "square.pending.queue": "En attente",
   "preview.user": "Vous",
@@ -1107,6 +1122,11 @@ var fr = {
 var de = {
   "rail.label": "Deine Nachrichten",
   "square.label": "Nachricht {{number}}",
+  "square.label.red": "Nachricht {{number}}, rot markiert",
+  "square.label.orange": "Nachricht {{number}}, orange markiert",
+  "square.label.green": "Nachricht {{number}}, grün markiert",
+  "square.label.blue": "Nachricht {{number}}, blau markiert",
+  "square.label.purple": "Nachricht {{number}}, lila markiert",
   "square.pending.steer": "Wird gesendet, sobald der Agent sie annehmen kann",
   "square.pending.queue": "In der Warteschlange",
   "preview.user": "Du",
@@ -1175,6 +1195,11 @@ var de = {
 var it = {
   "rail.label": "I tuoi messaggi",
   "square.label": "Messaggio {{number}}",
+  "square.label.red": "Messaggio {{number}}, contrassegnato in rosso",
+  "square.label.orange": "Messaggio {{number}}, contrassegnato in arancione",
+  "square.label.green": "Messaggio {{number}}, contrassegnato in verde",
+  "square.label.blue": "Messaggio {{number}}, contrassegnato in blu",
+  "square.label.purple": "Messaggio {{number}}, contrassegnato in viola",
   "square.pending.steer": "Verrà inviato appena l’agente potrà riceverlo",
   "square.pending.queue": "In coda",
   "preview.user": "Tu",
@@ -1243,6 +1268,11 @@ var it = {
 var br = {
   "rail.label": "Suas mensagens",
   "square.label": "Mensagem {{number}}",
+  "square.label.red": "Mensagem {{number}}, marcada de vermelho",
+  "square.label.orange": "Mensagem {{number}}, marcada de laranja",
+  "square.label.green": "Mensagem {{number}}, marcada de verde",
+  "square.label.blue": "Mensagem {{number}}, marcada de azul",
+  "square.label.purple": "Mensagem {{number}}, marcada de roxo",
   "square.pending.steer": "Será enviada assim que o agente puder recebê-la",
   "square.pending.queue": "Na fila",
   "preview.user": "Você",
@@ -1311,6 +1341,11 @@ var br = {
 var zh = {
   "rail.label": "你的消息",
   "square.label": "消息 {{number}}",
+  "square.label.red": "消息 {{number}}，已标记为红色",
+  "square.label.orange": "消息 {{number}}，已标记为橙色",
+  "square.label.green": "消息 {{number}}，已标记为绿色",
+  "square.label.blue": "消息 {{number}}，已标记为蓝色",
+  "square.label.purple": "消息 {{number}}，已标记为紫色",
   "square.pending.steer": "智能体可以接收时会立即发送",
   "square.pending.queue": "排队中",
   "preview.user": "你",
@@ -1379,6 +1414,11 @@ var zh = {
 var ja = {
   "rail.label": "あなたのメッセージ",
   "square.label": "メッセージ {{number}}",
+  "square.label.red": "メッセージ {{number}}、赤でマーク済み",
+  "square.label.orange": "メッセージ {{number}}、オレンジでマーク済み",
+  "square.label.green": "メッセージ {{number}}、緑でマーク済み",
+  "square.label.blue": "メッセージ {{number}}、青でマーク済み",
+  "square.label.purple": "メッセージ {{number}}、紫でマーク済み",
   "square.pending.steer": "エージェントが受け取れるようになり次第送信されます",
   "square.pending.queue": "待機中",
   "preview.user": "あなた",
@@ -1447,6 +1487,11 @@ var ja = {
 var ko = {
   "rail.label": "내 메시지",
   "square.label": "메시지 {{number}}",
+  "square.label.red": "메시지 {{number}}, 빨강으로 마크됨",
+  "square.label.orange": "메시지 {{number}}, 주황으로 마크됨",
+  "square.label.green": "메시지 {{number}}, 초록으로 마크됨",
+  "square.label.blue": "메시지 {{number}}, 파랑으로 마크됨",
+  "square.label.purple": "메시지 {{number}}, 보라로 마크됨",
   "square.pending.steer": "에이전트가 받을 수 있게 되면 바로 전송됩니다",
   "square.pending.queue": "대기 중",
   "preview.user": "나",
@@ -2077,7 +2122,7 @@ function has2(object, key) {
 }
 
 // src/tui/index.tsx
-var VERSION = true ? "0.6.0" : "dev";
+var VERSION = true ? "0.6.1" : "dev";
 var GROUP = "Waypoints";
 var timers = { now: () => Date.now(), setTimeout: (fn, ms) => void setTimeout(fn, ms) };
 var index_default = Plugin.define({

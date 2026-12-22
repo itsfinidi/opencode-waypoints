@@ -63,6 +63,21 @@ test("a square jumps on a press and opens the menu where the pointer is", () => 
   expect(square.props.help).toBeUndefined()
 })
 
+test("a marked square's name says its colour; an unmarked one's only its number", () => {
+  const marks: Marks = { version: 1, marks: { msg_1: "red", msg_2: "orange", msg_3: "green", msg_4: "blue", msg_5: "purple", msg_6: "pink" as MarkColor } }
+  const root = draw(model(waypoints(7), { marks, activeID: "msg_3" }))
+  expect(waypoints(7).map(({ id }) => byKey(root, `sq:${id}`)!.props.label)).toEqual([
+    "Message 1, marked red",
+    "Message 2, marked orange",
+    "Message 3, marked green",
+    "Message 4, marked blue",
+    "Message 5, marked purple",
+    // A colour this version does not know draws no mark, so none is announced.
+    "Message 6",
+    "Message 7",
+  ])
+})
+
 test("scrolling builds no hidden cards, and hover builds only the current card", () => {
   const entries = waypoints(9)
   expect(walk(draw(model(entries))).filter((n) => n.type === "tooltip")).toHaveLength(0)

@@ -197,7 +197,8 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       center: true,
       role: "button",
       focusable: true,
-      label: x.t("square.label", { number: x.number(item.number) }),
+      // The colour is only painted: the name says it to a screen reader.
+      label: x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) }),
       ...(tooltip
         ? { onHover: (event: UiEvent) => a.previewHover(item.id, event?.entered === true) }
         : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" as const }),
