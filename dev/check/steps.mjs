@@ -150,6 +150,9 @@ export async function settled(c, sessionId, timeout = 8000) {
 
 /** Every jump the steps made from the strip: the square asked for, and the one selected once it landed. */
 async function noteJump(c, how, asked, sessionId) {
+  // The first jump of a run can take most of a second: "unchanged for a second" alone could be a jump
+  // that has not started to move. One that never gets there still reads the old message after this.
+  await until(async () => (await reading(c, sessionId)) === asked, 6000, 100)
   const read = await settled(c, sessionId)
   const s = await strip(c)
   const selected = s.squares.find((entry) => entry.selected)?.number
