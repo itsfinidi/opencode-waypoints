@@ -55,6 +55,18 @@ test("only a marked message takes a name, and a mark made anew starts without an
   expect(marks.names(HERE)).toEqual({})
 })
 
+test("a complete list drops a name left without its mark, as an older version leaves it", () => {
+  const data = new Map<string, unknown>()
+  const marks = createMarkStore(fakeStore(data) as unknown as StoreService)
+  marks.set(HERE, msgID(1), "red")
+  marks.setName(HERE, msgID(1), "Decision")
+  // 0.6.1 removes the mark and knows nothing of its name.
+  data.set("marks", { version: 1, sessions: {} })
+  const again = createMarkStore(fakeStore(data) as unknown as StoreService)
+  again.prune(HERE, new Set([msgID(1)]))
+  expect(again.names(HERE)).toEqual({})
+})
+
 test("a names store that fails leaves the colours working", () => {
   const store = fakeStore()
   const value = store.Value.bind(store)
@@ -83,6 +95,7 @@ test("names go with the messages and the sessions that are gone, and listeners h
   marks.onChange(() => void heard++)
   marks.setName(HERE, msgID(1), "Another")
   expect(heard).toBe(1)
+  expect(marks.names(HERE)[msgID(1)]).toBe("Another")
   marks.prune(HERE, new Set([msgID(2)]))
   expect(marks.names(HERE)).toEqual({ [msgID(2)]: "Decision" })
   marks.drop(HERE)
@@ -244,6 +257,8 @@ test("a mark is named, renamed and unnamed from its square's menu", async () => 
   expect(lastMenu(fake).find((row) => row.id === "name")).toMatchObject({ title: "Change the name…" })
   expect(fake.services.Dialog.PromptAsync.mock.calls.at(-1)![0]).toMatchObject({ initial: "Decision: use SQLite" })
   expect(names(fake)[HERE]).toEqual({ [msgID(1)]: "Decision: use SQLite" })
+  await rename(fake, 1, "Plan B")
+  expect(names(fake)[HERE]).toEqual({ [msgID(1)]: "Plan B" })
   await rename(fake, 1, " ")
   expect(names(fake)[HERE]).toBeUndefined()
   expect(squareOf(fake, 1).props.label).toBe("Message 1, marked red")
@@ -262,6 +277,12 @@ test("a mark removed while its dialog is open takes no name, and a notice says s
   await rename(fake, 1, () => (createMarkStore(storeOf(fake)).set(HERE, msgID(1), undefined), "Decision"))
   expect(names(fake)).toEqual({})
   expect(fake.services.Toast.Show.mock.calls).toEqual([[{ title: "Couldn't save the name." }]])
+})
+
+test("saving no name on a mark removed meanwhile says nothing: there is nothing left to do", async () => {
+  const fake = await ready()
+  await rename(fake, 1, () => (createMarkStore(storeOf(fake)).set(HERE, msgID(1), undefined), " "))
+  expect(fake.services.Toast.Show).not.toHaveBeenCalled()
 })
 
 test("without a dialog the name row is disabled and the rest of the menu works", async () => {

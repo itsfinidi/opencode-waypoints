@@ -92,6 +92,29 @@ test("a reply whose question is not known for sure offers nothing", async () => 
   expect(numberRow(fake, msgID(2), "user", OTHER)).toBeNull()
 })
 
+test("every step of a reply marks the question it answers", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  fake.loadTranscript(SESSION, transcript(3).flatMap((message) => (message.id === msgID(2, "a") ? [message, { id: msgID(2, "b"), type: "assistant" }] : [message])))
+  const step = msgID(2, "b")
+  expect(rows(fake, step, "assistant")).toEqual(COLOURS.map((title) => [title, true]))
+  row(fake, "Mark blue").run(step, context(step, "assistant"))
+  expect(book(fake)[HERE]).toEqual({ [msgID(2)]: "blue" })
+})
+
+test("a reply never marks a prompt that is still queued", async () => {
+  const fake = fakeCtx()
+  const queued = msgID(9, "q")
+  const reply = msgID(9, "a")
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [inboxItem(queued, SESSION)] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  fake.loadTranscript(SESSION, [{ id: queued, type: "user" }, { id: reply, type: "assistant" }])
+  expect(rows(fake, reply, "assistant")).toEqual([])
+  expect(rows(fake, queued)).toHaveLength(5)
+})
+
 test("menu shows no number and no colour before the list is complete", async () => {
   const fake = opened()
   expect(numberRow(fake, msgID(2))).toBeNull()

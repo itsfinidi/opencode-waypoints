@@ -2,13 +2,15 @@
 // Nothing of the replies is downloaded: a session's replies can weigh tens of megabytes, more than
 // the app lets a plugin hold.
 import type { MessageID } from "../model/types"
-import { readTurns } from "../source/turns"
+import { questionOfStep, readTurns } from "../source/turns"
 import { guard } from "../guard"
 import type { SessionTracker } from "./session"
 
 export interface Replies {
   /** The question `replyID` answers, when the app has both loaded; undefined otherwise. */
   questionOf(replyID: string): MessageID | undefined
+  /** The same for any step of a reply, as the message menu names it; undefined when in doubt. */
+  questionOfStep(messageID: MessageID): MessageID | undefined
   previewOf(questionID: MessageID): string | undefined
   /** Calls `listener` after the known pairs or their previews changed. */
   onChange(listener: () => void): void
@@ -23,6 +25,8 @@ const same = (left: ReadonlyMap<MessageID, string>, right: ReadonlyMap<MessageID
  */
 export function trackReplies(ctx: WindowContext, session: SessionTracker): Replies {
   let pairs = new Map<MessageID, MessageID>()
+  // What `questionOfStep` needs of the last reading: ids only, no text.
+  let steps: Parameters<typeof questionOfStep>[0] = readTurns(undefined)
   let visible = new Map<MessageID, string>()
   const history = new Map<MessageID, { reply: MessageID; text: string }>()
   // Turns takes only a session id. If two servers use that id, wait for the app to
@@ -49,7 +53,8 @@ export function trackReplies(ctx: WindowContext, session: SessionTracker): Repli
         turns = undefined
       } else owners.set(route.id, route.server)
     }
-    const { questions, loaded, previews, conflicts } = readTurns(turns)
+    const { questions, loaded, previews, conflicts, order } = readTurns(turns)
+    steps = { questions, conflicts, order }
     for (const id of questions.keys()) lastReply = id
     if (beforeRevert !== undefined && lastReply === beforeRevert) previews.clear()
     else beforeRevert = undefined
@@ -86,6 +91,7 @@ export function trackReplies(ctx: WindowContext, session: SessionTracker): Repli
   read()
   return {
     questionOf: (replyID) => pairs.get(replyID),
+    questionOfStep: (messageID) => questionOfStep(steps, messageID),
     previewOf: (questionID) => visible.get(questionID),
     onChange: (listener) => void listeners.push(listener),
   }

@@ -192,7 +192,7 @@ const fr: Dictionary = {
   "mark.blue": "Bleu",
   "mark.purple": "Violet",
   "mark.remove": "Retirer la marque",
-  "square.named": "{{square}} : {{name}}",
+  "square.named": "{{square}} : {{name}}",
   "name.add": "Donner un nom…",
   "name.change": "Changer le nom…",
   "name.title": "Nom de la marque · Message #{{number}}",

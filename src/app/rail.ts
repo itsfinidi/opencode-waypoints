@@ -4,7 +4,7 @@ import { dayOf } from "../dates"
 import { popBack, pushBack, type ReadingPoint } from "../model/back"
 import { withDays } from "../model/days"
 import { MARK_COLORS, markKey, visibleItems } from "../model/marks"
-import { NAME_MAX } from "../model/names"
+import { cleanName, NAME_MAX } from "../model/names"
 import type { MessageID, Model } from "../model/types"
 import { clampFocus, MIN_SLOTS, slotsFor, windowItems } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
@@ -254,7 +254,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       confirmLabel: texts.t("name.save"),
       cancelLabel: texts.t("name.cancel"),
     })
-    if (typeof typed === "string" && !marks.setName(key, id, typed)) toast(texts.t("name.failed"))
+    if (typeof typed !== "string" || marks.setName(key, id, typed)) return
+    // Nothing is lost when no name was wanted and the mark is gone.
+    if (cleanName(typed) !== "" || marks.of(key).marks[id] !== undefined) toast(texts.t("name.failed"))
   }
 
   async function openMenu(id: MessageID, x: number, y: number) {

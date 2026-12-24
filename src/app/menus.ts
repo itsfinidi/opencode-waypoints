@@ -63,13 +63,19 @@ export function addMenus(ctx: WindowContext, deps: MenuDeps): void {
     const state = feed.state()
     return state.status === "ready" && state.sessionID === session.current()?.id && state.existing.has(target.id)
   }
+  /** The question a reply answers: none when the app has not loaded both, or for a prompt still queued, which has no reply yet. */
+  const answered = (reply: MessageID) => {
+    const question = replies.questionOfStep(reply)
+    const state = feed.state()
+    const queued = state.status === "ready" && state.model.items.some((item) => item.kind === "pending" && item.id === question)
+    return queued ? undefined : question
+  }
   const targetOf = (messageId: unknown, context: unknown): Target | undefined => {
     const message = shape(context)
     const current = session.current()
     const id = safeID(messageId)
     if (current === undefined || message?.sessionId !== current.id || id === undefined) return undefined
-    // A reply stands for the question it answers: none when the app has not loaded both.
-    const question = message.role === "user" ? id : message.role === "assistant" ? replies.questionOf(id) : undefined
+    const question = message.role === "user" ? id : message.role === "assistant" ? answered(id) : undefined
     return question === undefined ? undefined : { key: markKey(current.server, current.id), id: question }
   }
   const markOf = (target: Target) => marks.of(target.key).marks[target.id]

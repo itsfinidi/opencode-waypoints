@@ -57,7 +57,8 @@ export function createMarkStore(store: StoreService): MarkStore {
     setName: (key, id, text) => marked(key, id) && names.change((book) => withName(book, key, id, text)),
     prune(key, existing) {
       change((book) => withMarks(book, key, pruneMarks(marksOf(book, key), existing)))
-      names.change((book) => keepNames(book, key, existing))
+      // Also a name left without its mark, as a version that knows no names leaves it.
+      names.change((book) => keepNames(book, key, new Set(Object.keys(marksOf(read(), key).marks))))
     },
     drop(key) {
       change((book) => dropSession(book, key))

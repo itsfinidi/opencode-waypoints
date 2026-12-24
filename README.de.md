@@ -169,7 +169,7 @@ Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.j
 - **Klicke** auf ein Quadrat, um zu seiner Nachricht zu springen.
 - **↩** bringt dich zurück.
 - **Halte den Zeiger** über ein Quadrat, um eine Vorschau zu sehen.
-- **Rechtsklick** auf ein Quadrat oder eine deiner Nachrichten: markieren oder erneut verwenden. Rechtsklick auf eine Antwort markiert die Nachricht, die sie beantwortet.
+- **Rechtsklick** auf ein Quadrat oder eine deiner Nachrichten: markieren oder erneut verwenden. Rechtsklick auf eine Antwort: die Nachricht markieren, die sie beantwortet.
 - **Die Befehlspalette** führt die vier Befehle von Waypoints auf.
 
 <details>

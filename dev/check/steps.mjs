@@ -596,6 +596,12 @@ export const STEPS = [
       await escape(c)
       expect(await until(async () => !dialogOf(await elements(c)), 3000), "Escape did not close the dialog")
       expect(await label(`${plain}: Plan b`), "Escape changed the name")
+      // Another name over the one it has.
+      await nameDialog(c, number)
+      await c.tool("input.py", "key", "ffe3", "61")
+      await type(c, "Plan c")
+      await c.app.ins.key("Enter")
+      expect(await label(`${plain}: Plan c`), `renamed, the square's name is "${square(await strip(c), number)?.label}"`)
       // Emptied and saved: no name, still marked.
       await nameDialog(c, number)
       await c.tool("input.py", "key", "ffe3", "61")
@@ -603,11 +609,12 @@ export const STEPS = [
       await c.app.ins.action("plugin-prompt-confirm", "click")
       expect(await label(plain), `saved empty, the square's name is "${square(await strip(c), number)?.label}"`)
       // Pasted, past the limit and with more than ASCII: cut to 60 characters. R5b looks for it after a restart.
-      const long = `Décision : garder le cache 名前 ${"x".repeat(60)}`
+      // The braces are those of the app's own texts: a name is never read as one.
+      const long = `Décision : cache {{number}} {{name}} 名前 ${"x".repeat(60)}`
       await nameMark(c, number, long)
       c.r5.name = [...long].slice(0, 60).join("")
       expect(await label(`${plain}: ${c.r5.name}`), `pasted, the square's name is ${visible(square(await strip(c), number)?.label)}`)
-      return pass(`"${off.label}" disabled without a mark; typed "Plan b" + Enter: "${plain}: Plan b", on top of the card; Escape kept it; saved empty: no name, still red; ${[...long].length} characters pasted: ${[...c.r5.name].length} kept`)
+      return pass(`"${off.label}" disabled without a mark; typed "Plan b" + Enter: "${plain}: Plan b", on top of the card; Escape kept it; changed to "Plan c"; saved empty: no name, still red; ${[...long].length} characters pasted: ${[...c.r5.name].length} kept`)
     },
   },
   {
@@ -790,6 +797,7 @@ export const STEPS = [
     title: "the message menu: number and colour rows on a question; on a reply, colour rows that mark its question",
     run: async (c) => {
       const sid = c.sessions.compacted
+      await open(c, sid)
       const numbers = await list(c, sid)
       const eleven = numbers.users[10]
       const reply = [...numbers.answerOf.entries()].find(([, n]) => n === 11)?.[0]
@@ -844,6 +852,41 @@ export const STEPS = [
       const stored = await until(async () => Object.keys((await storedMarks(c, "names"))?.sessions ?? {}).some((key) => key.endsWith(sid)), 8000)
       expect(stored, "the name of 11's mark is not stored")
       return pass(`question: "${menu.number?.text}" + Mark red/orange/green/blue/purple; ${replyNote}; Mark green turned 11 green (ink ${green.ink}); then "Mark green" disabled (opacity ${greenRow.opacity}) and "Remove mark" shown`)
+    },
+  },
+  {
+    id: "N2",
+    title: "a reply in two steps: the menu of either step marks the question it answers",
+    run: async (c) => {
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · two steps", location: { directory: sandbox } })).id
+      for (const text of ["a first sample question", "answer in two steps please"]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      const numbers = await list(c, id)
+      const steps = [...numbers.answerOf.entries()].filter(([, n]) => n === 2).map(([reply]) => reply)
+      expect(steps.length === 2, `the reply to 2 has ${steps.length} messages: ${numbers.all.map((m) => m.type).join(" ")}`)
+      await open(c, id)
+      await settled(c, id)
+      const notes = []
+      for (const [index, text] of ["First step.", "ok"].entries()) {
+        const at = (await elements(c)).filter((each) => each.text === text && each.rect[2] > 0).at(-1)
+        expect(at, `step ${index + 1} is not on screen`)
+        await pointer(c, "rclick", at.rect)
+        const menu = await until(async () => readMenu(await elements(c)), 5000)
+        await shot(c, `n2-step-${index + 1}`)
+        const rows = menu ? markRows(menu) : []
+        const color = ["blue", "purple"][index]
+        const row = rows.find((each) => each.key.endsWith(`mark.${color}`))
+        expect(row && !row.disabled, `step ${index + 1}: ${menu ? `rows ${JSON.stringify(menu.rows.map((each) => each.key))}` : "no menu"}`)
+        await c.app.ins.action(row.key, "click")
+        expect(await until(async () => square(await strip(c), 2)?.fill === MARK[color], 5000), `step ${index + 1}: square 2 did not turn ${color}: ${describeStrip(await strip(c))}`)
+        notes.push(`step ${index + 1} → 2 ${color}`)
+        await sleep(400)
+      }
+      expect(!colorOf(square(await strip(c), 1)?.fill), "square 1 was marked too")
+      return pass(notes.join("; "))
     },
   },
   {

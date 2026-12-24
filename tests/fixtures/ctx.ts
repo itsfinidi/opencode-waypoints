@@ -360,6 +360,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       let replying = false
       for (const message of list) {
         if (message.type === "user") replying = false
+        if (message.type === "assistant" && replying) loaded.at(-1)!.steps++
         if (message.type !== "user" && (message.type !== "assistant" || replying)) continue
         if (message.type === "assistant") replying = true
         loaded.push({ id: message.id, messageId: message.id, role: message.type, text: "", timestamp: 0, steps: 1, completed: true })

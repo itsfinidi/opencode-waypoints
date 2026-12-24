@@ -943,7 +943,7 @@ function createMarkStore(store) {
     setName: (key, id, text) => marked(key, id) && names.change((book) => withName(book, key, id, text)),
     prune(key, existing) {
       change((book) => withMarks(book, key, pruneMarks(marksOf(book, key), existing)));
-      names.change((book) => keepNames(book, key, existing));
+      names.change((book) => keepNames(book, key, new Set(Object.keys(marksOf(read(), key).marks))));
     },
     drop(key) {
       change((book) => dropSession(book, key));
@@ -1024,12 +1024,18 @@ function addMenus(ctx, deps) {
     const state = feed.state();
     return state.status === "ready" && state.sessionID === session.current()?.id && state.existing.has(target.id);
   };
+  const answered = (reply) => {
+    const question = replies.questionOfStep(reply);
+    const state = feed.state();
+    const queued = state.status === "ready" && state.model.items.some((item) => item.kind === "pending" && item.id === question);
+    return queued ? void 0 : question;
+  };
   const targetOf = (messageId, context) => {
     const message = shape(context);
     const current = session.current();
     const id = safeID(messageId);
     if (current === void 0 || message?.sessionId !== current.id || id === void 0) return void 0;
-    const question = message.role === "user" ? id : message.role === "assistant" ? replies.questionOf(id) : void 0;
+    const question = message.role === "user" ? id : message.role === "assistant" ? answered(id) : void 0;
     return question === void 0 ? void 0 : { key: markKey(current.server, current.id), id: question };
   };
   const markOf = (target) => marks.of(target.key).marks[target.id];
@@ -1712,7 +1718,8 @@ function addRail(ctx, deps) {
       confirmLabel: texts.t("name.save"),
       cancelLabel: texts.t("name.cancel")
     });
-    if (typeof typed === "string" && !marks.setName(key2, id, typed)) toast(texts.t("name.failed"));
+    if (typeof typed !== "string" || marks.setName(key2, id, typed)) return;
+    if (cleanName(typed) !== "" || marks.of(key2).marks[id] !== void 0) toast(texts.t("name.failed"));
   }
   async function openMenu(id, x, y) {
     const shown = shownSession();
@@ -1859,12 +1866,19 @@ function addRail(ctx, deps) {
 }
 
 // src/source/turns.ts
+function questionOfStep({ questions, conflicts, order }, id) {
+  if (questions.has(id) || conflicts.has(id)) return questions.get(id);
+  if (!order.sorted || order.waiting !== void 0 && order.waiting <= id) return void 0;
+  const reply = order.replies.findLast((each) => each.id <= id);
+  return reply?.several ? reply.question : void 0;
+}
 function readTurns(turns) {
   const questions = /* @__PURE__ */ new Map();
   const loaded = /* @__PURE__ */ new Set();
   const conflicts = /* @__PURE__ */ new Set();
   const previews = /* @__PURE__ */ new Map();
-  const result = { questions, loaded, previews, conflicts };
+  const order = { replies: [], sorted: true, waiting: void 0 };
+  const result = { questions, loaded, previews, conflicts, order };
   if (!Array.isArray(turns)) return result;
   let question;
   for (const item of turns) {
@@ -1872,8 +1886,13 @@ function readTurns(turns) {
     if (value?.role === "user") {
       question = safeID(value.messageId);
       if (question !== void 0) loaded.add(question);
+      order.waiting = question ?? "";
     } else if (value?.role === "assistant") {
       const reply = safeID(value.messageId);
+      const last = order.replies.at(-1);
+      if (reply === void 0 || last !== void 0 && last.id >= reply) order.sorted = false;
+      else order.replies.push({ id: reply, question, several: typeof value.steps === "number" && value.steps > 1 });
+      order.waiting = void 0;
       if (reply === void 0 || question === void 0 || conflicts.has(reply)) continue;
       const previous = questions.get(reply);
       if (previous !== void 0 && previous !== question) {
@@ -1895,6 +1914,7 @@ function readTurns(turns) {
 var same = (left, right) => left.size === right.size && [...left].every(([reply, question]) => right.get(reply) === question);
 function trackReplies(ctx, session) {
   let pairs = /* @__PURE__ */ new Map();
+  let steps = readTurns(void 0);
   let visible = /* @__PURE__ */ new Map();
   const history = /* @__PURE__ */ new Map();
   const owners = /* @__PURE__ */ new Map();
@@ -1915,7 +1935,8 @@ function trackReplies(ctx, session) {
         turns = void 0;
       } else owners.set(route.id, route.server);
     }
-    const { questions, loaded, previews, conflicts } = readTurns(turns);
+    const { questions, loaded, previews, conflicts, order } = readTurns(turns);
+    steps = { questions, conflicts, order };
     for (const id of questions.keys()) lastReply = id;
     if (beforeRevert !== void 0 && lastReply === beforeRevert) previews.clear();
     else beforeRevert = void 0;
@@ -1950,6 +1971,7 @@ function trackReplies(ctx, session) {
   read();
   return {
     questionOf: (replyID) => pairs.get(replyID),
+    questionOfStep: (messageID) => questionOfStep(steps, messageID),
     previewOf: (questionID) => visible.get(questionID),
     onChange: (listener) => void listeners.push(listener)
   };

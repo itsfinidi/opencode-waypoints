@@ -171,6 +171,6 @@ capability can append JSON lines to a file in the profile with
 
 The app keeps every plugin's `Store` values in its own database,
 `<profile>/rune/data/rune-opencode/opencode.sqlite`, table `state`, with `name =
-'plugin.<plugin id>'` (Waypoints' marks: key `marks`). The running app holds the database
+'plugin.<plugin id>'` (Waypoints' marks: key `marks`; their names: `names`). The running app holds the database
 locked; `dev/check/steps.mjs` reads a copy of it, with its `-wal` and `-shm` files, inside the
 profile.
