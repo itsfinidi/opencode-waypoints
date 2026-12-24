@@ -189,6 +189,43 @@ export async function markSquare(c, number, color) {
   return menu
 }
 
+/** The app's prompt dialog, when it is open: its title and its field's text. */
+const dialogOf = (all) => {
+  const card = all.find((each) => each.key === "plugin-prompt-card")
+  const field = card && all.find((each) => each.path.startsWith(`${card.path}/`) && each.key === "input")
+  return field ? { title: card.label, text: field.text ?? "", focused: field.focused === true } : undefined
+}
+
+/** Opens the name dialog of a marked square from its menu; resolves with the row picked and the dialog, the caret in its field. */
+async function nameDialog(c, number) {
+  await c.app.ins.action(square(await strip(c), number).key, "contextMenu")
+  const menu = await until(async () => readMenu(await elements(c)), 5000)
+  const row = menu?.rows.find((each) => each.key === "popup-item-name")
+  expect(row && !row.disabled, `no name row to pick on square ${number}: ${JSON.stringify(row)}`)
+  await c.app.ins.action("popup-item-name", "click")
+  const dialog = await until(async () => {
+    const now = dialogOf(await elements(c))
+    return now?.focused ? now : null
+  }, 5000)
+  expect(dialog, "the name dialog did not open with the caret in its field")
+  return { row: row.label, ...dialog }
+}
+
+/** Names a marked square with any text: cut from the composer and pasted in the dialog, as the virtual keyboard only types ASCII. */
+export async function nameMark(c, number, text) {
+  await c.helper.order("draft", { text })
+  await c.helper.order("focusComposer")
+  await c.tool("input.py", "key", "ffe3", "61")
+  await c.tool("input.py", "key", "ffe3", "78")
+  expect(await until(async () => (await composer(c)).text === "", 5000), "the text was not cut from the composer")
+  await nameDialog(c, number)
+  await c.tool("input.py", "key", "ffe3", "61")
+  await c.tool("input.py", "key", "ffe3", "76")
+  expect(await until(async () => dialogOf(await elements(c))?.text === text, 5000), `the dialog's field reads ${visible(dialogOf(await elements(c))?.text)}`)
+  await c.app.ins.action("plugin-prompt-confirm", "click")
+  expect(await until(async () => !dialogOf(await elements(c)), 5000), "the name dialog did not close")
+}
+
 /** Opens the app's own menu of a message with a real right click on it. */
 async function messageMenu(c, messageKey) {
   const all = await elements(c)
@@ -206,11 +243,11 @@ async function messageMenu(c, messageKey) {
 const markRows = (menu) => menu.rows.filter((row) => /^popup-item-plugin-msg:opencode-waypoints\.(mark\.|unmark$)/.test(row.key ?? ""))
 
 /**
- * Waypoints' marks as the app stored them: `state` (name `plugin.opencode-waypoints`, key
- * `marks`) of the profile's app database. The app holds the database locked while it runs, so a
+ * Waypoints' marks, or their names, as the app stored them: `state` (name `plugin.opencode-waypoints`,
+ * key `marks` or `names`) of the profile's app database. The app holds the database locked while it runs, so a
  * copy of it (with its write-ahead log) is read inside the profile, then deleted.
  */
-async function storedMarks(c) {
+async function storedMarks(c, store = "marks") {
   const script = `
 import json, os, shutil, sqlite3, sys, tempfile
 src = os.path.join(sys.argv[1], "rune/data/rune-opencode/opencode.sqlite")
@@ -218,12 +255,12 @@ tmp = tempfile.mkdtemp(dir=sys.argv[1])
 try:
     for ext in ("", "-wal", "-shm"):
         if os.path.exists(src + ext): shutil.copy(src + ext, os.path.join(tmp, "db" + ext))
-    row = sqlite3.connect(os.path.join(tmp, "db")).execute("select value from state where name = 'plugin.opencode-waypoints' and key = 'marks'").fetchone()
+    row = sqlite3.connect(os.path.join(tmp, "db")).execute("select value from state where name = 'plugin.opencode-waypoints' and key = ?", (sys.argv[2],)).fetchone()
     print(row[0] if row else "null")
 finally:
     shutil.rmtree(tmp)
 `
-  const { stdout } = await c.profile.exec("python3", ["-I", "-c", script, c.profile.root], { timeout: 30_000 })
+  const { stdout } = await c.profile.exec("python3", ["-I", "-c", script, c.profile.root, store], { timeout: 30_000 })
   return JSON.parse(stdout.trim() || "null")
 }
 
@@ -514,6 +551,73 @@ export const STEPS = [
     },
   },
   {
+    id: "N1",
+    title: "name a mark: the dialog, the card, the square's name; Escape changes nothing, an empty one removes it",
+    run: async (c) => {
+      if (!c.r5) return skip("R5 did not mark")
+      const number = c.r5.number
+      const plain = `Message ${number}, marked red`
+      const label = async (want) => until(async () => square(await strip(c), number)?.label === want, 5000)
+      // Off on a square without a mark.
+      const other = (await strip(c)).squares.find((entry) => !colorOf(entry.fill))
+      await c.app.ins.action(other.key, "contextMenu")
+      const off = (await until(async () => readMenu(await elements(c)), 5000))?.rows.find((row) => row.key === "popup-item-name")
+      await escape(c)
+      await sleep(400)
+      expect(off?.label === "Add a name…" && off.disabled, `name row of an unmarked square: ${JSON.stringify(off)}`)
+      // Typed with the keyboard and saved with Enter: the dialog opens with the caret in its field.
+      const first = await nameDialog(c, number)
+      expect(first.row === "Add a name…" && first.title === `Name of the mark · Message #${number}` && first.text === "", `dialog: ${JSON.stringify(first)}`)
+      await shot(c, "n1-dialog")
+      await type(c, "Plan b")
+      await c.app.ins.key("Enter")
+      expect(await label(`${plain}: Plan b`), `the square's name is "${square(await strip(c), number)?.label}"`)
+      // The card, with a real pointer over the square.
+      const at = square(await strip(c), number)
+      const hovering = c.tool("input.py", "hover", ...center(at), 5)
+      try {
+        const card = await until(async () => {
+          const all = await elements(c)
+          const you = headers(all).find((each) => each.text === `You · #${number}`)
+          const name = all.find((each) => each.text === "Plan b")
+          return you && name ? { you, name } : null
+        }, 4000, 100)
+        expect(card, "no card with the name")
+        expect(card.name.rect[1] < card.you.rect[1], "the name is not at the top of the card")
+        await sleep(600)
+        await shot(c, "n1-card")
+      } finally {
+        await hovering
+        await c.tool("input.py", "move", 700, 300)
+      }
+      // Escape changes nothing; the dialog opens with the name it has.
+      const again = await nameDialog(c, number)
+      expect(again.row === "Change the name…" && again.text === "Plan b", `dialog again: ${JSON.stringify(again)}`)
+      await escape(c)
+      expect(await until(async () => !dialogOf(await elements(c)), 3000), "Escape did not close the dialog")
+      expect(await label(`${plain}: Plan b`), "Escape changed the name")
+      // Another name over the one it has.
+      await nameDialog(c, number)
+      await c.tool("input.py", "key", "ffe3", "61")
+      await type(c, "Plan c")
+      await c.app.ins.key("Enter")
+      expect(await label(`${plain}: Plan c`), `renamed, the square's name is "${square(await strip(c), number)?.label}"`)
+      // Emptied and saved: no name, still marked.
+      await nameDialog(c, number)
+      await c.tool("input.py", "key", "ffe3", "61")
+      await c.app.ins.key("Backspace")
+      await c.app.ins.action("plugin-prompt-confirm", "click")
+      expect(await label(plain), `saved empty, the square's name is "${square(await strip(c), number)?.label}"`)
+      // Pasted, past the limit and with more than ASCII: cut to 60 characters. R5b looks for it after a restart.
+      // The braces are those of the app's own texts: a name is never read as one.
+      const long = `Décision : cache {{number}} {{name}} 名前 ${"x".repeat(60)}`
+      await nameMark(c, number, long)
+      c.r5.name = [...long].slice(0, 60).join("")
+      expect(await label(`${plain}: ${c.r5.name}`), `pasted, the square's name is ${visible(square(await strip(c), number)?.label)}`)
+      return pass(`"${off.label}" disabled without a mark; typed "Plan b" + Enter: "${plain}: Plan b", on top of the card; Escape kept it; changed to "Plan c"; saved empty: no name, still red; ${[...long].length} characters pasted: ${[...c.r5.name].length} kept`)
+    },
+  },
+  {
     id: "R12",
     title: "side panel open: the strip overlaps nothing; Settings: nothing of the plugin over it",
     run: async (c) => {
@@ -690,9 +794,10 @@ export const STEPS = [
   },
   {
     id: "R15",
-    title: "the message menu: number and colour rows on a question, none on a reply; picking a colour marks",
+    title: "the message menu: number and colour rows on a question; on a reply, colour rows that mark its question",
     run: async (c) => {
       const sid = c.sessions.compacted
+      await open(c, sid)
       const numbers = await list(c, sid)
       const eleven = numbers.users[10]
       const reply = [...numbers.answerOf.entries()].find(([, n]) => n === 11)?.[0]
@@ -703,18 +808,28 @@ export const STEPS = [
       await shot(c, "r15-message-menu")
       await escape(c)
       await sleep(400)
-      // A reply: neither the number nor the colours.
-      const all = await elements(c)
-      const replyEl = all.find((each) => (each.key ?? "").startsWith(`t-${reply}`))
-      let replyNote = "reply not on screen"
-      if (replyEl) {
+      // A reply: the colours, which mark the question it answers, and no number.
+      const replyMenuOf = async () => {
+        const replyEl = (await elements(c)).find((each) => (each.key ?? "").startsWith(`t-${reply}`))
+        expect(replyEl, "the reply is not on screen")
         await pointer(c, "rclick", replyEl.rect)
-        const replyMenu = await until(async () => readMenu(await elements(c)), 3000)
-        replyNote = replyMenu ? `reply menu: ${replyMenu.number ? `number "${replyMenu.number.text}"` : "no number"}, ${markRows(replyMenu).length} colour rows` : "no menu on a reply"
-        expect(!replyMenu || (!replyMenu.number && markRows(replyMenu).length === 0), replyNote)
-        if (replyMenu) await escape(c)
-        await sleep(400)
+        const opened = await until(async () => readMenu(await elements(c)), 5000)
+        expect(opened, "no menu on a reply")
+        return opened
       }
+      const replyMenu = await replyMenuOf()
+      await shot(c, "r15-reply-menu")
+      const replyRows = markRows(replyMenu)
+      expect(!replyMenu.number && replyRows.length === 5 && replyRows.every((row) => !row.disabled), `reply menu: number ${replyMenu.number?.text}, rows ${JSON.stringify(replyRows)}`)
+      expect(!replyMenu.rows.some((row) => /opencode-waypoints\.reuse/.test(row.key ?? "")), "Use again on a reply")
+      await c.app.ins.action("popup-item-plugin-msg:opencode-waypoints.mark.blue", "click")
+      expect(await until(async () => square(await strip(c), 11)?.fill === MARK.blue, 5000), "Mark blue on the reply did not turn square 11 blue")
+      await sleep(400)
+      const replyAfter = markRows(await replyMenuOf())
+      expect(replyAfter.find((row) => /mark\.blue$/.test(row.key))?.disabled && replyAfter.some((row) => /unmark$/.test(row.key)), `reply menu once marked: ${JSON.stringify(replyAfter)}`)
+      await escape(c)
+      await sleep(400)
+      const replyNote = "reply: 5 colour rows, no number; Mark blue on it turned 11 blue"
       // Pick green; the menu then shows green disabled and "Remove mark".
       menu = await messageMenu(c, `u-${eleven}`)
       await c.app.ins.action("popup-item-plugin-msg:opencode-waypoints.mark.green", "click")
@@ -731,7 +846,47 @@ export const STEPS = [
       await escape(c)
       expect(greenRow?.disabled && greenRow.opacity < 1, `green row: ${JSON.stringify(greenRow)}`)
       expect(unmark && !unmark.disabled, "no Remove mark row")
+      // A name of its own, for R8: it must go with the mark.
+      await nameMark(c, 11, "Sample name")
+      // The app writes its stores a moment later.
+      const stored = await until(async () => Object.keys((await storedMarks(c, "names"))?.sessions ?? {}).some((key) => key.endsWith(sid)), 8000)
+      expect(stored, "the name of 11's mark is not stored")
       return pass(`question: "${menu.number?.text}" + Mark red/orange/green/blue/purple; ${replyNote}; Mark green turned 11 green (ink ${green.ink}); then "Mark green" disabled (opacity ${greenRow.opacity}) and "Remove mark" shown`)
+    },
+  },
+  {
+    id: "N2",
+    title: "a reply in two steps: the menu of either step marks the question it answers",
+    run: async (c) => {
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · two steps", location: { directory: sandbox } })).id
+      for (const text of ["a first sample question", "answer in two steps please"]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      const numbers = await list(c, id)
+      const steps = [...numbers.answerOf.entries()].filter(([, n]) => n === 2).map(([reply]) => reply)
+      expect(steps.length === 2, `the reply to 2 has ${steps.length} messages: ${numbers.all.map((m) => m.type).join(" ")}`)
+      await open(c, id)
+      await settled(c, id)
+      const notes = []
+      for (const [index, text] of ["First step.", "ok"].entries()) {
+        const at = (await elements(c)).filter((each) => each.text === text && each.rect[2] > 0).at(-1)
+        expect(at, `step ${index + 1} is not on screen`)
+        await pointer(c, "rclick", at.rect)
+        const menu = await until(async () => readMenu(await elements(c)), 5000)
+        await shot(c, `n2-step-${index + 1}`)
+        const rows = menu ? markRows(menu) : []
+        const color = ["blue", "purple"][index]
+        const row = rows.find((each) => each.key.endsWith(`mark.${color}`))
+        expect(row && !row.disabled, `step ${index + 1}: ${menu ? `rows ${JSON.stringify(menu.rows.map((each) => each.key))}` : "no menu"}`)
+        await c.app.ins.action(row.key, "click")
+        expect(await until(async () => square(await strip(c), 2)?.fill === MARK[color], 5000), `step ${index + 1}: square 2 did not turn ${color}: ${describeStrip(await strip(c))}`)
+        notes.push(`step ${index + 1} → 2 ${color}`)
+        await sleep(400)
+      }
+      expect(!colorOf(square(await strip(c), 1)?.fill), "square 1 was marked too")
+      return pass(notes.join("; "))
     },
   },
   {
@@ -776,7 +931,7 @@ export const STEPS = [
   },
   {
     id: "R8",
-    title: "revert to 10 and send: the new message is 10 and 11's mark is gone",
+    title: "revert to 10 and send: the new message is 10, and 11's mark and its name are gone",
     run: async (c) => {
       const sid = c.sessions.compacted
       let numbers = await list(c, sid)
@@ -795,7 +950,12 @@ export const STEPS = [
       expect(done, `strip: ${describeStrip(await strip(c))}`)
       const marked = done.squares.filter((e) => colorOf(e.fill))
       expect(!marked.length && !done.star.on, `marks left: ${describeStrip(done)}; ★ ${done.star.on}`)
-      return pass(`${describeStrip(done)}; no mark and no ★ left`)
+      const names = await until(async () => {
+        const stored = await storedMarks(c, "names")
+        return Object.keys(stored?.sessions ?? {}).some((key) => key.endsWith(sid)) ? null : { stored }
+      }, 8000)
+      expect(names, "the name of 11's mark is still stored")
+      return pass(`${describeStrip(done)}; no mark, no name and no ★ left`)
     },
   },
   {
@@ -1383,7 +1543,7 @@ export const STEPS = [
   },
   {
     id: "R5b",
-    title: "the red mark is still there after the app restarts",
+    title: "the red mark and its name are still there after the app restarts",
     run: async (c) => {
       if (!c.r5) return skip("R5 did not mark")
       await c.app.launch()
@@ -1393,7 +1553,8 @@ export const STEPS = [
       const kept = await until(async () => (await strip(c)).squares.find((e) => e.id === c.r5.id), 5000)
       expect(kept, `square ${c.r5.number} not shown after restart: ${describeStrip(s)}`)
       expect(kept.fill === MARK.red, `square ${c.r5.number} is ${kept.fill} after restart`)
-      return pass(`square ${c.r5.number} red after a restart`)
+      expect(!c.r5.name || kept.label.endsWith(`: ${c.r5.name}`), `its name after a restart: ${visible(kept.label)}`)
+      return pass(`square ${c.r5.number} red${c.r5.name ? " and named" : ""} after a restart`)
     },
   },
   {

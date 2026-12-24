@@ -22,7 +22,7 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.6 braucht OpenCode Desktop 2.6.1 oder neuer, im Terminal OpenCode 2.6.6 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.7 braucht OpenCode Desktop 2.6.1 oder neuer, im Terminal OpenCode 2.6.6 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
 
 Ein inoffizielles Plugin für OpenCode Desktop und auch für OpenCode im Terminal: ein nummeriertes Quadrat für jede Nachricht, die du gesendet hast, damit die Frage von vor einer Stunde nur einen Klick entfernt ist. Es liest deine Sitzung nur; es sendet nichts, macht nichts rückgängig und löscht nichts.
 
@@ -43,7 +43,7 @@ Ein Klick auf ein Quadrat führt zu seiner Nachricht, ↩ wieder zurück.
 </td>
 <td width="50%">
 
-<img width="400" alt="Die Vorschaukarte von Nachricht 7: die Frage und der Anfang der Antwort des Assistenten" src="docs/screenshots/de/preview.png">
+<img width="400" alt="Die Vorschaukarte von Nachricht 7: der Name ihrer Markierung, die Frage und der Anfang der Antwort des Assistenten" src="docs/screenshots/de/preview.png">
 
 **Vorschau**<br>
 Deine Nachricht und der Anfang der Antwort, ohne dass du deine Stelle verlässt.
@@ -56,7 +56,7 @@ Deine Nachricht und der Anfang der Antwort, ohne dass du deine Stelle verlässt.
 <img width="400" alt="Der Filter ★ ist aktiv: In der Leiste bleiben nur die markierten Quadrate 5, 7 und 8" src="docs/screenshots/de/marks.png">
 
 **Markierungen und ★**<br>
-Fünf Farben zum Markieren einer Nachricht. ★ zeigt nur die markierten.
+Fünf Farben zum Markieren einer Nachricht, auf Wunsch mit Namen. ★ zeigt nur die markierten.
 
 </td>
 <td width="50%">
@@ -71,7 +71,7 @@ Unter jeder Antwort: auf welche Nachricht sie antwortet und wann du sie gesendet
 <tr>
 <td width="50%">
 
-<img width="400" alt="Das Menü von Quadrat 7: Nachricht #7, Markieren, Markierung entfernen und Erneut verwenden" src="docs/screenshots/de/reuse.png">
+<img width="400" alt="Das Menü von Quadrat 7: Nachricht #7, Markieren, Namen geben…, Markierung entfernen und Erneut verwenden" src="docs/screenshots/de/reuse.png">
 
 **Erneut verwenden**<br>
 Deine Nachricht landet wieder im Feld, in dem du schreibst. Gesendet wird nichts.
@@ -88,7 +88,7 @@ Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprim
 </tr>
 </table>
 
-## Installation · v0.6.1
+## Installation · v0.7.0
 
 **Waypoints schon installiert?** Bei npm genügt `opencode plugin update opencode-waypoints`. Bei einem GitHub-Tag entferne es zuerst mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. Oder, um genau diese Version festzulegen:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
 ```
 
 <details>
 <summary><strong>Lokaler Ordner, ZIP oder von Hand</strong></summary>
 
-1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.1.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
+1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
 
    ```sh
-   git clone --branch v0.6.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Führe in diesem Ordner das Installationsprogramm aus (Node.js 24 oder neuer). Prüfe die Vorschau und bestätige.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr, und Waypoints 0.6 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
+OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr, und Waypoints 0.7 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -169,7 +169,7 @@ Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.j
 - **Klicke** auf ein Quadrat, um zu seiner Nachricht zu springen.
 - **↩** bringt dich zurück.
 - **Halte den Zeiger** über ein Quadrat, um eine Vorschau zu sehen.
-- **Rechtsklick** auf ein Quadrat oder eine deiner Nachrichten: markieren oder erneut verwenden.
+- **Rechtsklick** auf ein Quadrat oder eine deiner Nachrichten: markieren oder erneut verwenden. Rechtsklick auf eine Antwort: die Nachricht markieren, die sie beantwortet.
 - **Die Befehlspalette** führt die vier Befehle von Waypoints auf.
 
 <details>
@@ -181,7 +181,7 @@ Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.j
 
 - **Springen:** Klicke auf ein Quadrat. Die Unterhaltung springt zu dieser Nachricht, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Das Quadrat blinkt, während Waypoints die Nachricht sucht; ist sie nach ein paar Sekunden nicht erreichbar, meldet das ein kurzer Hinweis.
 - **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich zum Anfang der Nachricht zurück, die du gelesen hast, nicht an die genaue Stelle auf dem Bildschirm. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
-- **Vorschau:** Halte den Zeiger über ein Quadrat, um Nummer, Uhrzeit, Anfang deiner Nachricht und Anzahl der Anhänge zu sehen. Die Karte zeigt auch den Anfang der Antwort, wenn OpenCode sie geladen hat oder Waypoints den Auszug noch im Speicher hat. Bei älteren Nachrichten musst du eventuell zuerst zur Nachricht springen.
+- **Vorschau:** Halte den Zeiger über ein Quadrat, um Nummer, Uhrzeit, Anfang deiner Nachricht und Anzahl der Anhänge zu sehen. Die Karte zeigt auch den Anfang der Antwort, wenn OpenCode sie geladen hat oder Waypoints den Auszug noch im Speicher hat. Bei älteren Nachrichten musst du eventuell zuerst zur Nachricht springen. Hat ihre Markierung einen Namen, steht er ganz oben.
 - **Tastatur:** Führe **Waypoints: zur Leiste gehen** in der Befehlspalette aus. Dann wechselst du mit den Pfeiltasten, **Pos1** und **Ende** zwischen den Quadraten und springst mit **Enter**. Waypoints zeichnet selbst einen Ring um das Quadrat, auf dem der Tastaturfokus liegt.
 
 #### Nummern und Uhrzeit
@@ -193,6 +193,8 @@ Unter jeder Antwort zeigt **↑ #7 · 16:37**, auf welche deiner Nachrichten sie
 #### Markierungen
 
 Klicke mit der rechten Maustaste auf ein Quadrat und wähle unter **Markieren** eine von fünf Farben. Klicke in der Unterhaltung mit der rechten Maustaste auf eine deiner Nachrichten und wähle einen Eintrag wie **Rot markieren**. Das Quadrat nimmt diese Farbe an. Wähle in einem der beiden Menüs **Markierung entfernen**, um sie zu löschen. Hat eine Sitzung Markierungen, zeigt ein Quadrat **★** unten in der Leiste nur die markierten Nachrichten; klicke erneut darauf, um alle zu sehen. Ein Screenreader erhält auch die Farbe: **Nachricht 7, rot markiert**.
+
+Klicke mit der rechten Maustaste auf eine Antwort, um die Nachricht zu markieren, die sie beantwortet: Es ist dieselbe Markierung auf demselben Quadrat. Die Einträge erscheinen, wenn OpenCode beide geladen hat. Um festzuhalten, wozu eine Markierung dient, klicke mit der rechten Maustaste auf ihr Quadrat und wähle **Namen geben…**: höchstens 60 Zeichen, etwa „Entscheidung: Cache nutzen“. Der Name steht in der Vorschaukarte ganz oben, und ein Screenreader erhält ihn nach der Farbe. **Namen ändern…** ändert ihn; leer gespeichert wird er entfernt. Eine neue Farbe behält den Namen; **Markierung entfernen** löscht beides. Die Namen werden mit den Markierungen auf diesem Computer gespeichert.
 
 Markierungen werden pro Sitzung gespeichert und folgen der Nachricht, nicht ihrer Nummer. OpenCode Desktop speichert sie auf diesem Computer für alle seine Fenster, und sie werden nicht in eine abgezweigte Sitzung kopiert. Markierungen aus Waypoints 0.2 werden nicht in spätere Versionen übernommen.
 
@@ -237,14 +239,14 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tas
 - Es ändert nie eine Sitzung. Es sendet nichts, macht nichts rückgängig, zweigt nichts ab und löscht nichts. **Erneut verwenden** setzt nur Text in das Feld, in dem du schreibst; ob du ihn sendest, entscheidest du.
 - Es stellt keine eigenen Netzwerkanfragen. Es liest Nachrichten vom OpenCode-Server, zu dem die Sitzung gehört, und sonst nichts.
 - Es zeigt in Sitzungen von Unteragenten weder Leiste noch Nummern und in Sitzungen mit weniger als zwei Nachrichten von dir keine Leiste.
-- Im Terminal gibt es keine Vorschau, kein **Erneut verwenden** und keine Nummer oder Uhrzeit unter den Antworten.
+- Im Terminal gibt es keine Vorschau, keine Namen für Markierungen, kein **Erneut verwenden** und keine Nummer oder Uhrzeit unter den Antworten.
 
 </details>
 
 <details>
 <summary><strong>Kompatibilität, Grenzen und was geprüft wurde</strong></summary>
 
-Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4, 2.6.6 und 2.6.7; die Prüfungen dieser Version liefen mit 2.6.7. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Version 0.6.0 wurde außerdem in einem Wegwerfprofil über npm und über ihr GitHub-Tag installiert, wobei Zustimmungsdialog und Leiste geprüft wurden. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
+Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4, 2.6.6 und 2.6.7; die Prüfungen dieser Version liefen mit 2.6.7. Sie decken ab: die Leiste neben dem Seitenpanel und den Einstellungen, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, das Markieren über eine Antwort, den Namen einer Markierung (getippt, eingefügt, geändert, entfernt und nach einem Neustart), den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Version 0.6.0 wurde außerdem in einem Wegwerfprofil über npm und über ihr GitHub-Tag installiert, wobei Zustimmungsdialog und Leiste geprüft wurden. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
 
 Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, ein Screenreader, abgezweigte Sitzungen, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
 
@@ -295,7 +297,7 @@ Die Texte folgen der Spracheinstellung deines Systems (`LC_ALL`, `LC_MESSAGES` o
 - Zu einer Nachricht, die nur Anhänge hat, kommst du nicht: Ein Klick auf ihr Quadrat öffnet stattdessen **Jump to message** im Terminal, mit einem kurzen Hinweis. Dasselbe tut Waypoints immer, wenn es nicht sicher sein kann, bei der richtigen Nachricht zu landen.
 - **↩** kennt nur die Sprünge mit Waypoints, nicht, wohin du von Hand gescrollt hast.
 - Markierungen aus dem Terminal werden auf dem Computer gespeichert, auf dem es läuft, getrennt von denen aus OpenCode Desktop: Ein Quadrat, das im einen markiert ist, ist es im anderen nicht.
-- Es gibt keine Vorschau, kein **Erneut verwenden**, keine Nummer oder Uhrzeit unter den Antworten und keine Hervorhebung der Nachricht, die du gerade liest.
+- Es gibt keine Vorschau, keine Namen für Markierungen, kein **Erneut verwenden**, keine Nummer oder Uhrzeit unter den Antworten und keine Hervorhebung der Nachricht, die du gerade liest.
 - Im Terminal braucht es OpenCode 2.6.6 oder neuer.
 - Steht Waypoints in `opencode.json`, lädt das Terminal es ebenfalls, auch dann, wenn erst ein Update den Terminal-Teil mitbringt, und fragt vorher nicht: Das Terminal hat keinen Zustimmungsdialog für Plugins. **Waypoints: Raster ein- oder ausblenden** blendet das Raster aus.
 

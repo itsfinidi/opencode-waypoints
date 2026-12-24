@@ -14,7 +14,8 @@ supported line. Fixes are distributed through GitHub.
 Waypoints reads the messages of the session on screen from the OpenCode server
 that session belongs to, and shows the start of them in a preview. It makes no
 other network request and never changes a session. Marks are stored with
-OpenCode Desktop's own settings: message ids and a colour, no text.
+OpenCode Desktop's own settings, on your computer: message ids, a colour and,
+if you give a mark a name, the name you typed. Never the text of a message.
 
 Message text is only ever written into the page as text, and only ids that
 match a strict pattern reach a stylesheet or a link. A message that makes the

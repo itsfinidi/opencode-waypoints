@@ -286,11 +286,10 @@ var attempt = (text) => {
 };
 
 // src/view/texts.ts
-function squareHelp(x, item) {
+function squareHelp(x, item, name) {
   const head = [`#${x.number(item.number)}`, formatTime(x.date, item.created, x.now())].filter((part) => part !== "").join(" · ");
   const line = item.preview ? `${head} — ${item.preview}` : head;
-  return item.files > 0 ? `${line}
-${x.t("preview.attachments", { count: item.files })}` : line;
+  return [...name ? [name] : [], line, ...item.files > 0 ? [x.t("preview.attachments", { count: item.files })] : []].join("\n");
 }
 function dayHelp(x, day) {
   return formatDay(x.date, day.created, x.now());
@@ -923,6 +922,14 @@ var en = {
   "mark.blue": "Blue",
   "mark.purple": "Purple",
   "mark.remove": "Remove mark",
+  "square.named": "{{square}}: {{name}}",
+  "name.add": "Add a name…",
+  "name.change": "Change the name…",
+  "name.title": "Name of the mark · Message #{{number}}",
+  "name.body": "Up to {{max}} characters. Leave it empty to remove the name.",
+  "name.save": "Save",
+  "name.cancel": "Cancel",
+  "name.failed": "Couldn't save the name.",
   "filter.on": "Show only marked messages",
   "filter.off": "Show all messages",
   "gap.label": "Show messages {{from}} to {{to}}",
@@ -996,6 +1003,14 @@ var es = {
   "mark.blue": "Azul",
   "mark.purple": "Morado",
   "mark.remove": "Quitar marca",
+  "square.named": "{{square}}: {{name}}",
+  "name.add": "Poner nombre…",
+  "name.change": "Cambiar nombre…",
+  "name.title": "Nombre de la marca · Mensaje #{{number}}",
+  "name.body": "Hasta {{max}} caracteres. Déjalo vacío para quitar el nombre.",
+  "name.save": "Guardar",
+  "name.cancel": "Cancelar",
+  "name.failed": "No se pudo guardar el nombre.",
   "filter.on": "Ver solo los mensajes marcados",
   "filter.off": "Ver todos los mensajes",
   "gap.label": "Mostrar los mensajes {{from}} a {{to}}",
@@ -1069,6 +1084,14 @@ var fr = {
   "mark.blue": "Bleu",
   "mark.purple": "Violet",
   "mark.remove": "Retirer la marque",
+  "square.named": "{{square}} : {{name}}",
+  "name.add": "Donner un nom…",
+  "name.change": "Changer le nom…",
+  "name.title": "Nom de la marque · Message #{{number}}",
+  "name.body": "{{max}} caractères au maximum. Laissez vide pour retirer le nom.",
+  "name.save": "Enregistrer",
+  "name.cancel": "Annuler",
+  "name.failed": "Impossible d’enregistrer le nom.",
   "filter.on": "Afficher uniquement les messages marqués",
   "filter.off": "Afficher tous les messages",
   "gap.label": "Afficher les messages {{from}} à {{to}}",
@@ -1142,6 +1165,14 @@ var de = {
   "mark.blue": "Blau",
   "mark.purple": "Lila",
   "mark.remove": "Markierung entfernen",
+  "square.named": "{{square}}: {{name}}",
+  "name.add": "Namen geben…",
+  "name.change": "Namen ändern…",
+  "name.title": "Name der Markierung · Nachricht #{{number}}",
+  "name.body": "Höchstens {{max}} Zeichen. Leer lassen, um den Namen zu entfernen.",
+  "name.save": "Speichern",
+  "name.cancel": "Abbrechen",
+  "name.failed": "Der Name konnte nicht gespeichert werden.",
   "filter.on": "Nur markierte Nachrichten anzeigen",
   "filter.off": "Alle Nachrichten anzeigen",
   "gap.label": "Nachrichten {{from}} bis {{to}} anzeigen",
@@ -1215,6 +1246,14 @@ var it = {
   "mark.blue": "Blu",
   "mark.purple": "Viola",
   "mark.remove": "Rimuovi contrassegno",
+  "square.named": "{{square}}: {{name}}",
+  "name.add": "Dai un nome…",
+  "name.change": "Cambia nome…",
+  "name.title": "Nome del contrassegno · Messaggio #{{number}}",
+  "name.body": "Fino a {{max}} caratteri. Lascialo vuoto per togliere il nome.",
+  "name.save": "Salva",
+  "name.cancel": "Annulla",
+  "name.failed": "Impossibile salvare il nome.",
   "filter.on": "Mostra solo i messaggi contrassegnati",
   "filter.off": "Mostra tutti i messaggi",
   "gap.label": "Mostra i messaggi da {{from}} a {{to}}",
@@ -1288,6 +1327,14 @@ var br = {
   "mark.blue": "Azul",
   "mark.purple": "Roxo",
   "mark.remove": "Remover marca",
+  "square.named": "{{square}}: {{name}}",
+  "name.add": "Dar um nome…",
+  "name.change": "Mudar o nome…",
+  "name.title": "Nome da marca · Mensagem #{{number}}",
+  "name.body": "Até {{max}} caracteres. Deixe vazio para remover o nome.",
+  "name.save": "Salvar",
+  "name.cancel": "Cancelar",
+  "name.failed": "Não foi possível salvar o nome.",
   "filter.on": "Mostrar só as mensagens marcadas",
   "filter.off": "Mostrar todas as mensagens",
   "gap.label": "Mostrar as mensagens {{from}} a {{to}}",
@@ -1361,6 +1408,14 @@ var zh = {
   "mark.blue": "蓝色",
   "mark.purple": "紫色",
   "mark.remove": "移除标记",
+  "square.named": "{{square}}：{{name}}",
+  "name.add": "添加名称…",
+  "name.change": "更改名称…",
+  "name.title": "标记名称 · 消息 #{{number}}",
+  "name.body": "最多 {{max}} 个字符。留空可移除名称。",
+  "name.save": "保存",
+  "name.cancel": "取消",
+  "name.failed": "无法保存名称。",
   "filter.on": "仅显示已标记的消息",
   "filter.off": "显示所有消息",
   "gap.label": "显示第 {{from}} 至 {{to}} 条消息",
@@ -1434,6 +1489,14 @@ var ja = {
   "mark.blue": "青",
   "mark.purple": "紫",
   "mark.remove": "マークを外す",
+  "square.named": "{{square}}：{{name}}",
+  "name.add": "名前を付ける…",
+  "name.change": "名前を変更…",
+  "name.title": "マークの名前 · メッセージ #{{number}}",
+  "name.body": "最大 {{max}} 文字。空にすると名前を削除します。",
+  "name.save": "保存",
+  "name.cancel": "キャンセル",
+  "name.failed": "名前を保存できませんでした。",
   "filter.on": "マーク付きのメッセージだけを表示",
   "filter.off": "すべてのメッセージを表示",
   "gap.label": "メッセージ {{from}}〜{{to}} を表示",
@@ -1507,6 +1570,14 @@ var ko = {
   "mark.blue": "파랑",
   "mark.purple": "보라",
   "mark.remove": "마크 제거",
+  "square.named": "{{square}}: {{name}}",
+  "name.add": "이름 붙이기…",
+  "name.change": "이름 바꾸기…",
+  "name.title": "마크 이름 · 메시지 #{{number}}",
+  "name.body": "최대 {{max}}자입니다. 비워 두면 이름이 삭제됩니다.",
+  "name.save": "저장",
+  "name.cancel": "취소",
+  "name.failed": "이름을 저장하지 못했습니다.",
   "filter.on": "마크한 메시지만 보기",
   "filter.off": "모든 메시지 보기",
   "gap.label": "메시지 {{from}}~{{to}} 보기",
@@ -2122,7 +2193,7 @@ function has2(object, key) {
 }
 
 // src/tui/index.tsx
-var VERSION = true ? "0.6.1" : "dev";
+var VERSION = true ? "0.7.0" : "dev";
 var GROUP = "Waypoints";
 var timers = { now: () => Date.now(), setTimeout: (fn, ms) => void setTimeout(fn, ms) };
 var index_default = Plugin.define({

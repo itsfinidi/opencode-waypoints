@@ -17,11 +17,11 @@ export interface Texts {
 export type Waypoint = Extract<Item, { kind: "waypoint" }>
 type Compaction = Extract<Item, { kind: "compaction" }>
 
-/** "#7 · 14:32 — first words", and the attachments on a second line. A part with nothing to say is left out. */
-export function squareHelp(x: Texts, item: Waypoint): string {
+/** "#7 · 14:32 — first words", after the mark's name if it has one, and the attachments on a line of their own. A part with nothing to say is left out. */
+export function squareHelp(x: Texts, item: Waypoint, name?: string): string {
   const head = [`#${x.number(item.number)}`, formatTime(x.date, item.created, x.now())].filter((part) => part !== "").join(" · ")
   const line = item.preview ? `${head} — ${item.preview}` : head
-  return item.files > 0 ? `${line}\n${x.t("preview.attachments", { count: item.files })}` : line
+  return [...(name ? [name] : []), line, ...(item.files > 0 ? [x.t("preview.attachments", { count: item.files })] : [])].join("\n")
 }
 
 /** Which messages a gap hides and what goes unseen with them: the dates (in a session of several days), marks and compactions. */

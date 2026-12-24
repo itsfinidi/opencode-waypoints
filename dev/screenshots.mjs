@@ -9,9 +9,10 @@
 // Each shows another part of the conversation:
 //   jump.png     after the jump to 4: ↩, the square being read, and message 4 at the top
 //   time.png     an early question (2, else 3) with its reply and the "↑ #n · time" under it
-//   reuse.png    question 7 and its square's menu: "Mark ▸", "Remove mark", "Use again"
+//   reuse.png    question 7 and its square's menu: "Mark ▸", "Add a name…", "Remove mark", "Use again"
 //   marks.png    question 8 (marked orange) and ★ on: the strip shows only the marked messages
-//   preview.png  the end of the conversation and the preview card of question 7 next to the strip
+//   preview.png  the end of the conversation and the preview card of question 7, whose mark has a name,
+//                next to the strip
 //   days.png     the two-day session: the strip's day and compaction lines and the day line's help,
 //                over a part of the conversation where the help covers no text
 // Every frame is placed from the rects of the app's own elements and message numbers, never fixed
@@ -38,14 +39,14 @@
 // by the fake model provider. The profile is always closed and deleted, and the real OpenCode
 // profile is compared before and after.
 import { execFile } from "node:child_process"
-import { copyFileSync, mkdirSync, renameSync, rmSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 import { apiClient, createApp, midnightAt, numbering, pluginsFolder } from "./check.mjs"
 import { helperChannel, readFooters, readMenu, readStrip as readStripOf } from "./check/drive.mjs"
-import { bring, colorScheme, markSquare, open, settled, shot, strip } from "./check/steps.mjs"
-import { demo, demoDays } from "./demo.mjs"
+import { bring, colorScheme, markSquare, nameMark, open, settled, shot, strip } from "./check/steps.mjs"
+import { demo, demoDays, demoName } from "./demo.mjs"
 import { start as startMock } from "./mock-provider.mjs"
 import { inProfile, tool } from "./real/app.mjs"
 import { startCompositor } from "./real/compositor.mjs"
@@ -545,7 +546,10 @@ function floatingBox(all, anchor, match) {
 }
 
 /** preview.png: the pointer over square 7 until its card shows; the window's own snap has no pointer. */
-async function preview(c, sessionId, dir, files) {
+async function preview(c, sessionId, language, dir, files) {
+  await bring(c, 7)
+  await nameMark(c, 7, demoName[language])
+  await toTheEnd(c, sessionId)
   const s = await bring(c, 7)
   const seven = s.squares.find((each) => each.number === 7)
   const hovering = hover(c, seven.rect, 6)
@@ -565,7 +569,7 @@ async function preview(c, sessionId, dir, files) {
   await sleep(800)
 }
 
-/** reuse.png: question 7 in view, and a right click on its square (purple): "Mark ▸", "Remove mark", "Use again". */
+/** reuse.png: question 7 in view, and a right click on its square (purple): "Mark ▸", "Add a name…", "Remove mark", "Use again". */
 async function reuse(c, sessionId, dir, files) {
   let rows
   files["reuse.png"] = await around(c, sessionId, 7, "reuse", "center", async () => {
@@ -576,7 +580,7 @@ async function reuse(c, sessionId, dir, files) {
     const menu = await until(async () => readMenu(await c.app.ins.elements()), 5000)
     if (!menu) throw new Error("square 7's menu did not open")
     const keys = menu.rows.map((row) => row.key)
-    for (const key of ["popup-item-mark", "popup-item-unmark", "popup-item-reuse"])
+    for (const key of ["popup-item-mark", "popup-item-name", "popup-item-unmark", "popup-item-reuse"])
       if (!keys.includes(key)) throw new Error(`square 7's menu has no ${key}: ${menu.rows.map((row) => `${row.key} "${row.label}"`).join(", ")}`)
     await sleep(600) // the menu fades in
     return {
@@ -774,6 +778,9 @@ async function run(language, opts, report, labels) {
     } catch {}
     throw error
   }
+  // The picture of the terminal is not taken here: it stays.
+  const terminal = join(final, "terminal.png")
+  if (existsSync(terminal)) copyFileSync(terminal, join(dir, "terminal.png"))
   rmSync(final, { recursive: true, force: true })
   renameSync(dir, final)
 }
@@ -830,7 +837,7 @@ async function take(language, opts, report, labels, dir, files) {
             await marks(c, sessions.demo.id, dir, files)
             // The end of the conversation, where the app shows no "↓" button.
             await toTheEnd(c, sessions.demo.id)
-            await preview(c, sessions.demo.id, dir, files)
+            await preview(c, sessions.demo.id, language, dir, files)
             await days(c, language, sessions, dir, files)
           } catch (error) {
             // What the window showed when it went wrong, kept outside the checkout so that it never

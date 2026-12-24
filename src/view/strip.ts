@@ -34,6 +34,8 @@ export interface StripModel {
   /** The square the keyboard is on. The app draws no focus ring, so the strip draws one. */
   cursorID?: MessageID
   marks: Marks
+  /** The names of marks, by message. One whose message has no mark is not shown. */
+  names?: Readonly<Record<MessageID, string>>
   onlyMarked: boolean
   hasMarks: boolean
   canGoBack: boolean
@@ -85,6 +87,11 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
     return isColor(value) ? value : undefined
   }
 
+  const nameOf = (id: MessageID): string | undefined => {
+    const value: unknown = m.names && Object.prototype.hasOwnProperty.call(m.names, id) ? m.names[id] : undefined
+    return typeof value === "string" && value !== "" && markOf(id) ? value : undefined
+  }
+
   const arriving = new Set<unknown>(Array.isArray(m.arriving) ? m.arriving : [])
   // While a square comes in, the others slide to their new places instead of jumping.
   const move: Move = arriving.size > 0 ? { layout: true } : {}
@@ -95,7 +102,7 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions): Node {
     if (typeof value !== "object" || value === null) return
     const entry = value as Entry
     const space = afterSquare ? SPACE : 0
-    if (entry.kind === "waypoint") rows.push(square(ui, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)))
+    if (entry.kind === "waypoint") rows.push(square(ui, x, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)))
     else if (entry.kind === "gap") rows.push(gap(ui, x, m, a, entry, keyID(entry.id, index), space, move))
     else if (entry.kind === "pending") rows.push(pending(ui, x, entry, keyID(entry.id, index), space, move))
     else if (entry.kind === "day") rows.push(dayLine(ui, x, entry, keyID(entry.id, index), move))
@@ -147,12 +154,13 @@ export function stripHeight(entries: readonly unknown[]): number {
 }
 
 /** The app positions and dismisses the card. Only the text nodes see message content. */
-function previewCard(ui: Ui, x: Texts, item: Waypoint, reply: string | undefined): Node {
+function previewCard(ui: Ui, x: Texts, item: Waypoint, reply: string | undefined, named: { mark: MarkColor; name: string } | undefined): Node {
   const width = 320
   const line = { w: width, size: 13, lineHeight: 18, wrap: true, dir: "auto" as const }
   const label = { size: 12, weight: "semibold" as const }
   const time = formatTime(x.date, item.created, x.now())
   const parts = [
+    ...(named ? [nameRow(ui, named.mark, named.name, width)] : []),
     ui.row({ gap: 8, align: "center" }, [
       ui.text(`${x.t("preview.user")} · #${x.number(item.number)}`, { ...label, color: "status-info" }),
       ...(time ? [ui.text(time, { size: 11, tabular: true, color: "text-muted" })] : []),
@@ -170,8 +178,17 @@ function previewCard(ui: Ui, x: Texts, item: Waypoint, reply: string | undefined
   return ui.col({ gap: 5, pad: 5 }, parts)
 }
 
+/** The name of a mark, on a faint band of the mark's colour, at the top of the card. */
+function nameRow(ui: Ui, mark: MarkColor, name: string, width: number): Node {
+  const { fill } = MARK_HEX[mark]
+  return ui.row({ w: width, px: 8, py: 5, mb: 4, gap: 8, align: "center", radius: RADIUS, fill: ui.hex(`${fill}2e`) }, [
+    ui.box({ w: 8, h: 8, radius: 4, fill: ui.hex(fill) }),
+    ui.text(name, { w: width - 32, size: 13, lineHeight: 18, wrap: true, dir: "auto", weight: "semibold", color: "text-strong", maxLines: 2 }),
+  ])
+}
+
 /** A message the user sent: its number, filled with its mark's colour if it has one. */
-function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, key: string, space: number, move: Move, arriving: boolean): Node {
+function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, name: string | undefined, key: string, space: number, move: Move, arriving: boolean): Node {
   const active = m.activeID === item.id
   const seeking = m.seeking === item.number
   // The fills: a mark's colour, the selected fill for the message being read, or the quiet one.
@@ -181,11 +198,12 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       ? { selected: true, border: "border-strong" as const, hover: "surface-selected" as const }
       : { fill: "surface-1" as const, border: "border-base" as const, hover: "surface-hover" as const }
   const ink = mark ? ui.hex(MARK_HEX[mark].text) : active ? ("text-strong" as const) : ("text-muted" as const)
+  const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) })
   const number = ui.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink })
   // Scrolling redraws the strip frequently. Only build the card under the pointer.
   const tooltip = !seeking && ui.tooltip
   const tip = tooltip && m.preview?.id === item.id
-    ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui, x, item, m.preview.reply)])
+    ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui, x, item, m.preview.reply, mark && name ? { mark, name } : undefined)])
     : undefined
   return ui.frame(
     {
@@ -198,10 +216,10 @@ function square(ui: Ui, x: Texts, m: StripModel, a: StripActions, item: Waypoint
       role: "button",
       focusable: true,
       // The colour is only painted: the name says it to a screen reader.
-      label: x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) }),
+      label: name ? x.t("square.named", { square: label, name }) : label,
       ...(tooltip
         ? { onHover: (event: UiEvent) => a.previewHover(item.id, event?.entered === true) }
-        : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" as const }),
+        : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: "left" as const }),
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...(m.cursorID === item.id ? { outline: "border-focus" as const, outlineWidth: 2 } : {}),

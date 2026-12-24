@@ -3,6 +3,19 @@
 // interface language; file names, commands, flags, code, units and city names stay in English.
 const reply = (...paragraphs) => paragraphs.join("\n\n")
 
+/** The name the pictures give to the mark of question 7, "What happens when there is no network?". */
+export const demoName = {
+  en: "Decision: offline, use the cache",
+  es: "Decisión: sin red, usar lo guardado",
+  fr: "Décision : hors ligne, utiliser le cache",
+  de: "Entscheidung: offline den Cache nutzen",
+  it: "Decisione: offline, usare la cache",
+  br: "Decisão: sem rede, usar o cache",
+  zh: "决定：离线时使用缓存",
+  ja: "決定：オフラインではキャッシュを使う",
+  ko: "결정: 오프라인이면 캐시 사용",
+}
+
 export const demo = {
   en: {
     title: "Weather CLI",

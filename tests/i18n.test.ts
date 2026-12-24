@@ -69,6 +69,14 @@ test("a marked square's name starts like an unmarked one's and is different for 
   }
 })
 
+test("a named mark's texts say which message and how long, and end the square's name with the name", () => {
+  for (const [locale, dictionary] of Object.entries(messages)) {
+    expect(dictionary["name.title"], locale).toContain(dictionary["menu.number"])
+    expect(dictionary["name.add"], locale).not.toBe(dictionary["name.change"])
+    expect(dictionary["square.named"], locale).toMatch(/^\{\{square\}\}.+\{\{name\}\}$/)
+  }
+})
+
 test("the two parts of the preview have distinct labels in every locale", () => {
   for (const dictionary of Object.values(messages)) {
     expect(dictionary["preview.user"]).toBeTruthy()

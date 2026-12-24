@@ -227,6 +227,7 @@ module.exports = plugin.defineWindow((ctx) => {
       while (Composer.Text() !== text && Date.now() < end) await task.wait()
       return Composer.Text()
     },
+    focusComposer: () => S("Composer").Focus(),
     settings: () => Layout.OpenSettings(),
     focus: (arg) => Layout.Focus(arg.key),
     get: async (arg) => {

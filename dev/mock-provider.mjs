@@ -35,6 +35,20 @@ function reply(body) {
   return summary(texts) ?? demoReply(last.trim()) ?? (/\blong\b/i.test(last) ? LONG : "ok")
 }
 
+/**
+ * "two steps" in the last question: the first answer reads a file with the app's own `read` tool,
+ * so the reply has two messages. Only when the request offers the tool and it has not run yet.
+ */
+function toolCall(body) {
+  const messages = body.messages ?? []
+  const asked = messages.findLastIndex((item) => item.role === "user")
+  if (!/\btwo steps\b/.test(text(messages[asked])) || messages.slice(asked).some((item) => item.role === "tool")) return undefined
+  const read = (body.tools ?? []).find((tool) => tool.function?.name === "read")?.function
+  if (!read) return undefined
+  const path = Object.keys(read.parameters?.properties ?? {}).find((name) => /path/i.test(name)) ?? "path"
+  return { index: 0, id: "call_mock", type: "function", function: { name: "read", arguments: JSON.stringify({ [path]: "." }) } }
+}
+
 function chunk(model, delta, finish) {
   return {
     id: "chatcmpl-mock",
@@ -97,8 +111,9 @@ export function start(port, options = {}) {
       )
     }
     response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })
-    response.write(`data: ${JSON.stringify(chunk(model, { role: "assistant", content: text }, null))}\n\n`)
-    response.write(`data: ${JSON.stringify({ ...chunk(model, {}, "stop"), usage })}\n\n`)
+    const call = toolCall(body)
+    response.write(`data: ${JSON.stringify(chunk(model, { role: "assistant", content: call ? "First step." : text, ...(call ? { tool_calls: [call] } : {}) }, null))}\n\n`)
+    response.write(`data: ${JSON.stringify({ ...chunk(model, {}, call ? "tool_calls" : "stop"), usage })}\n\n`)
     response.end("data: [DONE]\n\n")
   })
   return new Promise((resolve, reject) => {

@@ -22,7 +22,7 @@
 ---
 
 > [!IMPORTANT]
-> **O Waypoints 0.6 precisa do OpenCode Desktop 2.6.1 ou posterior, e do OpenCode 2.6.6 ou posterior no terminal.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
+> **O Waypoints 0.7 precisa do OpenCode Desktop 2.6.1 ou posterior, e do OpenCode 2.6.6 ou posterior no terminal.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
 
 Um plugin não oficial para o OpenCode Desktop, e também para o OpenCode no terminal: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. As imagens e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
 
@@ -43,7 +43,7 @@ Clique num quadrado para ir para essa mensagem; o ↩ leva-o de volta.
 </td>
 <td width="50%">
 
-<img width="400" alt="O cartão de pré-visualização da mensagem 7: a pergunta e o início da resposta do assistente" src="docs/screenshots/br/preview.png">
+<img width="400" alt="O cartão de pré-visualização da mensagem 7: o nome da marca, a pergunta e o início da resposta do assistente" src="docs/screenshots/br/preview.png">
 
 **Pré-visualização**<br>
 A sua mensagem e o início da resposta, sem sair do sítio onde está.
@@ -56,7 +56,7 @@ A sua mensagem e o início da resposta, sem sair do sítio onde está.
 <img width="400" alt="O filtro ★ ativo: na faixa ficam só os quadrados marcados 5, 7 e 8" src="docs/screenshots/br/marks.png">
 
 **Marcas e ★**<br>
-Cinco cores para marcar uma mensagem. O ★ mostra só as marcadas.
+Cinco cores para marcar uma mensagem e, se quiser, um nome. O ★ mostra só as marcadas.
 
 </td>
 <td width="50%">
@@ -71,7 +71,7 @@ Por baixo de cada resposta: a que mensagem responde e quando a enviou.
 <tr>
 <td width="50%">
 
-<img width="400" alt="O menu do quadrado 7: Mensagem #7, Marcar, Remover marca e Usar de novo" src="docs/screenshots/br/reuse.png">
+<img width="400" alt="O menu do quadrado 7: Mensagem #7, Marcar, Dar um nome…, Remover marca e Usar de novo" src="docs/screenshots/br/reuse.png">
 
 **Usar de novo**<br>
 A sua mensagem de volta na caixa onde escreve. Nada é enviado.
@@ -88,7 +88,7 @@ Uma linha pontilhada para um novo dia, uma contínua para uma compactação.
 </tr>
 </table>
 
-## Instalação · v0.6.1
+## Instalação · v0.7.0
 
 **Já tem o Waypoints?** Se o instalou pelo npm, basta executar `opencode plugin update opencode-waypoints`. Se veio de uma tag do GitHub ou de uma cópia local, remova-o primeiro: o comando que usou com `remove` em vez de `add`, ou o caminho dele em `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Ative-o quando o OpenCode Desktop perguntar; o plugin não pede nenhuma permissão adicional. Ou, para fixar esta versão:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
 ```
 
 <details>
 <summary><strong>Pasta local, ZIP ou à mão</strong></summary>
 
-1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.1.zip) para uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não precisa de instalar nada com npm.
+1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip) para uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não precisa de instalar nada com npm.
 
    ```sh
-   git clone --branch v0.6.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Nessa pasta, execute o instalador (Node.js 24 ou mais recente). Reveja a pré-visualização e confirme.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores, e o Waypoints 0.6 não carrega no OpenCode Desktop 2.5.1. Nessa versão, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
+O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores, e o Waypoints 0.7 não carrega no OpenCode Desktop 2.5.1. Nessa versão, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -169,7 +169,7 @@ Se está a passar de uma cópia local, retire primeiro o caminho dela de `openco
 - **Clique** num quadrado para saltar para a mensagem dele.
 - **↩** leva-o de volta.
 - **Deixe o ponteiro** sobre um quadrado para ver uma pré-visualização.
-- **Clique com o botão direito** num quadrado ou numa das suas mensagens para a marcar ou usar de novo.
+- **Clique com o botão direito** num quadrado ou numa das suas mensagens para a marcar ou usar de novo. Clique com o botão direito numa resposta para marcar a mensagem a que ela responde.
 - **A paleta de comandos** lista os quatro comandos do Waypoints.
 
 <details>
@@ -181,7 +181,7 @@ Abra uma sessão em que tenha enviado pelo menos duas mensagens. A faixa é uma 
 
 - **Saltar:** clique num quadrado. A conversa vai para essa mensagem, mesmo quando está muito para trás, numa parte do histórico ainda não carregada. O quadrado pisca enquanto o Waypoints procura a mensagem; se não a conseguir alcançar em poucos segundos, um aviso breve di-lo.
 - **Voltar:** depois de um salto, aparece um quadrado **↩** no topo da faixa. Leva-o de volta ao início da mensagem que estava a ler, não ao ponto exato do ecrã. Guarda os últimos 20 saltos de cada sessão até fechar a janela.
-- **Pré-visualização:** deixe o ponteiro sobre um quadrado para ver o número, a hora, o início da sua mensagem e o número de anexos. O cartão também mostra o início da resposta se o OpenCode a tiver carregado ou se o Waypoints ainda guardar o excerto em memória. Nas mensagens mais antigas, poderá ter de saltar primeiro para lá.
+- **Pré-visualização:** deixe o ponteiro sobre um quadrado para ver o número, a hora, o início da sua mensagem e o número de anexos. O cartão também mostra o início da resposta se o OpenCode a tiver carregado ou se o Waypoints ainda guardar o excerto em memória. Nas mensagens mais antigas, poderá ter de saltar primeiro para lá. Se a marca tiver um nome, este aparece primeiro.
 - **Teclado:** execute **Waypoints: ir para a faixa** na paleta de comandos. Depois use as teclas de seta, **Home** e **End** para passar de um quadrado a outro e **Enter** para saltar. O Waypoints desenha o seu próprio anel à volta do quadrado em que está o teclado.
 
 #### Números e hora
@@ -193,6 +193,8 @@ Por baixo de cada resposta, **↑ #7 · 16:37** diz a qual das suas mensagens el
 #### Marcas
 
 Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito numa das suas mensagens e escolha uma opção como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para a retirar. Quando uma sessão tem marcas, um quadrado **★** na parte de baixo da faixa mostra apenas as mensagens marcadas; volte a clicar nele para as ver todas. Um leitor de ecrã recebe também a cor: **Mensagem 7, marcada de vermelho**.
+
+Clique com o botão direito numa resposta para marcar a mensagem a que ela responde: é a mesma marca, no mesmo quadrado. As opções aparecem quando o OpenCode já carregou as duas. Para anotar para que serve uma marca, clique com o botão direito no quadrado dela e escolha **Dar um nome…**: até 60 caracteres, como «Decisão: usar a cache». O nome aparece primeiro no cartão de pré-visualização, e um leitor de ecrã recebe-o depois da cor. **Mudar o nome…** altera-o, e guardá-lo vazio retira-o. Uma cor nova mantém o nome; **Remover marca** apaga os dois. Os nomes são guardados com as marcas, neste computador.
 
 As marcas são guardadas por sessão e acompanham a mensagem, não o número dela. O OpenCode Desktop guarda-as neste computador para todas as janelas, e não são copiadas para uma sessão bifurcada. As marcas feitas com o Waypoints 0.2 não passam para as versões seguintes.
 
@@ -237,14 +239,14 @@ Nenhum comando tem atalho. Atribua um em **Configurações › Atalhos**.
 - Nunca altera uma sessão. Não envia, não desfaz, não bifurca e não elimina nada. **Usar de novo** só põe texto na caixa onde escreve; enviá-lo fica a seu cargo.
 - Não faz pedidos de rede próprios. Lê as mensagens do servidor OpenCode a que a sessão pertence e mais nada.
 - Não mostra a faixa nem números em sessões de subagentes, nem a faixa em sessões com menos de duas mensagens suas.
-- No terminal não tem pré-visualização, nem **Usar de novo**, nem número ou hora por baixo das respostas.
+- No terminal não tem pré-visualização, nem nomes nas marcas, nem **Usar de novo**, nem número ou hora por baixo das respostas.
 
 </details>
 
 <details>
 <summary><strong>Compatibilidade, limites e o que foi verificado</strong></summary>
 
-Verificado em Linux com um perfil descartável e sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção da própria aplicação executaram um conjunto de verificações dentro da aplicação real, primeiro com o OpenCode Desktop 2.6.1 e depois novamente com o 2.6.4, o 2.6.6 e o 2.6.7; as verificações desta versão correram com o 2.6.7. Abrangem a faixa ao lado do painel lateral e das Configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas a partir dos dois menus e depois de um reinício, o filtro **★**, **↑ #7** por baixo das respostas com a hora da mensagem a que respondem (hoje e, noutro dia, a data, em inglês e em espanhol), **Usar de novo** a partir dos dois menus (o que já estava escrito fica, o texto entra numa linha própria, nada é enviado, e a opção de uma mensagem com um anexo), **Usar de novo** com as Configurações abertas, a compactação, desfazer e voltar a enviar, mensagens em fila de espera, uma mensagem só com um anexo, sessões de subagentes, dois dias numa sessão, mudar de sessão depressa, os dois interruptores, os quatro comandos, todos listados na paleta de comandos e um deles escolhido a partir dela, os temas claro e escuro, o deslocamento fluido em sessões de 230 e 3000 mensagens, instalar o pacote a partir de um registo npm local descartável com a sua janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comandos, também se experimentaram `opencode plugin update` e `opencode plugin remove` com esse registo. A versão 0.6.0 foi também instalada a partir do npm e da sua tag do GitHub num perfil descartável, verificando a janela de consentimento e a faixa. Os gestos foram simulados, não a mão de uma pessoa. Para tudo o resto, testes automáticos simulam a aplicação.
+Verificado em Linux com um perfil descartável e sessões de exemplo respondidas por um modelo falso: um plugin auxiliar e a interface de inspeção da própria aplicação executaram um conjunto de verificações dentro da aplicação real, primeiro com o OpenCode Desktop 2.6.1 e depois novamente com o 2.6.4, o 2.6.6 e o 2.6.7; as verificações desta versão correram com o 2.6.7. Abrangem a faixa ao lado do painel lateral e das Configurações, saltar para mensagens carregadas e não carregadas, saltar duas vezes para a mesma mensagem, voltar, o teclado, marcas a partir dos dois menus e depois de um reinício, marcar a partir de uma resposta, o nome de uma marca (escrito, colado, alterado, retirado e depois de um reinício), o filtro **★**, **↑ #7** por baixo das respostas com a hora da mensagem a que respondem (hoje e, noutro dia, a data, em inglês e em espanhol), **Usar de novo** a partir dos dois menus (o que já estava escrito fica, o texto entra numa linha própria, nada é enviado, e a opção de uma mensagem com um anexo), **Usar de novo** com as Configurações abertas, a compactação, desfazer e voltar a enviar, mensagens em fila de espera, uma mensagem só com um anexo, sessões de subagentes, dois dias numa sessão, mudar de sessão depressa, os dois interruptores, os quatro comandos, todos listados na paleta de comandos e um deles escolhido a partir dela, os temas claro e escuro, o deslocamento fluido em sessões de 230 e 3000 mensagens, instalar o pacote a partir de um registo npm local descartável com a sua janela de consentimento, e carregar uma pasta local indicada no `opencode.json`, adicionada à mão e com o instalador. Pela linha de comandos, também se experimentaram `opencode plugin update` e `opencode plugin remove` com esse registo. A versão 0.6.0 foi também instalada a partir do npm e da sua tag do GitHub num perfil descartável, verificando a janela de consentimento e a faixa. Os gestos foram simulados, não a mão de uma pessoa. Para tudo o resto, testes automáticos simulam a aplicação.
 
 Não verificado: o uso diário num perfil real, sessões respondidas por um modelo real, Windows, macOS, vários servidores, idiomas escritos da direita para a esquerda, um leitor de ecrã, sessões bifurcadas, a aplicação a executar uma cópia atualizada, e temas que não sejam o claro e o escuro da própria aplicação. Em Windows e macOS só correm os testes automáticos.
 
@@ -295,7 +297,7 @@ Os textos seguem o idioma definido pelo seu sistema (`LC_ALL`, `LC_MESSAGES` ou 
 - Não é possível ir para uma mensagem que só tem anexos: um clique no seu quadrado abre antes o **Jump to message** do terminal, com um aviso breve. O Waypoints faz o mesmo sempre que não tem a certeza de chegar à mensagem certa.
 - **↩** só conhece os saltos feitos com o Waypoints, não os deslocamentos feitos à mão.
 - As marcas feitas no terminal ficam guardadas no computador onde ele corre, à parte das do OpenCode Desktop: um quadrado marcado num não aparece marcado no outro.
-- Não há pré-visualização, nem **Usar de novo**, nem número ou hora por baixo das respostas, nem destaque da mensagem que está a ler.
+- Não há pré-visualização, nem nomes nas marcas, nem **Usar de novo**, nem número ou hora por baixo das respostas, nem destaque da mensagem que está a ler.
 - Precisa do OpenCode 2.6.6 ou posterior no terminal.
 - Com o Waypoints no `opencode.json`, o terminal também o carrega, mesmo quando uma atualização traz a parte do terminal, e não pergunta antes: o terminal não tem janela de consentimento para plugins. **Waypoints: mostrar ou ocultar a grade** esconde a grelha.
 

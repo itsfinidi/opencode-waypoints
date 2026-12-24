@@ -22,7 +22,7 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.6 richiede OpenCode Desktop 2.6.1 o successivo, e OpenCode 2.6.6 o successivo nel terminale.** Con OpenCode Desktop 2.5.1, [resta su Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.7 richiede OpenCode Desktop 2.6.1 o successivo, e OpenCode 2.6.6 o successivo nel terminale.** Con OpenCode Desktop 2.5.1, [resta su Waypoints 0.2.1](#desktop-2-5-1).
 
 Un plugin non ufficiale per OpenCode Desktop, e anche per OpenCode nel terminale: un quadrato numerato per ogni messaggio che hai inviato, così la domanda di un’ora fa è a un clic di distanza. Si limita a leggere la sessione: non invia, non annulla e non elimina mai nulla.
 
@@ -43,7 +43,7 @@ Fai clic su un quadrato per andare a quel messaggio; ↩ ti riporta dov’eri.
 </td>
 <td width="50%">
 
-<img width="400" alt="La scheda di anteprima del messaggio 7: la domanda e l’inizio della risposta dell’assistente" src="docs/screenshots/it/preview.png">
+<img width="400" alt="La scheda di anteprima del messaggio 7: il nome del suo contrassegno, la domanda e l’inizio della risposta dell’assistente" src="docs/screenshots/it/preview.png">
 
 **Anteprima**<br>
 Il tuo messaggio e l’inizio della risposta, senza perdere il segno.
@@ -56,7 +56,7 @@ Il tuo messaggio e l’inizio della risposta, senza perdere il segno.
 <img width="400" alt="Il filtro ★ attivo: nella striscia restano solo i quadrati contrassegnati 5, 7 e 8" src="docs/screenshots/it/marks.png">
 
 **Contrassegni e ★**<br>
-Cinque colori per contrassegnare un messaggio. ★ mostra solo quelli contrassegnati.
+Cinque colori per contrassegnare un messaggio e, se vuoi, un nome. ★ mostra solo quelli contrassegnati.
 
 </td>
 <td width="50%">
@@ -71,7 +71,7 @@ Sotto ogni risposta: a quale messaggio risponde e quando l’hai inviato.
 <tr>
 <td width="50%">
 
-<img width="400" alt="Il menu del quadrato 7: Messaggio #7, Contrassegna, Rimuovi contrassegno e Usa di nuovo" src="docs/screenshots/it/reuse.png">
+<img width="400" alt="Il menu del quadrato 7: Messaggio #7, Contrassegna, Dai un nome…, Rimuovi contrassegno e Usa di nuovo" src="docs/screenshots/it/reuse.png">
 
 **Usa di nuovo**<br>
 Il tuo messaggio torna nella casella in cui scrivi. Non viene inviato nulla.
@@ -88,7 +88,7 @@ Una linea punteggiata per un nuovo giorno, una continua per una compattazione.
 </tr>
 </table>
 
-## Installazione · v0.6.1
+## Installazione · v0.7.0
 
 **Hai già Waypoints?** Se viene da npm, basta eseguire `opencode plugin update opencode-waypoints`. Se viene da un tag GitHub o da una copia locale, prima rimuovilo: il comando che hai usato con `remove` al posto di `add`, oppure il suo percorso in `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Attivalo quando OpenCode Desktop te lo chiede; il plugin non richiede permessi aggiuntivi. Oppure, per fissare questa versione:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
 ```
 
 <details>
 <summary><strong>Cartella locale, ZIP o a mano</strong></summary>
 
-1. Estrai lo [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.1.zip) in una cartella permanente o clona il repository. Il plugin compilato è incluso; non serve installare nulla con npm.
+1. Estrai lo [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip) in una cartella permanente o clona il repository. Il plugin compilato è incluso; non serve installare nulla con npm.
 
    ```sh
-   git clone --branch v0.6.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In quella cartella esegui il programma di installazione (Node.js 24 o successivo). Controlla l’anteprima e conferma.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti, e Waypoints 0.6 non si carica in OpenCode Desktop 2.5.1. In quella versione, rimuovi ogni altra voce di Waypoints, fissa la versione 0.2.1 con **uno** di questi comandi e non aggiornare quella voce:
+OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti, e Waypoints 0.7 non si carica in OpenCode Desktop 2.5.1. In quella versione, rimuovi ogni altra voce di Waypoints, fissa la versione 0.2.1 con **uno** di questi comandi e non aggiornare quella voce:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -169,7 +169,7 @@ Se passi da una copia locale, rimuovi prima il suo percorso da `opencode.json(c)
 - **Fai clic** su un quadrato per saltare al suo messaggio.
 - **↩** ti riporta indietro.
 - **Tieni il puntatore** su un quadrato per vederne l’anteprima.
-- **Fai clic con il tasto destro** su un quadrato o su uno dei tuoi messaggi per contrassegnarlo o usarlo di nuovo.
+- **Fai clic con il tasto destro** su un quadrato o su uno dei tuoi messaggi per contrassegnarlo o usarlo di nuovo. Fai clic con il tasto destro su una risposta per contrassegnare il messaggio a cui risponde.
 - **La palette dei comandi** elenca i quattro comandi di Waypoints.
 
 <details>
@@ -181,7 +181,7 @@ Apri una sessione in cui hai inviato almeno due messaggi. La striscia è una col
 
 - **Saltare:** fai clic su un quadrato. La conversazione va a quel messaggio, anche quando si trova molto indietro, in una parte della cronologia non ancora caricata. Il quadrato lampeggia mentre Waypoints cerca il messaggio; se non riesce a raggiungerlo in pochi secondi, un breve avviso lo segnala.
 - **Tornare indietro:** dopo un salto, in cima alla striscia compare un quadrato **↩**. Ti riporta all’inizio del messaggio che stavi leggendo, non al punto esatto dello schermo. Ricorda gli ultimi 20 salti di ogni sessione finché non chiudi la finestra.
-- **Anteprima:** tieni il puntatore su un quadrato per vedere il numero, l’ora, l’inizio del tuo messaggio e il numero di allegati. La scheda mostra anche l’inizio della risposta se OpenCode l’ha caricata o se Waypoints conserva ancora l’estratto in memoria. Per i messaggi più vecchi potresti dover prima saltare al messaggio.
+- **Anteprima:** tieni il puntatore su un quadrato per vedere il numero, l’ora, l’inizio del tuo messaggio e il numero di allegati. La scheda mostra anche l’inizio della risposta se OpenCode l’ha caricata o se Waypoints conserva ancora l’estratto in memoria. Per i messaggi più vecchi potresti dover prima saltare al messaggio. Se il suo contrassegno ha un nome, compare per primo.
 - **Tastiera:** esegui **Waypoints: vai alla striscia** dalla palette dei comandi. Poi usa i tasti freccia, **Home** e **Fine** per spostarti tra i quadrati e **Invio** per saltare. Waypoints disegna un proprio contorno intorno al quadrato selezionato con la tastiera.
 
 #### Numeri e ora
@@ -193,6 +193,8 @@ Sotto ogni risposta, **↑ #7 · 16:37** dice a quale dei tuoi messaggi risponde
 #### Contrassegni
 
 Fai clic con il tasto destro su un quadrato e scegli uno dei cinque colori in **Contrassegna**. Nella conversazione, fai clic con il tasto destro su uno dei tuoi messaggi e scegli una voce come **Contrassegna in rosso**. Il quadrato prende quel colore. Scegli **Rimuovi contrassegno** in uno dei due menu per toglierlo. Quando una sessione ha dei contrassegni, un quadrato **★** in fondo alla striscia mostra solo i messaggi contrassegnati; fai di nuovo clic per vederli tutti. Uno screen reader riceve anche il colore: **Messaggio 7, contrassegnato in rosso**.
+
+Fai clic con il tasto destro su una risposta per contrassegnare il messaggio a cui risponde: è lo stesso contrassegno, sullo stesso quadrato. Le voci compaiono quando OpenCode ha caricato entrambi. Per annotare a che cosa serve un contrassegno, fai clic con il tasto destro sul suo quadrato e scegli **Dai un nome…**: fino a 60 caratteri, come «Decisione: usare la cache». Il nome compare per primo nella scheda di anteprima, e uno screen reader lo riceve dopo il colore. **Cambia nome…** lo modifica, e salvarlo vuoto lo toglie. Un nuovo colore mantiene il nome; **Rimuovi contrassegno** elimina entrambi. I nomi sono salvati con i contrassegni, su questo computer.
 
 I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il suo numero. OpenCode Desktop li salva su questo computer per tutte le sue finestre, e non vengono copiati in una sessione creata con un fork. I contrassegni fatti con Waypoints 0.2 non passano alle versioni successive.
 
@@ -237,14 +239,14 @@ Nessun comando ha una scorciatoia. Assegnane una in **Impostazioni › Scorciato
 - Non modifica mai una sessione. Non invia, non annulla, non crea fork e non elimina nulla. **Usa di nuovo** si limita a mettere il testo nella casella in cui scrivi; inviarlo spetta a te.
 - Non effettua richieste di rete proprie. Legge i messaggi dal server OpenCode a cui appartiene la sessione e nient’altro.
 - Non mostra né la striscia né i numeri nelle sessioni dei subagenti, né la striscia nelle sessioni con meno di due messaggi tuoi.
-- Nel terminale non ha anteprima, né **Usa di nuovo**, né numero e ora sotto le risposte.
+- Nel terminale non ha anteprima, né nomi per i contrassegni, né **Usa di nuovo**, né numero e ora sotto le risposte.
 
 </details>
 
 <details>
 <summary><strong>Compatibilità, limiti e cosa è stato verificato</strong></summary>
 
-Verificato su Linux con un profilo usa e getta e sessioni di esempio a cui rispondeva un modello finto: un plugin di supporto e l’interfaccia di ispezione dell’app stessa hanno eseguito una serie di controlli dentro l’app reale, prima con OpenCode Desktop 2.6.1 e poi di nuovo con la 2.6.4, la 2.6.6 e la 2.6.7; i controlli di questa versione sono stati eseguiti con la 2.6.7. Coprono la striscia accanto al pannello laterale e alle impostazioni, il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, la tastiera, i contrassegni da entrambi i menu e dopo un riavvio, il filtro **★**, **↑ #7** sotto le risposte con l’ora del messaggio a cui rispondono (oggi, e la data in un altro giorno, in inglese e in spagnolo), **Usa di nuovo** da entrambi i menu (quello che avevi scritto resta, il testo va su una riga a sé, non viene inviato nulla, e la voce per un messaggio con un allegato), **Usa di nuovo** con le impostazioni aperte, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, un messaggio con un solo allegato, le sessioni dei subagenti, due giorni in una sessione, il cambio rapido di sessione, entrambi gli interruttori, i quattro comandi, tutti presenti nella palette dei comandi e uno scelto da lì, i temi chiaro e scuro, lo scorrimento fluido in sessioni di 230 e 3000 messaggi, l’installazione del pacchetto da un registro npm locale usa e getta con la sua finestra di consenso e il caricamento di una cartella locale indicata in `opencode.json`, aggiunta a mano e con il programma di installazione. Dalla riga di comando sono stati provati anche `opencode plugin update` e `opencode plugin remove` con quel registro. La versione 0.6.0 è stata installata anche da npm e dal suo tag GitHub in un profilo usa e getta, verificando la finestra di consenso e la striscia. I gesti erano simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
+Verificato su Linux con un profilo usa e getta e sessioni di esempio a cui rispondeva un modello finto: un plugin di supporto e l’interfaccia di ispezione dell’app stessa hanno eseguito una serie di controlli dentro l’app reale, prima con OpenCode Desktop 2.6.1 e poi di nuovo con la 2.6.4, la 2.6.6 e la 2.6.7; i controlli di questa versione sono stati eseguiti con la 2.6.7. Coprono la striscia accanto al pannello laterale e alle impostazioni, il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, la tastiera, i contrassegni da entrambi i menu e dopo un riavvio, il contrassegno da una risposta, il nome di un contrassegno (scritto, incollato, cambiato, tolto e dopo un riavvio), il filtro **★**, **↑ #7** sotto le risposte con l’ora del messaggio a cui rispondono (oggi, e la data in un altro giorno, in inglese e in spagnolo), **Usa di nuovo** da entrambi i menu (quello che avevi scritto resta, il testo va su una riga a sé, non viene inviato nulla, e la voce per un messaggio con un allegato), **Usa di nuovo** con le impostazioni aperte, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, un messaggio con un solo allegato, le sessioni dei subagenti, due giorni in una sessione, il cambio rapido di sessione, entrambi gli interruttori, i quattro comandi, tutti presenti nella palette dei comandi e uno scelto da lì, i temi chiaro e scuro, lo scorrimento fluido in sessioni di 230 e 3000 messaggi, l’installazione del pacchetto da un registro npm locale usa e getta con la sua finestra di consenso e il caricamento di una cartella locale indicata in `opencode.json`, aggiunta a mano e con il programma di installazione. Dalla riga di comando sono stati provati anche `opencode plugin update` e `opencode plugin remove` con quel registro. La versione 0.6.0 è stata installata anche da npm e dal suo tag GitHub in un profilo usa e getta, verificando la finestra di consenso e la striscia. I gesti erano simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
 
 Non verificato: l’uso quotidiano in un profilo reale, le sessioni a cui risponde un modello reale, Windows, macOS, più server, le lingue scritte da destra a sinistra, uno screen reader, le sessioni create con un fork, l’app che esegue una copia aggiornata, e temi diversi dal chiaro e dallo scuro dell’app. Su Windows e macOS vengono eseguiti solo i test automatici.
 
@@ -295,7 +297,7 @@ I testi seguono la lingua impostata dal tuo sistema (`LC_ALL`, `LC_MESSAGES` o `
 - Non si può andare a un messaggio con soli allegati: un clic sul suo quadrato apre invece la finestra **Jump to message** del terminale, con un breve avviso. Waypoints fa lo stesso ogni volta che non può essere sicuro di arrivare al messaggio giusto.
 - **↩** conosce solo i salti fatti con Waypoints, non gli scorrimenti fatti a mano.
 - I contrassegni messi nel terminale restano sul computer dove gira, separati da quelli di OpenCode Desktop: un quadrato contrassegnato nell’uno non lo è nell’altro.
-- Mancano l’anteprima, **Usa di nuovo**, il numero e l’ora sotto le risposte e l’evidenziazione del messaggio che stai leggendo.
+- Mancano l’anteprima, i nomi dei contrassegni, **Usa di nuovo**, il numero e l’ora sotto le risposte e l’evidenziazione del messaggio che stai leggendo.
 - Nel terminale serve OpenCode 2.6.6 o successivo.
 - Con Waypoints in `opencode.json` lo carica anche il terminale, senza chiedere prima, anche quando un aggiornamento porta la parte per il terminale: il terminale non ha una finestra di consenso per i plugin. **Waypoints: mostra o nascondi la griglia** nasconde la griglia.
 

@@ -30,6 +30,79 @@ test("a stored value that is not a book reads as no marks and is not overwritten
   expect(data.get("marks")).toEqual({ sessions: { [HERE]: { [msgID(1)]: "pink", "bad id!": "red" } } })
 })
 
+test("a name stays with its mark through a new colour and a restart, and goes with the mark", () => {
+  const data = new Map<string, unknown>()
+  const marks = createMarkStore(fakeStore(data) as unknown as StoreService)
+  marks.set(HERE, msgID(2), "green")
+  expect(marks.setName(HERE, msgID(2), " Decision:\nuse SQLite ")).toBe(true)
+  marks.set(HERE, msgID(2), "red")
+  const again = createMarkStore(fakeStore(data) as unknown as StoreService)
+  expect(again.names(HERE)).toEqual({ [msgID(2)]: "Decision: use SQLite" })
+  // The colours are stored as before: a version without names reads them as they are.
+  expect(data.get("marks")).toEqual({ version: 1, sessions: { [HERE]: { [msgID(2)]: "red" } } })
+  again.set(HERE, msgID(2), undefined)
+  expect(again.names(HERE)).toEqual({})
+  again.set(HERE, msgID(2), "blue")
+  expect(again.names(HERE)).toEqual({})
+})
+
+test("only a marked message takes a name, and a mark made anew starts without an old one", () => {
+  const data = new Map<string, unknown>([["names", { version: 1, sessions: { [HERE]: { [msgID(1)]: "Left behind" } } }]])
+  const marks = createMarkStore(fakeStore(data) as unknown as StoreService)
+  expect(marks.setName(HERE, msgID(2), "Decision")).toBe(false)
+  expect(marks.names(HERE)[msgID(2)]).toBeUndefined()
+  marks.set(HERE, msgID(1), "red")
+  expect(marks.names(HERE)).toEqual({})
+})
+
+test("a complete list drops a name left without its mark, as an older version leaves it", () => {
+  const data = new Map<string, unknown>()
+  const marks = createMarkStore(fakeStore(data) as unknown as StoreService)
+  marks.set(HERE, msgID(1), "red")
+  marks.setName(HERE, msgID(1), "Decision")
+  // 0.6.1 removes the mark and knows nothing of its name.
+  data.set("marks", { version: 1, sessions: {} })
+  const again = createMarkStore(fakeStore(data) as unknown as StoreService)
+  again.prune(HERE, new Set([msgID(1)]))
+  expect(again.names(HERE)).toEqual({})
+})
+
+test("a names store that fails leaves the colours working", () => {
+  const store = fakeStore()
+  const value = store.Value.bind(store)
+  store.Value = (name, fallback) => {
+    if (name === "names") throw new Error("no such store")
+    return value(name, fallback)
+  }
+  const marks = createMarkStore(store as unknown as StoreService)
+  marks.set(HERE, msgID(1), "red")
+  expect(marks.of(HERE).marks).toEqual({ [msgID(1)]: "red" })
+  expect(marks.names(HERE)).toEqual({})
+  expect(marks.setName(HERE, msgID(1), "Decision")).toBe(false)
+  marks.prune(HERE, new Set())
+  expect(marks.of(HERE).marks).toEqual({})
+})
+
+test("names go with the messages and the sessions that are gone, and listeners hear every change", () => {
+  const data = new Map<string, unknown>()
+  const marks = createMarkStore(fakeStore(data) as unknown as StoreService)
+  const far = markKey("plugin:two", SESSION)
+  for (const [key, id] of [[HERE, msgID(1)], [HERE, msgID(2)], [far, msgID(1)]] as const) {
+    marks.set(key, id, "red")
+    marks.setName(key, id, "Decision")
+  }
+  let heard = 0
+  marks.onChange(() => void heard++)
+  marks.setName(HERE, msgID(1), "Another")
+  expect(heard).toBe(1)
+  expect(marks.names(HERE)[msgID(1)]).toBe("Another")
+  marks.prune(HERE, new Set([msgID(2)]))
+  expect(marks.names(HERE)).toEqual({ [msgID(2)]: "Decision" })
+  marks.drop(HERE)
+  expect(marks.names(HERE)).toEqual({})
+  expect(marks.names(far)).toEqual({ [msgID(1)]: "Decision" })
+})
+
 /** A window with marks on messages 1 and 2 of `SESSION`, of which only 1 to `count` exist. */
 function marked(count: number) {
   const fake = fakeCtx()
@@ -141,11 +214,87 @@ test("a right click marks and unmarks through the menu", async () => {
   expect(spec.items[1]).toMatchObject({ kind: "separator" })
   expect(spec.items[2]!.title).toBe("Mark")
   expect(spec.items[2]!.children!.map((child) => child.id)).toEqual(["mark:red", "mark:orange", "mark:green", "mark:blue", "mark:purple"])
-  expect(spec.items[3]).toMatchObject({ id: "unmark", title: "Remove mark" })
+  expect(spec.items[3]).toMatchObject({ id: "name", title: "Add a name…", enabled: false })
+  expect(spec.items[4]).toMatchObject({ id: "unmark", title: "Remove mark" })
   expect(book(fake)!.sessions[HERE]![msgID(3)]).toBe("purple")
   expect(square(fake.render("strip", props)).props.fill).toBe("#8e4ec6")
   fake.services.Menu.OpenAsync.mockResolvedValueOnce("unmark")
   square(fake.render("strip", props)).props.onContextMenu({ kind: "press", x: 1, y: 2 })
   await fake.clock.flush()
   expect(book(fake)!.sessions[HERE]![msgID(3)]).toBeUndefined()
+})
+
+const PROPS = { sessionId: SESSION, height: 823, width: 1400 }
+const squareOf = (fake: ReturnType<typeof fakeCtx>, n: number) => byKey(node(fake.render("strip", PROPS)), `sq:${msgID(n)}`)!
+const names = (fake: ReturnType<typeof fakeCtx>) => (fake.store.data.get("names") as { sessions: Record<string, Record<string, string>> } | undefined)?.sessions ?? {}
+type Row = { id?: string; title?: string; enabled?: boolean }
+const lastMenu = (fake: ReturnType<typeof fakeCtx>) => (fake.services.Menu.OpenAsync.mock.calls.at(-1)![0] as { items: Row[] }).items
+/** Right-clicks square `n`, picks the name row and answers its dialog with `answer`. */
+async function rename(fake: ReturnType<typeof fakeCtx>, n: number, answer: string | null | (() => string | null)) {
+  fake.services.Menu.OpenAsync.mockResolvedValueOnce("name")
+  fake.services.Dialog.PromptAsync.mockImplementationOnce(async () => (typeof answer === "function" ? answer() : answer))
+  squareOf(fake, n).props.onContextMenu({ kind: "press", x: 1, y: 2 })
+  await fake.clock.flush()
+}
+async function ready() {
+  const fake = marked(3)
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  return fake
+}
+
+test("a mark is named, renamed and unnamed from its square's menu", async () => {
+  const fake = await ready()
+  await rename(fake, 1, "  Decision: use SQLite ")
+  expect(lastMenu(fake).find((row) => row.id === "name")).toMatchObject({ title: "Add a name…", enabled: true })
+  expect(fake.services.Dialog.PromptAsync.mock.calls[0]![0]).toMatchObject({ title: "Name of the mark · Message #1", initial: "", confirmLabel: "Save", cancelLabel: "Cancel" })
+  expect(names(fake)[HERE]).toEqual({ [msgID(1)]: "Decision: use SQLite" })
+  expect(squareOf(fake, 1).props.label).toBe("Message 1, marked red: Decision: use SQLite")
+  // Cancelling, with null or with nothing, keeps it.
+  await rename(fake, 1, null)
+  await rename(fake, 1, undefined as unknown as null)
+  expect(lastMenu(fake).find((row) => row.id === "name")).toMatchObject({ title: "Change the name…" })
+  expect(fake.services.Dialog.PromptAsync.mock.calls.at(-1)![0]).toMatchObject({ initial: "Decision: use SQLite" })
+  expect(names(fake)[HERE]).toEqual({ [msgID(1)]: "Decision: use SQLite" })
+  await rename(fake, 1, "Plan B")
+  expect(names(fake)[HERE]).toEqual({ [msgID(1)]: "Plan B" })
+  await rename(fake, 1, " ")
+  expect(names(fake)[HERE]).toBeUndefined()
+  expect(squareOf(fake, 1).props.label).toBe("Message 1, marked red")
+  expect(fake.services.Toast.Show).not.toHaveBeenCalled()
+})
+
+test("a name goes to the session its dialog was opened on", async () => {
+  const fake = await ready()
+  fake.server.put("local", OTHER, { data: rootSession(OTHER), messages: transcript(3), inbox: [] })
+  await rename(fake, 1, () => (fake.route(session(OTHER)), "Decision"))
+  expect(names(fake)).toEqual({ [HERE]: { [msgID(1)]: "Decision" } })
+})
+
+test("a mark removed while its dialog is open takes no name, and a notice says so", async () => {
+  const fake = await ready()
+  await rename(fake, 1, () => (createMarkStore(storeOf(fake)).set(HERE, msgID(1), undefined), "Decision"))
+  expect(names(fake)).toEqual({})
+  expect(fake.services.Toast.Show.mock.calls).toEqual([[{ title: "Couldn't save the name." }]])
+})
+
+test("saving no name on a mark removed meanwhile says nothing: there is nothing left to do", async () => {
+  const fake = await ready()
+  await rename(fake, 1, () => (createMarkStore(storeOf(fake)).set(HERE, msgID(1), undefined), " "))
+  expect(fake.services.Toast.Show).not.toHaveBeenCalled()
+})
+
+test("without a dialog the name row is disabled and the rest of the menu works", async () => {
+  const fake = fakeCtx({ broken: ["Dialog"] })
+  createMarkStore(storeOf(fake)).set(HERE, msgID(1), "red")
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(3), inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  fake.services.Menu.OpenAsync.mockResolvedValueOnce("unmark")
+  squareOf(fake, 1).props.onContextMenu({ kind: "press", x: 1, y: 2 })
+  await fake.clock.flush()
+  expect(lastMenu(fake).find((row) => row.id === "name")).toMatchObject({ enabled: false })
+  expect(book(fake)!.sessions[HERE]).toBeUndefined()
 })

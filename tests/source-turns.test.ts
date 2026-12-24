@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { readTurns } from "../src/source/turns"
+import { questionOfStep, readTurns } from "../src/source/turns"
 import { msgID } from "./fixtures/api"
 
 /** A turn as `Timeline.Turns` gives it (OpenCode Desktop 2.6.6). */
@@ -46,4 +46,32 @@ test("questionsOfReplies skips what is not a turn and answers nothing for anythi
   expect(questionsOfReplies(turns)).toEqual(new Map([[msgID(1, "a"), msgID(1)]]))
   expect(questionsOfReplies(undefined)).toEqual(new Map())
   expect(questionsOfReplies("turns")).toEqual(new Map())
+})
+
+const steps = (id: string, count = 2) => ({ ...turn(id, "assistant"), steps: count })
+const step = (turns: unknown, id: string) => questionOfStep(readTurns(turns), id)
+
+test("a later step of a reply gives the question of its turn, by the order of the ids", () => {
+  const turns = [turn("m1", "user"), steps("m2"), turn("m5", "user"), steps("m6")]
+  expect(step(turns, "m2")).toBe("m1")
+  expect(step(turns, "m3")).toBe("m1")
+  expect(step(turns, "m6")).toBe("m5")
+  expect(step(turns, "m9")).toBe("m5")
+})
+
+test("a step gives no question when its turn is in doubt", () => {
+  // Before everything loaded, and in a turn whose question is not loaded.
+  expect(step([turn("m3", "user"), steps("m4")], "m2")).toBeUndefined()
+  expect(step([steps("m1"), turn("m3", "user"), steps("m4")], "m2")).toBeUndefined()
+  // The app says that reply has a single step.
+  expect(step([turn("m1", "user"), steps("m2", 1)], "m3")).toBeUndefined()
+  // It may be the first step of an answer the app has not listed yet.
+  expect(step([turn("m1", "user"), steps("m2"), turn("m4", "user")], "m5")).toBeUndefined()
+  expect(step([turn("m1", "user"), steps("m2"), turn("m4", "user")], "m3")).toBe("m1")
+  // Ids out of order, a turn that cannot be read, nothing at all.
+  expect(step([turn("m5", "user"), steps("m6"), turn("m1", "user"), steps("m2")], "m7")).toBeUndefined()
+  expect(step([turn("m1", "user"), steps("m2"), { role: "assistant", messageId: 4 }], "m3")).toBeUndefined()
+  expect(step(undefined, "m3")).toBeUndefined()
+  // Two questions for one reply.
+  expect(step([turn("m1", "user"), steps("m2"), turn("m3", "user"), steps("m2")], "m2")).toBeUndefined()
 })
