@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.7.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.7.0) — Marks with a name, and marking from a reply
+
+- In OpenCode Desktop, a mark can have a name that says what it is for, such as
+  "Decision: use the cache". Right-click a marked square and choose "Add a
+  name…". It takes up to 60 characters, comes first in the preview card, and
+  ends the name a screen reader gets for the square. "Change the name…" changes
+  it, and saving it empty removes it. A new colour keeps the name; "Remove mark"
+  removes both.
+- Right-click a reply to mark the message it answers, in the same five colours.
+  It is the same mark, on the same square. The rows appear when OpenCode has
+  loaded both messages.
+- Names are stored on this computer, apart from the colours: an older version
+  of Waypoints keeps every mark and shows it without its name.
+- The terminal does not change. Its marks have no names.
+- The new texts are in the nine languages of the interface. Translations were
+  written without a native speaker's review; corrections are welcome.
+
+![The preview card of a sample message, with the name of its mark first: Decision: offline, use the cache](https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v0.7.0/docs/screenshots/en/preview.png)
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.7.0`.
+
+### Compatibility
+
+As before: OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the
+terminal. @@CHECKS@@
+
 ## [0.6.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.6.1) — Marks for screen readers
 
 - In OpenCode Desktop, the name a screen reader gets for a marked square now

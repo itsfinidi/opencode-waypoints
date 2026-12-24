@@ -24,7 +24,7 @@ would trigger npm's Git dependency preparation inside OpenCode.
 
 | Folder | What it holds | May depend on |
 | --- | --- | --- |
-| `src/model` | Numbering, marks, days, the window of the strip and the stack of reading points. Pure functions | Nothing: no app, no `@opencode/*`, no `Date.now`, no `Intl` |
+| `src/model` | Numbering, marks and their names, days, the window of the strip and the stack of reading points. Pure functions | Nothing: no app, no `@opencode/*`, no `Date.now`, no `Intl` |
 | `src/source` | The complete list of a session's messages, kept current, with retries | A request function, not the app |
 | `src/view` | The strip and its hover texts as the app's `ui` nodes | `model`; tested with a fake `ui` |
 | `src/app` | Everything that uses OpenCode Desktop 2.6's plugin API: services, slots, menus, commands, settings, stores | Everything above |
@@ -34,9 +34,9 @@ would trigger npm's Git dependency preparation inside OpenCode.
 
 Rules the code must keep:
 
-- The plugin never changes a session. It reads messages and stores its own marks
-  and two settings. It may put text in the composer when the user asks; it never
-  sends and never replaces what is written.
+- The plugin never changes a session. It reads messages and stores its own marks,
+  the names the user types for them and two settings. It may put text in the
+  composer when the user asks; it never sends and never replaces what is written.
 - Nothing may throw or reject into the app or the terminal. Every callback the
   app or the terminal calls goes through `guard` or `guardAsync`
   (`src/guard.ts`): a part that fails hides itself and **Waypoints:
@@ -50,6 +50,8 @@ Rules the code must keep:
   contacted.
 - Message text goes only into `ui.text` content, hover texts and the composer
   when the user asks to use a message again, never into keys, ids or node names.
+  A mark's name is the user's own text: it is stored, shown in the preview card
+  and read out with its square, and never logged.
 
 ### Translations
 
@@ -139,7 +141,7 @@ Use a separate profile with sample sessions:
 
 1. Open a long session. Check the numbers on the strip and under the replies against the messages.
 2. Jump to an old message, then use **↩**. Jump twice to the same message.
-3. Mark two squares, one from its square and one from the message's menu, filter with **★**, restart the app and check the marks.
+3. Mark two squares, one from its square and one from the message's menu, name one, mark a third from its reply, filter with **★**, restart the app and check the marks and the name.
 4. Compact the session and check the line and the numbers.
 5. Rewind to an earlier message, redo, then rewind and send something else.
 6. Send a message while the agent is busy and watch the dimmed square.

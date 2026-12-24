@@ -22,7 +22,7 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.6 needs OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the terminal.** With OpenCode Desktop 2.5.1, [stay on Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.7 needs OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the terminal.** With OpenCode Desktop 2.5.1, [stay on Waypoints 0.2.1](#desktop-2-5-1).
 
 An unofficial plugin for OpenCode Desktop, and for OpenCode in the terminal too: one numbered square per message you sent, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
 
@@ -43,7 +43,7 @@ Click a square to go to that message; ↩ brings you back.
 </td>
 <td width="50%">
 
-<img width="400" alt="The preview card of message 7: the question and the start of the assistant's reply" src="docs/screenshots/en/preview.png">
+<img width="400" alt="The preview card of message 7: the name of its mark, the question and the start of the assistant's reply" src="docs/screenshots/en/preview.png">
 
 **Preview**<br>
 Your message and the start of the reply, without leaving your place.
@@ -56,7 +56,7 @@ Your message and the start of the reply, without leaving your place.
 <img width="400" alt="The ★ filter on: only the marked squares 5, 7 and 8 are left in the strip" src="docs/screenshots/en/marks.png">
 
 **Marks and ★**<br>
-Five colours to mark a message. ★ shows only the marked ones.
+Five colours to mark a message, and a name if you like. ★ shows only the marked ones.
 
 </td>
 <td width="50%">
@@ -71,7 +71,7 @@ Under each reply: which message it answers, and when you sent it.
 <tr>
 <td width="50%">
 
-<img width="400" alt="The menu of square 7: Message #7, Mark, Remove mark and Use again" src="docs/screenshots/en/reuse.png">
+<img width="400" alt="The menu of square 7: Message #7, Mark, Add a name…, Remove mark and Use again" src="docs/screenshots/en/reuse.png">
 
 **Use again**<br>
 Your message back in the box where you type. Nothing is sent.
@@ -88,7 +88,7 @@ A dotted line for a new day, a solid one for a compaction.
 </tr>
 </table>
 
-## Install · v0.6.1
+## Install · v0.7.0
 
 **Already have Waypoints?** For npm, run `opencode plugin update opencode-waypoints` instead. For a GitHub tag or a local copy, first remove it: your command with `remove` instead of `add`, or its path in `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Enable it when OpenCode Desktop asks; it requests no capability. Or, to pin this release:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
 ```
 
 <details>
 <summary><strong>Local folder, ZIP or by hand</strong></summary>
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.6.1.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.6.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.6.1
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions, and Waypoints 0.6 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
+OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions, and Waypoints 0.7 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -169,7 +169,7 @@ If you are switching from a local copy, remove its path from `opencode.json(c)` 
 - **Click** a square to jump to its message.
 - **↩** takes you back.
 - **Rest the pointer** on a square for a preview.
-- **Right-click** a square or one of your messages to mark it or use it again.
+- **Right-click** a square or one of your messages to mark it or use it again. Right-click a reply to mark the message it answers.
 - **The command palette** lists the four Waypoints commands.
 
 <details>
@@ -181,7 +181,7 @@ Open a session where you sent at least two messages. The strip is a narrow colum
 
 - **Jump:** Click a square. The conversation goes to that message, even when it is far back in history that was not loaded yet. The square blinks while Waypoints looks for the message; if it cannot be reached within a few seconds, a short notice says so.
 - **Go back:** After a jump, a **↩** square appears at the top of the strip. It takes you back to the start of the message you were reading, not to the exact place on the screen. It remembers the last 20 jumps of each session until you close the window.
-- **Preview:** Rest the pointer on a square to see the number, time, start of your message and attachment count. The card also shows the start of the reply if OpenCode has loaded it or Waypoints still has the excerpt in memory. For older messages you may need to jump there first.
+- **Preview:** Rest the pointer on a square to see the number, time, start of your message and attachment count. The card also shows the start of the reply if OpenCode has loaded it or Waypoints still has the excerpt in memory. For older messages you may need to jump there first. If its mark has a name, the name comes first.
 - **Keyboard:** Run **Waypoints: go to the strip** from the command palette. Then use the arrow keys, **Home** and **End** to move between squares and **Enter** to jump. Waypoints draws its own ring around the square the keyboard is on.
 
 #### Numbers and time
@@ -193,6 +193,8 @@ Under each reply, **↑ #7 · 4:37 PM** says which of your messages it answers a
 #### Marks
 
 Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them. A screen reader is also told the colour: **Message 7, marked red**.
+
+Right-click a reply to mark the message it answers: it is the same mark, on the same square. The rows appear when OpenCode has loaded both. To note what a mark is for, right-click its square and choose **Add a name…**: up to 60 characters, such as “Decision: use the cache”. The name comes first in the preview card, and a screen reader is told it after the colour. **Change the name…** changes it, and saving it empty removes it. A new colour keeps the name; **Remove mark** removes both. Names are stored with the marks, on this computer.
 
 Marks are kept for each session and follow the message, not its number. OpenCode Desktop stores them on this computer for every window, and they are not copied to a forked session. Marks made with Waypoints 0.2 do not carry over to later versions.
 
@@ -237,14 +239,14 @@ No command has a shortcut. Assign one in **Settings › Shortcuts**.
 - It never changes a session. It does not send, rewind, fork or delete anything. **Use again** only puts text in the box where you type; sending it is up to you.
 - It makes no network requests of its own. It reads messages from the OpenCode server the session belongs to and nothing else.
 - It shows no strip and no numbers in subagent sessions, and no strip in sessions with fewer than two messages of yours.
-- In the terminal it has no preview, no **Use again** and no number or time under the replies.
+- In the terminal it has no preview, no names for marks, no **Use again** and no number or time under the replies.
 
 </details>
 
 <details>
 <summary><strong>Compatibility, limits and what was checked</strong></summary>
 
-Checked on Linux with a disposable profile and sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app, first with OpenCode Desktop 2.6.1 and again with 2.6.4, 2.6.6 and 2.6.7; the checks of this version ran with 2.6.7. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, the **★** filter, **↑ #7** under the replies with the time of the message they answer (today, and the date on another day, in English and Spanish), **Use again** from both menus (what you had written stays, the text goes on a line of its own, nothing is sent, and the row for a message with an attachment), **Use again** with Settings open, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. Version 0.6.0 was also installed from npm and from its GitHub tag in a disposable profile, checking the consent dialog and the strip. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
+Checked on Linux with a disposable profile and sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app, first with OpenCode Desktop 2.6.1 and again with 2.6.4, 2.6.6 and 2.6.7; the checks of this version ran with 2.6.7. They cover the strip beside the side panel and Settings, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, marking from a reply, the name of a mark (typed, pasted, changed, removed and after a restart), the **★** filter, **↑ #7** under the replies with the time of the message they answer (today, and the date on another day, in English and Spanish), **Use again** from both menus (what you had written stays, the text goes on a line of its own, nothing is sent, and the row for a message with an attachment), **Use again** with Settings open, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. Version 0.6.0 was also installed from npm and from its GitHub tag in a disposable profile, checking the consent dialog and the strip. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
 
 Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, a screen reader, forked sessions, the app running an updated copy, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
 
@@ -295,7 +297,7 @@ The texts follow the language your system sets (`LC_ALL`, `LC_MESSAGES` or `LANG
 - A message with only attachments cannot be reached: a click on its square opens the terminal's **Jump to message** instead, with a short notice. Waypoints does the same whenever it cannot be sure to land on the right message.
 - **↩** knows only the jumps made with Waypoints, not where you scrolled by hand.
 - Marks made in the terminal are kept on the computer where it runs, apart from those of OpenCode Desktop: a square marked in one is not marked in the other.
-- There is no preview, no **Use again**, no number or time under the replies, and no highlight on the message you are reading.
+- There is no preview, no names for marks, no **Use again**, no number or time under the replies, and no highlight on the message you are reading.
 - It needs OpenCode 2.6.6 or later in the terminal.
 - With Waypoints in `opencode.json`, the terminal loads it as well, also when an update brings the terminal part, and it does not ask first: the terminal has no consent dialog for plugins. **Waypoints: show or hide the grid** hides the grid.
 

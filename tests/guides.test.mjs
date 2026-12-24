@@ -77,7 +77,7 @@ test.each(Object.keys(guides))("guide %s shows every picture of its own language
 test.each(Object.entries(guides))("guide %s quotes the interface as its reader sees it (%s)", (code, locale) => {
   const guide = text(code)
   const ui = messages[locale]
-  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "menu.mark.red", "menu.reuse", "menu.reuse.files"]
+  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "name.add", "name.change", "menu.mark.red", "menu.reuse", "menu.reuse.files"]
   for (const key of keys) expect(guide, key).toContain(`**${ui[key]}**`)
   // The terminal's commands, and its section (the terminal's own words are English).
   const terminal = section(guide, 3)
