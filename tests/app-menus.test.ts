@@ -57,12 +57,37 @@ test("menu shows number and colours on a user message", async () => {
   expect(book(fake)[HERE]).toBeUndefined()
 })
 
-test("menu absent on a reply", async () => {
+test("a reply's menu marks the question it answers, and shows no number", async () => {
   const fake = opened()
   await fake.clock.flush()
-  expect(numberRow(fake, msgID(2, "a"), "assistant")).toBeNull()
-  expect(rows(fake, msgID(2, "a"), "assistant")).toEqual([])
-  // Nor on another session's message, nor before the list is known.
+  fake.loadTranscript(SESSION, transcript(3))
+  const reply = msgID(2, "a")
+  expect(numberRow(fake, reply, "assistant")).toBeNull()
+  // "Use again" is for the user's own messages.
+  expect(rows(fake, reply, "assistant")).toEqual(COLOURS.map((title) => [title, true]))
+  row(fake, "Mark green").run(reply, context(reply, "assistant"))
+  expect(book(fake)[HERE]).toEqual({ [msgID(2)]: "green" })
+  // The question and its reply share one mark.
+  const both = [...COLOURS.map((title) => [title, title !== "Mark green"]), ["Remove mark", true]]
+  expect(rows(fake, reply, "assistant")).toEqual(both)
+  expect(rows(fake, msgID(2))).toEqual([...both, REUSE])
+  row(fake, "Remove mark").run(reply, context(reply, "assistant"))
+  expect(book(fake)[HERE]).toBeUndefined()
+})
+
+test("a reply whose question is not known for sure offers nothing", async () => {
+  const fake = opened()
+  await fake.clock.flush()
+  const reply = msgID(2, "a")
+  // Nothing loaded, then only the reply without its question.
+  expect(rows(fake, reply, "assistant")).toEqual([])
+  fake.loadTranscript(SESSION, transcript(3).filter((message) => message.id !== msgID(2) && message.id !== msgID(1)))
+  expect(rows(fake, reply, "assistant")).toEqual([])
+  row(fake, "Mark red").run(reply, context(reply, "assistant"))
+  expect(book(fake)).toEqual({})
+  // Nor on another session's message.
+  fake.loadTranscript(SESSION, transcript(3))
+  expect(rows(fake, reply, "assistant", OTHER)).toEqual([])
   expect(rows(fake, msgID(2), "user", OTHER)).toEqual([])
   expect(numberRow(fake, msgID(2), "user", OTHER)).toBeNull()
 })

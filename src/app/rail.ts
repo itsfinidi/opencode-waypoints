@@ -1,9 +1,10 @@
 // The strip in `window.right`: what it shows, the message being read, jumping, going back,
-// paging, the keyboard and the square's menu (marks and "Use again").
+// paging, the keyboard and the square's menu (marks, their names and "Use again").
 import { dayOf } from "../dates"
 import { popBack, pushBack, type ReadingPoint } from "../model/back"
 import { withDays } from "../model/days"
 import { MARK_COLORS, markKey, visibleItems } from "../model/marks"
+import { NAME_MAX } from "../model/names"
 import type { MessageID, Model } from "../model/types"
 import { clampFocus, MIN_SLOTS, slotsFor, windowItems } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
@@ -244,6 +245,18 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     fire()
   }
 
+  /** Asks for the name of a mark and saves it; cancelling changes nothing. */
+  async function askName(dialog: DialogService, key: string, id: MessageID, number: number) {
+    const typed = await dialog.PromptAsync({
+      title: texts.t("name.title", { number: texts.number(number) }),
+      body: texts.t("name.body", { max: texts.number(NAME_MAX) }),
+      initial: marks.names(key)[id] ?? "",
+      confirmLabel: texts.t("name.save"),
+      cancelLabel: texts.t("name.cancel"),
+    })
+    if (typeof typed === "string" && !marks.setName(key, id, typed)) toast(texts.t("name.failed"))
+  }
+
   async function openMenu(id: MessageID, x: number, y: number) {
     const shown = shownSession()
     const number = lookup?.model.numbers.get(id)
@@ -254,6 +267,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       fire()
     }
     const current = marks.of(shown.key).marks[id]
+    // Asked for here: without it only the name's row is off.
+    const dialog = guard("rail.name", () => {
+      const service = ctx.GetService("Dialog")
+      return typeof service.PromptAsync === "function" ? service : undefined
+    }, undefined)
     // Read from the drawn list only: the message's text is fetched when the row is picked.
     const again = reuse.state(shown.id, id)
     const picked = await menu.OpenAsync({
@@ -263,6 +281,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         { id: "number", title: texts.t("menu.number", { number: texts.number(number) }), enabled: false },
         { kind: "separator" },
         { id: "mark", title: texts.t("mark.submenu"), children: MARK_COLORS.map((color) => ({ id: `mark:${color}`, title: texts.t(`mark.${color}`), checked: current === color })) },
+        { id: "name", title: texts.t(marks.names(shown.key)[id] === undefined ? "name.add" : "name.change"), enabled: current !== undefined && dialog !== undefined },
         { id: "unmark", title: texts.t("mark.remove"), enabled: current !== undefined },
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" },
@@ -272,6 +291,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     // and checks the composer again before inserting anything.
     if (picked === "reuse") return reuse.run(shown.id, id)
     // The key was taken before the menu opened: a mark goes to its own session even after a switch.
+    if (picked === "name") return dialog && askName(dialog, shown.key, id, number)
     if (picked === "unmark") marks.set(shown.key, id, undefined)
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor(picked.slice(5))) marks.set(shown.key, id, picked.slice(5) as (typeof MARK_COLORS)[number])
   }
@@ -341,6 +361,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         ...(activeUser !== undefined ? { activeID: activeUser } : {}),
         ...(cursor !== undefined ? { cursorID: cursor } : {}),
         marks: book,
+        names: marks.names(shown.key),
         onlyMarked,
         hasMarks,
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,

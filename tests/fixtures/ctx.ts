@@ -222,7 +222,7 @@ export function fakeCtx(options: FakeOptions = {}) {
     Menu: { OpenAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Toast: { Show: vi.fn(), Info: vi.fn(), Success: vi.fn(), Error: vi.fn() },
     Layout: { Focus: vi.fn() },
-    Dialog: { AlertAsync: vi.fn(async (_spec: unknown) => {}) },
+    Dialog: { AlertAsync: vi.fn(async (_spec: unknown) => {}), PromptAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Composer: { Active: vi.fn(() => true), Text: vi.fn(() => ""), InsertText: vi.fn((_text: string) => {}), SetText: vi.fn((_text: string) => {}), Focus: vi.fn() },
   }
   // One event signal per server, whatever the prefix.
@@ -314,7 +314,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       Toast: { Show: ReturnType<typeof vi.fn> }
       I18n: { Changed: ReturnType<typeof fakeSignal> }
       Layout: { Focus: ReturnType<typeof vi.fn> }
-      Dialog: { AlertAsync: ReturnType<typeof vi.fn> }
+      Dialog: { AlertAsync: ReturnType<typeof vi.fn>; PromptAsync: ReturnType<typeof vi.fn> }
       Composer: {
         Active: ReturnType<typeof vi.fn>
         Text: ReturnType<typeof vi.fn>

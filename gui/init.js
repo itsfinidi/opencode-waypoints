@@ -571,7 +571,7 @@ function addCommands(ctx, deps) {
 var VERSION = true ? "0.6.1" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
-  const has = (name) => {
+  const has2 = (name) => {
     try {
       return ctx.GetService(name) != null;
     } catch {
@@ -589,7 +589,7 @@ function diagnoseLines(ctx, deps, t) {
   const found = [...problems()].map(([part, error]) => `${part}: ${error}`);
   const parts = deps.parts.names();
   return [
-    `${t("diagnose.services")}: ${SERVICES.map((name) => `${name} ${has(name) ? "\u2713" : "\u2717"}`).join(", ")}`,
+    `${t("diagnose.services")}: ${SERVICES.map((name) => `${name} ${has2(name) ? "\u2713" : "\u2717"}`).join(", ")}`,
     `${t("diagnose.slots")}: ${parts.length > 0 ? parts.join(", ") : none}`,
     `${t("diagnose.feed")}: ${feed.join(" \xB7 ")}`,
     `${t("diagnose.problems")}: ${found.length > 0 ? found.join(" \xB7 ") : none}`,
@@ -864,6 +864,56 @@ function addFooter(ctx, deps) {
   });
 }
 
+// src/model/names.ts
+var NAME_MAX = 60;
+var EMPTY_NAMES = Object.freeze({ version: 1, sessions: Object.freeze({}) });
+var ID2 = /^[A-Za-z0-9_-]+$/;
+var CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+var has = (record2, key) => Object.prototype.hasOwnProperty.call(record2, key);
+var isRecord2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function cleanName(text) {
+  const line = text.replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+  const cut = preview(line, NAME_MAX);
+  return cut === line ? line : cut.slice(0, -1).trimEnd();
+}
+function readNames(value) {
+  if (!isRecord2(value) || !isRecord2(value.sessions)) return EMPTY_NAMES;
+  const sessions = [];
+  for (const [key, names] of Object.entries(value.sessions)) {
+    if (!key.includes("/") || !isRecord2(names)) continue;
+    const kept = [];
+    for (const [id, text] of Object.entries(names)) {
+      const name = ID2.test(id) && typeof text === "string" ? cleanName(text) : "";
+      if (name) kept.push([id, name]);
+    }
+    if (kept.length > 0) sessions.push([key, Object.fromEntries(kept)]);
+  }
+  return sessions.length > 0 ? { version: 1, sessions: Object.fromEntries(sessions) } : EMPTY_NAMES;
+}
+function namesOf(book, key) {
+  return has(book.sessions, key) ? book.sessions[key] : {};
+}
+function withName(book, key, id, text) {
+  const names = namesOf(book, key);
+  const name = cleanName(text ?? "");
+  const old = has(names, id) ? names[id] : "";
+  if (name === old) return book;
+  if (name) return { version: 1, sessions: { ...book.sessions, [key]: { ...names, [id]: name } } };
+  return keepNames(book, key, new Set(Object.keys(names).filter((each) => each !== id)));
+}
+function keepNames(book, key, existing) {
+  const names = Object.entries(namesOf(book, key));
+  const kept = names.filter(([id]) => existing.has(id));
+  if (kept.length === names.length) return book;
+  if (kept.length === 0) return dropNames(book, key);
+  return { version: 1, sessions: { ...book.sessions, [key]: Object.fromEntries(kept) } };
+}
+function dropNames(book, key) {
+  if (!has(book.sessions, key)) return book;
+  const { [key]: _dropped, ...rest } = book.sessions;
+  return { version: 1, sessions: rest };
+}
+
 // src/app/marks.ts
 function createMarkStore(store) {
   const value = store.Value("marks", EMPTY_BOOK);
@@ -880,12 +930,56 @@ function createMarkStore(store) {
     const after = next(book);
     if (after !== book) value.Set(after);
   };
+  const marked = (key, id) => marksOf(read(), key).marks[id] !== void 0;
+  const names = createNames(store);
   return {
     of: (key) => marksOf(read(), key),
-    set: (key, id, color) => change((book) => withMarks(book, key, setMark(marksOf(book, key), id, color))),
-    prune: (key, existing) => change((book) => withMarks(book, key, pruneMarks(marksOf(book, key), existing))),
-    drop: (key) => change((book) => dropSession(book, key)),
-    onChange: (listener) => void value.Changed.Connect(() => guard("marks.changed", listener, void 0))
+    names: (key) => namesOf(names.read(), key),
+    set(key, id, color) {
+      const before = marked(key, id);
+      change((book) => withMarks(book, key, setMark(marksOf(book, key), id, color)));
+      if (color === void 0 || !before) names.change((book) => withName(book, key, id, void 0));
+    },
+    setName: (key, id, text) => marked(key, id) && names.change((book) => withName(book, key, id, text)),
+    prune(key, existing) {
+      change((book) => withMarks(book, key, pruneMarks(marksOf(book, key), existing)));
+      names.change((book) => keepNames(book, key, existing));
+    },
+    drop(key) {
+      change((book) => dropSession(book, key));
+      names.change((book) => dropNames(book, key));
+    },
+    onChange(listener) {
+      value.Changed.Connect(() => guard("marks.changed", listener, void 0));
+      names.onChange(listener);
+    }
+  };
+}
+function createNames(store) {
+  const value = guard("names", () => store.Value("names", EMPTY_NAMES), void 0);
+  let cached;
+  guard("names", () => value?.Changed.Connect(() => void (cached = void 0)), void 0);
+  const load = (from) => {
+    const version = from.Version();
+    if (cached?.version !== version) cached = { version, book: readNames(from.Get()) };
+    return cached.book;
+  };
+  return {
+    read: () => guard("names", () => value ? load(value) : EMPTY_NAMES, EMPTY_NAMES),
+    /** Applies `next` to what is stored now. False when the store failed. */
+    change: (next) => guard(
+      "names",
+      () => {
+        if (!value) return false;
+        cached = void 0;
+        const book = load(value);
+        const after = next(book);
+        if (after !== book) value.Set(after);
+        return true;
+      },
+      false
+    ),
+    onChange: (listener) => guard("names", () => void value?.Changed.Connect(() => guard("names.changed", listener, void 0)), void 0)
   };
 }
 function keepMarks(feed, marks, keyOf) {
@@ -907,7 +1001,7 @@ function keepMarks(feed, marks, keyOf) {
 
 // src/app/menus.ts
 function addMenus(ctx, deps) {
-  const { ui: ui2, feed, session, marks, reuse, parts } = deps;
+  const { ui: ui2, feed, session, marks, replies, reuse, parts } = deps;
   parts.add("menu.number", () => {
     const i18n = ctx.GetService("I18n");
     ctx.AddSlot({
@@ -934,8 +1028,9 @@ function addMenus(ctx, deps) {
     const message = shape(context);
     const current = session.current();
     const id = safeID(messageId);
-    if (message?.role !== "user" || current === void 0 || message.sessionId !== current.id || id === void 0) return void 0;
-    return { key: markKey(current.server, current.id), id };
+    if (current === void 0 || message?.sessionId !== current.id || id === void 0) return void 0;
+    const question = message.role === "user" ? id : message.role === "assistant" ? replies.questionOf(id) : void 0;
+    return question === void 0 ? void 0 : { key: markKey(current.server, current.id), id: question };
   };
   const markOf = (target) => marks.of(target.key).marks[target.id];
   const mark = (messageId, context, color) => guard(
@@ -1146,11 +1241,10 @@ var MARK_HEX = {
 var isColor2 = (value) => MARK_COLORS.includes(value);
 
 // src/view/texts.ts
-function squareHelp(x, item) {
+function squareHelp(x, item, name) {
   const head = [`#${x.number(item.number)}`, formatTime(x.date, item.created, x.now())].filter((part) => part !== "").join(" \xB7 ");
   const line = item.preview ? `${head} \u2014 ${item.preview}` : head;
-  return item.files > 0 ? `${line}
-${x.t("preview.attachments", { count: item.files })}` : line;
+  return [...name ? [name] : [], line, ...item.files > 0 ? [x.t("preview.attachments", { count: item.files })] : []].join("\n");
 }
 function gapHelp(x, gap2, severalDays) {
   const hides = gap2.hides;
@@ -1188,6 +1282,10 @@ function strip(ui2, x, m, a) {
     const value = Object.prototype.hasOwnProperty.call(marks, id) ? marks[id] : void 0;
     return isColor2(value) ? value : void 0;
   };
+  const nameOf = (id) => {
+    const value = m.names && Object.prototype.hasOwnProperty.call(m.names, id) ? m.names[id] : void 0;
+    return typeof value === "string" && value !== "" && markOf(id) ? value : void 0;
+  };
   const arriving = new Set(Array.isArray(m.arriving) ? m.arriving : []);
   const move = arriving.size > 0 ? { layout: true } : {};
   const rows = [];
@@ -1196,7 +1294,7 @@ function strip(ui2, x, m, a) {
     if (typeof value !== "object" || value === null) return;
     const entry = value;
     const space = afterSquare ? SPACE : 0;
-    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
+    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
     else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space, move));
     else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space, move));
     else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index), move));
@@ -1240,12 +1338,13 @@ function stripHeight(entries) {
   }
   return height;
 }
-function previewCard(ui2, x, item, reply) {
+function previewCard(ui2, x, item, reply, named) {
   const width = 320;
   const line = { w: width, size: 13, lineHeight: 18, wrap: true, dir: "auto" };
   const label = { size: 12, weight: "semibold" };
   const time = formatTime(x.date, item.created, x.now());
   const parts = [
+    ...named ? [nameRow(ui2, named.mark, named.name, width)] : [],
     ui2.row({ gap: 8, align: "center" }, [
       ui2.text(`${x.t("preview.user")} \xB7 #${x.number(item.number)}`, { ...label, color: "status-info" }),
       ...time ? [ui2.text(time, { size: 11, tabular: true, color: "text-muted" })] : []
@@ -1262,14 +1361,22 @@ function previewCard(ui2, x, item, reply) {
   }
   return ui2.col({ gap: 5, pad: 5 }, parts);
 }
-function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
+function nameRow(ui2, mark, name, width) {
+  const { fill } = MARK_HEX[mark];
+  return ui2.row({ w: width, px: 8, py: 5, mb: 4, gap: 8, align: "center", radius: RADIUS, fill: ui2.hex(`${fill}2e`) }, [
+    ui2.box({ w: 8, h: 8, radius: 4, fill: ui2.hex(fill) }),
+    ui2.text(name, { w: width - 32, size: 13, lineHeight: 18, wrap: true, dir: "auto", weight: "semibold", color: "text-strong", maxLines: 2 })
+  ]);
+}
+function square(ui2, x, m, a, item, mark, name, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
   const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
+  const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) });
   const number = ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink });
   const tooltip = !seeking && ui2.tooltip;
-  const tip = tooltip && m.preview?.id === item.id ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui2, x, item, m.preview.reply)]) : void 0;
+  const tip = tooltip && m.preview?.id === item.id ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui2, x, item, m.preview.reply, mark && name ? { mark, name } : void 0)]) : void 0;
   return ui2.frame(
     {
       key,
@@ -1281,8 +1388,8 @@ function square(ui2, x, m, a, item, mark, key, space, move, arriving) {
       role: "button",
       focusable: true,
       // The colour is only painted: the name says it to a screen reader.
-      label: x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) }),
-      ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item), helpSide: "left" },
+      label: name ? x.t("square.named", { square: label, name }) : label,
+      ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: "left" },
       ...look,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
@@ -1597,6 +1704,16 @@ function addRail(ctx, deps) {
     if (cursor !== void 0 && !drawn.shown.has(cursor)) pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor));
     fire();
   }
+  async function askName(dialog, key2, id, number) {
+    const typed = await dialog.PromptAsync({
+      title: texts.t("name.title", { number: texts.number(number) }),
+      body: texts.t("name.body", { max: texts.number(NAME_MAX) }),
+      initial: marks.names(key2)[id] ?? "",
+      confirmLabel: texts.t("name.save"),
+      cancelLabel: texts.t("name.cancel")
+    });
+    if (typeof typed === "string" && !marks.setName(key2, id, typed)) toast(texts.t("name.failed"));
+  }
   async function openMenu(id, x, y) {
     const shown = shownSession();
     const number = lookup?.model.numbers.get(id);
@@ -1606,6 +1723,10 @@ function addRail(ctx, deps) {
       fire();
     }
     const current = marks.of(shown.key).marks[id];
+    const dialog = guard("rail.name", () => {
+      const service = ctx.GetService("Dialog");
+      return typeof service.PromptAsync === "function" ? service : void 0;
+    }, void 0);
     const again = reuse.state(shown.id, id);
     const picked = await menu.OpenAsync({
       x,
@@ -1614,12 +1735,14 @@ function addRail(ctx, deps) {
         { id: "number", title: texts.t("menu.number", { number: texts.number(number) }), enabled: false },
         { kind: "separator" },
         { id: "mark", title: texts.t("mark.submenu"), children: MARK_COLORS.map((color) => ({ id: `mark:${color}`, title: texts.t(`mark.${color}`), checked: current === color })) },
+        { id: "name", title: texts.t(marks.names(shown.key)[id] === void 0 ? "name.add" : "name.change"), enabled: current !== void 0 && dialog !== void 0 },
         { id: "unmark", title: texts.t("mark.remove"), enabled: current !== void 0 },
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
     });
     if (picked === "reuse") return reuse.run(shown.id, id);
+    if (picked === "name") return dialog && askName(dialog, shown.key, id, number);
     if (picked === "unmark") marks.set(shown.key, id, void 0);
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor2(picked.slice(5))) marks.set(shown.key, id, picked.slice(5));
   }
@@ -1683,6 +1806,7 @@ function addRail(ctx, deps) {
         ...activeUser !== void 0 ? { activeID: activeUser } : {},
         ...cursor !== void 0 ? { cursorID: cursor } : {},
         marks: book,
+        names: marks.names(shown.key),
         onlyMarked,
         hasMarks,
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,
@@ -1940,7 +2064,7 @@ function startWindow(ctx, host) {
       let rail;
       parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })));
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
-      addMenus(ctx, { ui: host.ui, feed, session, marks, reuse, parts });
+      addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
       parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));
       guard(

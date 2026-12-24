@@ -104,7 +104,7 @@ async function menuOf(fake: ReturnType<typeof fakeCtx>, n: number) {
 test("the square's menu offers to use its question again, after the mark rows", async () => {
   const fake = await shown(3)
   const items = await menuOf(fake, 2)
-  expect(items.map((item) => item.id ?? item.kind)).toEqual(["number", "separator", "mark", "unmark", "separator", "reuse"])
+  expect(items.map((item) => item.id ?? item.kind)).toEqual(["number", "separator", "mark", "name", "unmark", "separator", "reuse"])
   expect(items.at(-1)).toEqual({ id: "reuse", title: "Use again", enabled: true })
   // Nothing was asked of the server or the composer just to open the menu.
   expect(fake.server.paths.some((each) => /\/message\/msg_/.test(each.path))).toBe(false)

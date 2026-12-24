@@ -78,6 +78,24 @@ test("a marked square's name says its colour; an unmarked one's only its number"
   ])
 })
 
+test("a mark's name comes first in the card, with the mark's colour, and ends the square's name", () => {
+  const marks: Marks = { version: 1, marks: { msg_2: "purple" } }
+  const root = draw(model(waypoints(3), { marks, names: { msg_2: "Decision: use SQLite", msg_3: "No mark" }, preview: { id: "msg_2", reply: "Sample reply" } }))
+  const square = byKey(root, "sq:msg_2")!
+  expect(square.props.label).toBe("Message 2, marked purple: Decision: use SQLite")
+  const card = walk(square).find((n) => n.type === "tooltip")!.children[1]!
+  const [first] = card.children
+  expect(textOf(first!)).toBe("Decision: use SQLite")
+  expect(walk(first!).some((n) => n.type === "box" && n.props.fill === MARK_HEX.purple.fill)).toBe(true)
+  expect(textOf(card)).toContain("You · #2")
+  // A name without its mark is not shown.
+  const other = draw(model(waypoints(3), { marks, names: { msg_3: "No mark" }, preview: { id: "msg_3", reply: undefined } }))
+  expect(textOf(other)).not.toContain("No mark")
+  expect(byKey(other, "sq:msg_3")!.props.label).toBe("Message 3")
+  // A name goes only where it is read: never into a key.
+  expect(walk(root).some((n) => String(n.props.key ?? "").includes("SQLite"))).toBe(false)
+})
+
 test("scrolling builds no hidden cards, and hover builds only the current card", () => {
   const entries = waypoints(9)
   expect(walk(draw(model(entries))).filter((n) => n.type === "tooltip")).toHaveLength(0)
@@ -110,6 +128,8 @@ test("a prompt with only an attachment keeps the count and no empty text block",
 test("plain preview stays available without a tooltip component", () => {
   const root = node(strip({ ...ui, tooltip: undefined }, x, model(waypoints(2)), actions()))
   expect(byKey(root, "sq:msg_2")!.props.help).toBe("#2 · 14:32 — Question 2")
+  const named = node(strip({ ...ui, tooltip: undefined }, x, model(waypoints(2), { marks: { version: 1, marks: { msg_2: "red" } }, names: { msg_2: "Decision" } }), actions()))
+  expect(byKey(named, "sq:msg_2")!.props.help).toBe("Decision\n#2 · 14:32 — Question 2")
 })
 
 test("a gap pages to its target", () => {

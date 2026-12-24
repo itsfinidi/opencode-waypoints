@@ -9,5 +9,9 @@ name = "marks"
 scope = "global"
 
 [[stores]]
+name = "names"
+scope = "global"
+
+[[stores]]
 name = "settings"
 scope = "global"
