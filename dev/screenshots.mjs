@@ -39,7 +39,7 @@
 // by the fake model provider. The profile is always closed and deleted, and the real OpenCode
 // profile is compared before and after.
 import { execFile } from "node:child_process"
-import { copyFileSync, mkdirSync, renameSync, rmSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
@@ -778,6 +778,9 @@ async function run(language, opts, report, labels) {
     } catch {}
     throw error
   }
+  // The picture of the terminal is not taken here: it stays.
+  const terminal = join(final, "terminal.png")
+  if (existsSync(terminal)) copyFileSync(terminal, join(dir, "terminal.png"))
   rmSync(final, { recursive: true, force: true })
   renameSync(dir, final)
 }

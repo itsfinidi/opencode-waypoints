@@ -9,8 +9,8 @@
   it, and saving it empty removes it. A new colour keeps the name; "Remove mark"
   removes both.
 - Right-click a reply to mark the message it answers, in the same five colours.
-  It is the same mark, on the same square. The rows appear when OpenCode has
-  loaded both messages.
+  It is the same mark, on the same square, whichever step of the reply you
+  click. The rows appear when OpenCode has loaded both messages.
 - Names are stored on this computer, apart from the colours: an older version
   of Waypoints keeps every mark and shows it without its name.
 - The terminal does not change. Its marks have no names.
@@ -26,7 +26,14 @@ GitHub entry stays on its tag: remove it and add
 ### Compatibility
 
 As before: OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the
-terminal. @@CHECKS@@
+terminal. On Linux, in disposable profiles with sample sessions answered by a
+fake model, `node dev/check.mjs` ran in OpenCode Desktop 2.6.7, also with a
+session of 3000 messages, and `node dev/check-tui.mjs` ran in OpenCode 2.6.7's
+terminal, both from a folder. Installing from a throwaway local npm registry was
+checked in Desktop, up to the strip appearing. The Desktop checks name, rename
+and unname a mark, restart the app, and mark from both steps of a reply in two
+steps. Not checked: a screen reader, Windows, macOS, a real model, a server on
+another computer, and an app that updates from 0.6.1.
 
 ## [0.6.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.6.1) — Marks for screen readers
 
