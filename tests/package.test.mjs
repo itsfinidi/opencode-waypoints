@@ -69,9 +69,22 @@ test("the npm archive ships only the built plugin and public docs", () => {
   // And the terminal part, with the version it needs.
   expect(readme.replace(/\s+/g, " ")).toContain("OpenCode 2.6.6 or later in the terminal")
   expect(readme).not.toMatch(/does not work in the terminal/)
+  // What 0.7 added, and what the terminal leaves out.
+  expect(readme).toContain("Add a name…")
+  expect(readme).toContain("Right-click a reply")
+  // npm has no copy of the pictures: they come from this version's tag, by absolute address.
+  const pictures = [...readme.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1])
+  expect(pictures.length).toBeGreaterThan(0)
+  const base = `https://raw.githubusercontent.com/itsfinidi/opencode-waypoints/v${pkg.version}/`
+  for (const url of pictures) {
+    expect(url.startsWith(base), url).toBe(true)
+    expect(readFileSync(join(root, url.slice(base.length))).length, url).toBeGreaterThan(0)
+  }
   const manifest = read(join(unpacked, "package.json"))
   expect(manifest.name).toBe("opencode-waypoints")
   expect(manifest.version).toBe(pkg.version)
   expect(manifest.exports).toEqual(pkg.exports)
+  expect(manifest.keywords).toEqual(pkg.keywords)
+  expect(manifest.keywords).toContain("opencode-plugin")
   for (const field of ["private", "scripts", "devDependencies", "dependencies", "type"]) expect(manifest, field).not.toHaveProperty(field)
 })
