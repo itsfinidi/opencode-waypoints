@@ -88,7 +88,7 @@ Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprim
 </tr>
 </table>
 
-## Installation · v0.7.0
+## Installation · v0.7.1
 
 **Waypoints schon installiert?** Bei npm genügt `opencode plugin update opencode-waypoints`. Bei einem GitHub-Tag entferne es zuerst mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. Oder, um genau diese Version festzulegen:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
 ```
 
 <details>
 <summary><strong>Lokaler Ordner, ZIP oder von Hand</strong></summary>
 
-1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
+1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.1.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
 
    ```sh
-   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Führe in diesem Ordner das Installationsprogramm aus (Node.js 24 oder neuer). Prüfe die Vorschau und bestätige.

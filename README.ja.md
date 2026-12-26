@@ -88,7 +88,7 @@ OpenCode Desktop の非公式プラグインで、ターミナルの OpenCode �
 </tr>
 </table>
 
-## インストール · v0.7.0
+## インストール · v0.7.1
 
 **すでに Waypoints を入れている場合：** npm で入れた場合は、代わりに `opencode plugin update opencode-waypoints` を実行します。GitHub のタグやローカル版の場合は、先に削除してください。使用したコマンドの `add` を `remove` に置き換えて実行するか、`opencode.json(c)` からそのパスを削除します。
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 OpenCode Desktop に確認されたら有効にしてください。特別な権限は要求しません。このリリースに固定する場合は、代わりに次を実行します。
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
 ```
 
 <details>
 <summary><strong>ローカルフォルダー、ZIP、手動でのインストール</strong></summary>
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip) を置いたままにするフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.1.zip) を置いたままにするフォルダーに展開するか、リポジトリをクローンします。ビルド済みのプラグインが含まれているため、npm でのインストールは不要です。
 
    ```sh
-   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. そのフォルダーでインストーラーを実行します（Node.js 24 以降）。プレビューを確認して確定します。
