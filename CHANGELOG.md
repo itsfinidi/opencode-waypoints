@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.7.1) — A clearer page on npm
+
+- The package's page on npm now shows pictures and describes what 0.7 brought:
+  marks with a name, and marking from a reply. It also says what the terminal
+  leaves out.
+- The package has keywords, so a search on npm can find it.
+- Nothing changes in OpenCode Desktop or in the terminal: apart from the version
+  number, the plugin is the same as 0.7.0.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.7.1`. With 0.7.0 there is no need to.
+
 ## [0.7.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.7.0) — Marks with a name, and marking from a reply
 
 - In OpenCode Desktop, a mark can have a name that says what it is for, such as

@@ -88,7 +88,7 @@ OpenCode Desktop용 비공식 플러그인이며, 터미널의 OpenCode에서도
 </tr>
 </table>
 
-## 설치 · v0.7.0
+## 설치 · v0.7.1
 
 **이미 Waypoints를 쓰고 있나요?** npm으로 설치했다면 대신 `opencode plugin update opencode-waypoints`를 실행하세요. GitHub 태그나 로컬 사본이라면 먼저 제거하세요. 사용한 명령에서 `add`를 `remove`로 바꿔 실행하거나, `opencode.json(c)`에서 그 경로를 지우면 됩니다.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 OpenCode Desktop이 물으면 플러그인을 활성화하세요. 어떤 권한도 요청하지 않습니다. 또는 이 릴리스로 고정하려면:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
 ```
 
 <details>
 <summary><strong>로컬 폴더, ZIP 또는 직접 설정</strong></summary>
 
-1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.0.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 `npm install`을 실행할 필요가 없습니다.
+1. [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.1.zip) 파일을 계속 사용할 폴더에 풀거나 저장소를 복제하세요. 빌드된 플러그인이 포함되어 있어 `npm install`을 실행할 필요가 없습니다.
 
    ```sh
-   git clone --branch v0.7.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.7.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 해당 폴더에서 설치 프로그램을 실행하세요(Node.js 24 이상). 미리 보기를 확인한 후 확정하세요.
