@@ -132,15 +132,15 @@ export function readStrip(elements) {
       const inside = below(mine, each)
       const text = inside.find((child) => typeof child.text === "string")?.text
       const key = each.key ?? ""
-      const kind = key.startsWith("sq:") ? (text === "…" ? "pending" : "square") : key.startsWith("gap:") ? "gap" : key.startsWith("day:") ? "day" : key.startsWith("cmp:") ? "compaction" : "other"
-      const range = kind === "gap" ? /(\d+)\D+(\d+)/.exec(each.label ?? "") : null
+      const kind = key.startsWith("sq:") ? (text === undefined ? "pending" : "square") : key.startsWith("gap:") ? "gap" : key.startsWith("blank:") ? "blank" : key.startsWith("day:") ? "day" : key.startsWith("cmp:") ? "compaction" : "other"
+      const range = kind === "gap" ? /(\d+)(?:\D+(\d+))?/.exec(each.label ?? "") : null
       return {
         kind,
         key,
         id: kind === "square" || kind === "pending" ? key.slice(3) : undefined,
         number: kind === "square" ? Number(text) : undefined,
         from: range ? Number(range[1]) : undefined,
-        to: range ? Number(range[2]) : undefined,
+        to: range ? Number(range[2] ?? range[1]) : undefined,
         rect: each.rect,
         help: each.help,
         label: each.label,
@@ -156,7 +156,7 @@ export function readStrip(elements) {
         // What a gap or a line draws inside: mark dots (3 pt), dotted day lines (1 pt dots), compaction bars (2 pt high).
         dots: inside.filter((child) => child.rect[2] === 3 && child.rect[3] === 3).map((child) => child.fill),
         dotted: inside.filter((child) => child.rect[2] === 1 && child.rect[3] === 1).length,
-        bars: inside.filter((child) => child.rect[3] === 2 && child.rect[2] > 3).length,
+        bars: inside.filter((child) => child.fill && child.rect[3] === 2 && child.rect[2] > 3).length,
       }
     })
     .sort((a, b) => a.rect[1] - b.rect[1])

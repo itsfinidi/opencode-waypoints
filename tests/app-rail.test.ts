@@ -657,3 +657,66 @@ test("a menu that fails does not keep the previews away", async () => {
   byKey(draw(fake)!, square(3))!.props.onHover({ entered: true })
   expect(walk(draw(fake)!).some((n) => n.type === "tooltip")).toBe(true)
 })
+
+/** The distance from the bottom of the strip's column to the entry `key`, from what each one takes. */
+const above = (root: FakeNode, key: string) => {
+  const rail = walk(root).find((node) => node.props.pin?.bottom !== undefined && byKey(node, "list"))!
+  let y = rail.props.pin.bottom + 20
+  for (const child of [...byKey(root, "list")!.children].reverse()) {
+    if (child.props.key === key) return y
+    y += (child.props.h as number) + ((child.props.mt as number | undefined) ?? 0)
+  }
+  throw new Error(`no ${key}`)
+}
+
+for (const at of ["inside", "edge"] as const)
+  test(`${at}: the gap being pressed stays under the pointer, and its place never turns into a message`, async () => {
+    const fake = await wide(30, at === "inside" ? NEW : {})
+    // Compactions: some pages have lines and others none.
+    fake.server.put("local", SESSION, {
+      data: rootSession(SESSION),
+      messages: transcript(30).flatMap((message, index) => (index === 3 * 9 || index === 3 * 15 || index === 3 * 16 ? [{ id: `msg_c${index}`, type: "compaction", status: "completed", reason: "auto", summary: "", time: { created: (message.time as { created: number }).created - 1 } }, message] : [message])),
+      inbox: [],
+    })
+    fake.route(session(OTHER))
+    await fake.clock.flush()
+    fake.route(session(SESSION))
+    await fake.clock.flush()
+    fake.read(msgID(30))
+    const now = async () => (await both(fake))[at]!
+    byKey(await now(), "strip")!.props.onHover({ kind: "hover", entered: true })
+    let lines = 0
+    for (const id of ["head", "tail"]) {
+      const place = above(await now(), `gap:${id}`)
+      for (let press = 0; press < 5; press++) {
+        byKey(await now(), `gap:${id}`)!.props.onPress({ kind: "press" })
+        const root = await now()
+        lines += shownKeys(root).filter((key) => key.startsWith("cmp:")).length
+        expect(above(root, press < 4 ? `gap:${id}` : `blank:${id}`), `${id}, press ${press + 1}`).toBe(place)
+      }
+      expect(byKey(await now(), `blank:${id}`)!.props.onPress).toBeUndefined()
+    }
+    expect(lines).toBeGreaterThan(0)
+  })
+
+test("the page stays when the pointer leaves, until the reader moves the conversation", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(30))
+  const now = async () => (await both(fake)).inside!
+  const hover = async (entered: boolean) => byKey(await now(), "strip")!.props.onHover({ kind: "hover", entered })
+  await hover(true)
+  byKey(await now(), "gap:head")!.props.onPress({ kind: "press" })
+  const page = shownKeys(await now())
+  expect(page).toContain(square(19))
+  await hover(false)
+  expect(shownKeys(await now())).toEqual(page)
+  fake.read(msgID(29))
+  expect(shownKeys(await now())).toContain(square(29))
+  // Moved while the pointer was over the strip: it follows as soon as the pointer leaves.
+  await hover(true)
+  byKey(await now(), "gap:head")!.props.onPress({ kind: "press" })
+  fake.read(msgID(28))
+  expect(shownKeys(await now())).not.toContain(square(28))
+  await hover(false)
+  expect(shownKeys(await now())).toContain(square(28))
+})

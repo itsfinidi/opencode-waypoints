@@ -1182,15 +1182,16 @@ var shape2 = (slots) => {
   const before = Math.floor((mid - 1) / 2);
   return { mid, before, after: mid - 1 - before };
 };
-function clampFocus(count, slots, focus) {
+function clampFocus(count, slots, focus, paging = false) {
   const index = whole(focus, 0);
   if (count <= slots) return Math.max(0, Math.min(count - 1, index));
   const { before, after } = shape2(slots);
-  const low = before + 2;
-  const high = Math.max(low, count - 3 - after);
+  const edge = paging ? 1 : 2;
+  const low = before + edge;
+  const high = Math.max(low, count - 1 - edge - after);
   return Math.max(low, Math.min(high, index));
 }
-function windowItems(items, focus, slots, marks) {
+function windowItems(items, focus, slots, marks, paging = false) {
   const numbers = [];
   const times = [];
   for (const item of items) {
@@ -1201,9 +1202,9 @@ function windowItems(items, focus, slots, marks) {
   const count = numbers.length;
   if (count <= slots) return items;
   const { mid, before, after } = shape2(slots);
-  const start = clampFocus(count, slots, focus) - before;
+  const start = clampFocus(count, slots, focus, paging) - before;
   const end = start + mid - 1;
-  const [first, last] = start <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start, end];
+  const [first, last] = paging ? [start, end] : start <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start, end];
   const shown = (index2) => index2 === 0 || index2 === count - 1 || index2 >= first && index2 <= last;
   const limit = (index2) => Math.max(0, Math.min(count - 1, index2));
   const hiding = (from, to) => ({ days: 0, compactions: 0, marked: 0, colors: [], first: times[from], last: times[to] });
@@ -1215,8 +1216,10 @@ function windowItems(items, focus, slots, marks) {
   for (const item of items) {
     if (item.kind === "pending") entries.push(item);
     else if (item.kind === "waypoint") {
+      if (paging && index === count - 1 && last === count - 2) entries.push({ kind: "blank", id: "tail" });
       if (shown(index)) entries.push(item);
-      else {
+      if (paging && index === 0 && first === 1) entries.push({ kind: "blank", id: "head" });
+      if (!shown(index)) {
         const hides = gapOf(index);
         if (index === 1) entries.push({ kind: "gap", id: "head", from: numbers[1], to: numbers[first - 1], target: limit(first - 1 - after), hides });
         else if (index === last + 1) entries.push({ kind: "gap", id: "tail", from: numbers[index], to: numbers[count - 2], target: limit(last + 1 + before), hides });
@@ -1256,7 +1259,8 @@ function squareHelp(x, item, name) {
 function gapHelp(x, gap2, severalDays) {
   const hides = gap2.hides;
   return [
-    x.t("gap.label", { from: x.number(gap2.from), to: x.number(gap2.to) }),
+    // While paging, a gap may hide one message only.
+    gap2.from === gap2.to ? x.t("square.label", { number: x.number(gap2.from) }) : x.t("gap.label", { from: x.number(gap2.from), to: x.number(gap2.to) }),
     severalDays ? formatSpan(x.date, hides.first, hides.last, x.now()) : "",
     hides.marked > 0 ? x.t("gap.marked", { count: hides.marked }) : "",
     hides.compactions > 0 ? x.t("gap.compactions", { count: hides.compactions }) : ""
@@ -1304,6 +1308,7 @@ function strip(ui2, x, m, a, look = EDGE) {
     const space = afterSquare ? SPACE : 0;
     if (entry.kind === "waypoint") rows.push(square(ui2, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
     else if (entry.kind === "gap") rows.push(gap(ui2, x, look, m, a, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "blank") rows.push(ui2.box({ key: `blank:${entry.id}`, w: look.square, h: look.square, ...space ? { mt: space } : {}, ...move }));
     else if (entry.kind === "pending") rows.push(pending(ui2, x, look, entry, keyID(entry.id, index), space, move));
     else if (entry.kind === "day") rows.push(dayLine(ui2, x, look, entry, keyID(entry.id, index), move));
     else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, look, entry, keyID(entry.id, index), move));
@@ -1336,7 +1341,7 @@ function stripHeight(entries, look = EDGE) {
   let afterSquare = false;
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? value.kind : void 0;
-    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
+    if (kind === "waypoint" || kind === "gap" || kind === "blank" || kind === "pending") {
       height += (afterSquare ? SPACE : 0) + look.square;
       afterSquare = true;
     } else if (kind === "day" || kind === "compaction") {
@@ -1410,14 +1415,16 @@ function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving
     [tip ?? number]
   );
 }
+var ellipsis = (ui2, color) => ui2.row({ gap: 2 }, Array.from({ length: 3 }, () => ui2.box({ w: 2, h: 2, radius: 1, fill: color })));
 function gap(ui2, x, look, m, a, item, id, space, move) {
   const hides = item.hides;
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor2).slice(0, DOTS);
   const help = gapHelp(x, item, m.severalDays);
+  const bar = Math.max(8, look.square - 12);
   const content = colors.length > 0 ? (
     // They fill from the first dot and the last colour repeats, so there are always three.
     ui2.row({ gap: 2 }, Array.from({ length: DOTS }, (_, dot) => ui2.box({ w: 3, h: 3, radius: 1.5, fill: ui2.hex(MARK_HEX[colors[Math.min(dot, colors.length - 1)]].fill) })))
-  ) : ui2.text("\u2026", { size: 12 });
+  ) : ellipsis(ui2, "text-muted");
   return ui2.frame(
     {
       key: `gap:${id}`,
@@ -1433,13 +1440,13 @@ function gap(ui2, x, look, m, a, item, id, space, move) {
       help,
       helpSide: look.opens,
       ...move,
-      onPress: () => a.page(item.target)
+      onPress: () => a.page(item.target, item.id)
     },
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, look.square - 10)])] : [],
-      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: 6 }, w: look.square - 12, h: 2, radius: 1, fill: "text-muted" })] : []
+      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : []
     ]
   );
 }
@@ -1447,7 +1454,7 @@ function pending(ui2, x, look, item, id, space, move) {
   const help = x.t(item.delivery === "steer" ? "square.pending.steer" : "square.pending.queue");
   return ui2.box(
     { key: `sq:${id}`, w: look.square, h: look.square, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: look.opens, ...move },
-    [ui2.text("\u2026", { size: 12, color: "text-weak" })]
+    [ellipsis(ui2, "text-weak")]
   );
 }
 function dayLine(ui2, x, look, item, id, move) {
@@ -1605,9 +1612,13 @@ function addRail(ctx, deps) {
   let previewID;
   let menuOpen = false;
   let pinned;
+  let page;
+  const unpin = () => {
+    pinned = page = void 0;
+  };
   let cursor;
   let onlyMarked = false;
-  let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map() };
+  let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map(), bottom: 0, used: 0, card: void 0 };
   let visible = false;
   let hangs = false;
   let room = 0;
@@ -1679,14 +1690,15 @@ function addRail(ctx, deps) {
     previewID = void 0;
     menuOpen = false;
     sent = void 0;
-    lookup = activeUser = pinned = cursor = void 0;
+    lookup = activeUser = cursor = void 0;
+    unpin();
     onlyMarked = false;
     fire();
   });
   const follow = () => {
     const next = reading();
     if (next === activeUser) return;
-    if (!hovering) pinned = void 0;
+    if (!hovering) unpin();
     else if (pinned === void 0) pinned = drawn.focus;
     activeUser = next;
     fire();
@@ -1737,7 +1749,10 @@ function addRail(ctx, deps) {
     const index = name === "ArrowUp" ? start - 1 : name === "ArrowDown" ? start + 1 : name === "Home" ? 0 : name === "End" ? order.length - 1 : start;
     cursor = order[Math.max(0, Math.min(order.length - 1, index))];
     if (name === "Enter" && cursor !== void 0) return jumpTo(cursor);
-    if (cursor !== void 0 && !drawn.shown.has(cursor)) pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor));
+    if (cursor !== void 0 && !drawn.shown.has(cursor)) {
+      unpin();
+      pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor));
+    }
     fire();
   }
   async function askName(dialog, key2, id, number) {
@@ -1793,21 +1808,23 @@ function addRail(ctx, deps) {
   const actions = {
     jump: (id) => guard("rail.jump", () => jumpTo(id), void 0),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
-    page: (target) => guard("rail.page", () => {
-      pinned = clampFocus(drawn.order.length, drawn.slots, target);
+    page: (target, from) => guard("rail.page", () => {
+      pinned = clampFocus(drawn.order.length, drawn.slots, target, true);
+      page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser };
       fire();
     }, void 0),
     back: () => guard("rail.back", back, void 0),
     filter: () => guard("rail.filter", () => {
       onlyMarked = !onlyMarked;
-      pinned = cursor = void 0;
+      cursor = void 0;
+      unpin();
       fire();
     }, void 0),
     hover: (inside) => guard("rail.hover", () => {
       hovering = inside;
       if (inside) return;
       previewID = void 0;
-      pinned = void 0;
+      if (!page || page.active !== activeUser) unpin();
       fire();
     }, void 0),
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
@@ -1824,8 +1841,9 @@ function addRail(ctx, deps) {
     const status = guard("rail.waiting", () => ctx.GetService("Sessions").Routed()?.status, void 0);
     return status === "waiting-question" ? "question" : status === "waiting-permission" ? "permission" : void 0;
   };
-  function draw(shown, model, height, motion, look) {
-    const slots = slotsFor(height, look.square + SPACE);
+  function draw(shown, model, height, motion, look, card, rest) {
+    const held = page && page.room === room && page.card === card ? page : void 0;
+    const slots = held?.slots ?? slotsFor(height, look.square + SPACE);
     const book = marks.of(shown.key);
     const hasMarks = Object.keys(book.marks).length > 0;
     if (!hasMarks) onlyMarked = false;
@@ -1836,15 +1854,17 @@ function addRail(ctx, deps) {
     const reading2 = activeUser === void 0 ? -1 : order.indexOf(activeUser);
     const rows = withDays(items, dayOf);
     const cut = (n) => {
-      const at = clampFocus(order.length, n, pinned ?? (reading2 >= 0 ? reading2 : order.length - 1));
-      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) };
+      const at = clampFocus(order.length, n, pinned ?? (reading2 >= 0 ? reading2 : order.length - 1), page !== void 0);
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks, page !== void 0) };
     };
     let fitted = cut(slots);
-    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1);
+    while (!held && fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1);
     const { focus, entries } = fitted;
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
-    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
+    const used = stripHeight(entries, look);
+    const bottom = !held ? rest(used) : held.from === "tail" ? held.bottom : held.bottom + held.used - used;
+    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, card };
     if (previewID && !keys.has(previewID)) previewID = void 0;
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
@@ -1867,7 +1887,7 @@ function addRail(ctx, deps) {
       actions,
       look
     );
-    return { content, used: stripHeight(entries, look) };
+    return { content, bottom };
   }
   function render(at, view, sessionId) {
     if (place() !== at) return null;
@@ -1876,7 +1896,8 @@ function addRail(ctx, deps) {
       last = at;
       moves++;
       hovering = false;
-      previewID = pinned = void 0;
+      previewID = void 0;
+      unpin();
     }
     if (!readSettings(store).strip) return null;
     const shown = shownSession();
@@ -1885,9 +1906,12 @@ function addRail(ctx, deps) {
     const motion = view?.reducedMotion !== true;
     const card = at === "conversation" ? waiting() : void 0;
     const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${card}:${moves}:${motion}:${shown.key}`, () => {
-      if (at === "edge") return ui2.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content]);
-      const { content, used } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE);
-      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, card) } }, [content])]);
+      if (at === "edge") {
+        const { content: content2, bottom: bottom2 } = draw(shown, model, room, motion, EDGE, card, (used) => (room - used) / 2);
+        return ui2.box({ key: "rail", w: WIDTH, h: "full" }, [ui2.box({ w: EDGE.square, pin: { left: (WIDTH - EDGE.square) / 2, bottom: bottom2 } }, [content2])]);
+      }
+      const { content, bottom } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE, card, (used) => lift(room, used, card));
+      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom } }, [content])]);
     });
     visible = node !== null && node !== void 0;
     return node;

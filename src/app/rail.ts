@@ -6,7 +6,7 @@ import { withDays } from "../model/days"
 import { MARK_COLORS, markKey, visibleItems } from "../model/marks"
 import { cleanName, NAME_MAX } from "../model/names"
 import type { MessageID, Model } from "../model/types"
-import { clampFocus, MIN_SLOTS, slotsFor, windowItems } from "../model/window"
+import { clampFocus, MIN_SLOTS, slotsFor, windowItems, type Gap } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
 import { EDGE, INSIDE, SPACE, squareKey, strip, stripHeight, type Look, type StripActions } from "../view/strip"
@@ -97,10 +97,19 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let menuOpen = false
   /** The focus a gap, the keyboard or a hover set; undefined follows the message being read. */
   let pinned: number | undefined
+  /**
+   * The page a gap brought: how many squares it has, and where the strip was when the gap was pressed.
+   * The strip grows and shrinks with the lines of each page, away from that gap, which stays put.
+   */
+  let page: { from: Gap["id"]; slots: number; bottom: number; used: number; room: number; card: Waiting; active: MessageID | undefined } | undefined
+  /** Back to the squares around the message being read. */
+  const unpin = () => {
+    pinned = page = undefined
+  }
   let cursor: MessageID | undefined
   let onlyMarked = false
   /** What the last drawing showed, for the handlers: its session, its squares and their keys. */
-  let drawn = { key: "", focus: 0, slots: 9, order: [] as readonly MessageID[], shown: new Map<MessageID, string>() }
+  let drawn = { key: "", focus: 0, slots: 9, order: [] as readonly MessageID[], shown: new Map<MessageID, string>(), bottom: 0, used: 0, card: undefined as Waiting }
   /** The last render drew the strip. */
   let visible = false
   /** The app took the slot in the conversation. */
@@ -190,7 +199,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     previewID = undefined
     menuOpen = false
     sent = undefined
-    lookup = activeUser = pinned = cursor = undefined
+    lookup = activeUser = cursor = undefined
+    unpin()
     onlyMarked = false
     fire()
   })
@@ -198,7 +208,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const follow = () => {
     const next = reading()
     if (next === activeUser) return
-    if (!hovering) pinned = undefined
+    if (!hovering) unpin()
     else if (pinned === undefined) pinned = drawn.focus
     activeUser = next
     fire()
@@ -256,7 +266,10 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     cursor = order[Math.max(0, Math.min(order.length - 1, index))]
     if (name === "Enter" && cursor !== undefined) return jumpTo(cursor)
     // The window moves only when the cursor leaves it.
-    if (cursor !== undefined && !drawn.shown.has(cursor)) pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor))
+    if (cursor !== undefined && !drawn.shown.has(cursor)) {
+      unpin()
+      pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor))
+    }
     fire()
   }
 
@@ -323,16 +336,18 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const actions: StripActions = {
     jump: (id) => guard("rail.jump", () => jumpTo(id), undefined),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
-    page: (target) =>
+    page: (target, from) =>
       guard("rail.page", () => {
-        pinned = clampFocus(drawn.order.length, drawn.slots, target)
+        pinned = clampFocus(drawn.order.length, drawn.slots, target, true)
+        page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser }
         fire()
       }, undefined),
     back: () => guard("rail.back", back, undefined),
     filter: () =>
       guard("rail.filter", () => {
         onlyMarked = !onlyMarked
-        pinned = cursor = undefined
+        cursor = undefined
+        unpin()
         fire()
       }, undefined),
     hover: (inside) =>
@@ -340,7 +355,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         hovering = inside
         if (inside) return
         previewID = undefined
-        pinned = undefined
+        // The squares are small and easy to leave by accident: a page stays until the reader moves on.
+        if (!page || page.active !== activeUser) unpin()
         fire()
       }, undefined),
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
@@ -369,9 +385,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     return status === "waiting-question" ? "question" : status === "waiting-permission" ? "permission" : undefined
   }
 
-  /** The strip's nodes for a column `height` points high, and how much of it they take. */
-  function draw(shown: Routed & { key: string }, model: Model, height: number, motion: boolean, look: Look) {
-    const slots = slotsFor(height, look.square + SPACE)
+  /** The strip's nodes for a column `height` points high, and how far above its bottom they go; `rest` says it for a height taken. */
+  function draw(shown: Routed & { key: string }, model: Model, height: number, motion: boolean, look: Look, card: Waiting, rest: (used: number) => number) {
+    // Another height, or the agent's card: the strip is placed anew.
+    const held = page && page.room === room && page.card === card ? page : undefined
+    const slots = held?.slots ?? slotsFor(height, look.square + SPACE)
     const book = marks.of(shown.key)
     const hasMarks = Object.keys(book.marks).length > 0
     if (!hasMarks) onlyMarked = false
@@ -382,16 +400,20 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const reading = activeUser === undefined ? -1 : order.indexOf(activeUser)
     const rows = withDays(items, dayOf)
     const cut = (n: number) => {
-      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1))
-      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) }
+      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1), page !== undefined)
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks, page !== undefined) }
     }
-    // Lines take room of their own: fewer slots until ↩, the list and ★ fit the column.
+    // Lines take room of their own: fewer slots until ↩, the list and ★ fit the column. Not while
+    // paging, which would move the gaps: the column has room to spare for them.
     let fitted = cut(slots)
-    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1)
+    while (!held && fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1)
     const { focus, entries } = fitted
     const keys = new Map<MessageID, string>()
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
-    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys }
+    const used = stripHeight(entries, look)
+    // Paging up holds the top of the strip, where that gap is, and paging down its foot.
+    const bottom = !held ? rest(used) : held.from === "tail" ? held.bottom : held.bottom + held.used - used
+    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, card }
     if (previewID && !keys.has(previewID)) previewID = undefined
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
@@ -414,7 +436,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       actions,
       look,
     )
-    return { content, used: stripHeight(entries, look) }
+    return { content, bottom }
   }
 
   /** What the slot at `at` shows; nothing, so it takes no room, when the strip goes in the other one. */
@@ -426,7 +448,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       last = at
       moves++
       hovering = false
-      previewID = pinned = undefined
+      previewID = undefined
+      unpin()
     }
     // Setting off, no routed session or another one, list not complete, fewer than two.
     if (!readSettings(store).strip) return null
@@ -437,10 +460,13 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const motion = view?.reducedMotion !== true
     const card = at === "conversation" ? waiting() : undefined
     const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${card}:${moves}:${motion}:${shown.key}`, () => {
-      if (at === "edge") return ui.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content])
-      const { content, used } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE)
+      if (at === "edge") {
+        const { content, bottom } = draw(shown, model, room, motion, EDGE, card, (used) => (room - used) / 2)
+        return ui.box({ key: "rail", w: WIDTH, h: "full" }, [ui.box({ w: EDGE.square, pin: { left: (WIDTH - EDGE.square) / 2, bottom } }, [content])])
+      }
+      const { content, bottom } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE, card, (used) => lift(room, used, card))
       // Out of the flow and only as big as its squares: it moves nothing and leaves the text its clicks.
-      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, card) } }, [content])])
+      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom } }, [content])])
     })
     visible = node !== null && node !== undefined
     return node

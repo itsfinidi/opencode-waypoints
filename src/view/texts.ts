@@ -28,7 +28,8 @@ export function squareHelp(x: Texts, item: Waypoint, name?: string): string {
 export function gapHelp(x: Texts, gap: Gap, severalDays: boolean): string {
   const hides = gap.hides
   return [
-    x.t("gap.label", { from: x.number(gap.from), to: x.number(gap.to) }),
+    // While paging, a gap may hide one message only.
+    gap.from === gap.to ? x.t("square.label", { number: x.number(gap.from) }) : x.t("gap.label", { from: x.number(gap.from), to: x.number(gap.to) }),
     severalDays ? formatSpan(x.date, hides.first, hides.last, x.now()) : "",
     hides.marked > 0 ? x.t("gap.marked", { count: hides.marked }) : "",
     hides.compactions > 0 ? x.t("gap.compactions", { count: hides.compactions }) : "",

@@ -14,6 +14,12 @@
   conversation.
 - "Waypoints: diagnostics" says where the strip is.
 - A preview card can no longer come back under the menu of a square.
+- Paging with "…" is steady. The "…" you click stays under the pointer, whatever
+  lines the new page has, and when it has no more messages to show its place is
+  left empty. Before, a message took that place, and one more click jumped to it.
+- The page you went to stays when the pointer leaves the strip, until you move
+  the conversation.
+- The dots of "…" are in the middle of their square.
 - Two things to know: the conversation is 8 points shorter, and the top of the
   strip can go over the session's header while a question with many options is
   open.

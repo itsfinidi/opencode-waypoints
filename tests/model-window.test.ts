@@ -20,7 +20,7 @@ const dayOf = (created: number) => Math.floor(created / 10_000)
 const show = (entries: readonly Entry[]) =>
   entries
     .map((entry) =>
-      entry.kind === "waypoint" ? String(entry.number) : entry.kind === "gap" ? "…" : entry.kind === "day" ? "┄" : entry.kind === "compaction" ? "═" : "?",
+      entry.kind === "waypoint" ? String(entry.number) : entry.kind === "gap" ? "…" : entry.kind === "day" ? "┄" : entry.kind === "compaction" ? "═" : entry.kind === "blank" ? "_" : "?",
     )
     .join(" ")
 const gaps = (entries: readonly Entry[]) => entries.filter((entry) => entry.kind === "gap")
@@ -195,4 +195,47 @@ test("the focus is clamped to the positions that give different windows", () => 
   // A list that fits has one window: any position inside it will do.
   expect(clampFocus(4, 9, 10)).toBe(3)
   expect(clampFocus(0, 9, 3)).toBe(0)
+})
+
+/** Presses the gap `id` again and again, as long as it is there: what shows after each press. */
+const pages = (count: number, slots: number, id: Gap["id"], from: number) => {
+  const items = session(count)
+  let entries = windowItems(items, from, slots)
+  const seen: string[] = []
+  for (let press = 0; press < count; press++) {
+    const gap = entries.find((entry): entry is Gap => entry.kind === "gap" && entry.id === id)
+    if (!gap) break
+    entries = windowItems(items, clampFocus(count, slots, gap.target, true), slots, undefined, true)
+    seen.push(show(entries))
+  }
+  return seen
+}
+
+test("while paging each gap keeps its place, left empty when it has nothing more to show", () => {
+  expect(pages(30, 9, "head", 29)).toEqual(["1 … 19 20 21 22 23 … 30", "1 … 14 15 16 17 18 … 30", "1 … 9 10 11 12 13 … 30", "1 … 4 5 6 7 8 … 30", "1 _ 2 3 4 5 6 … 30"])
+  expect(pages(30, 9, "tail", 0)).toEqual(["1 … 8 9 10 11 12 … 30", "1 … 13 14 15 16 17 … 30", "1 … 18 19 20 21 22 … 30", "1 … 23 24 25 26 27 … 30", "1 … 25 26 27 28 29 _ 30"])
+  // Here the last gap hides one message only: it is not skipped.
+  expect(pages(31, 9, "head", 30).slice(-2)).toEqual(["1 … 5 6 7 8 9 … 31", "1 _ 2 3 4 5 6 … 31"])
+  expect(pages(29, 9, "head", 28).slice(-2)).toEqual(["1 … 3 4 5 6 7 … 29", "1 _ 2 3 4 5 6 … 29"])
+})
+
+test("paging shows every message, and never moves a gap", () => {
+  for (const slots of [5, 6, 7, 8, 9])
+    for (let count = slots + 1; count <= slots + 25; count++)
+      for (const [id, from] of [["head", count - 1], ["tail", 0]] as const) {
+        const where = `${count} messages, ${slots} slots, ${id}`
+        const first = show(windowItems(session(count), from, slots))
+        const seen = pages(count, slots, id, from)
+        expect(seen.length, where).toBeGreaterThan(0)
+        const numbers = new Set<number>()
+        for (const page of [first, ...seen]) for (const each of page.split(" ")) if (Number(each)) numbers.add(Number(each))
+        expect(numbers.size, where).toBe(count)
+        for (const page of seen) {
+          const row = page.split(" ")
+          expect(row, where).toHaveLength(slots)
+          expect(["…", "_"], where).toContain(row[1])
+          expect(["…", "_"], where).toContain(row[slots - 2])
+        }
+        expect(seen.at(-1)!.split(" ")[id === "head" ? 1 : slots - 2], where).toBe("_")
+      }
 })

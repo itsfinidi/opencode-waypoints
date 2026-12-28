@@ -37,7 +37,13 @@ export interface Gap {
   hides: Hidden
 }
 
-export type Entry = Row | Gap
+/** The place of a gap that has nothing left to hide, kept while the user pages: see `windowItems`. */
+export interface Blank {
+  kind: "blank"
+  id: Gap["id"]
+}
+
+export type Entry = Row | Gap | Blank
 
 const whole = (value: number, fallback: number) => (Number.isFinite(value) ? Math.trunc(value) : fallback)
 
@@ -56,14 +62,15 @@ const shape = (slots: number) => {
 
 /**
  * The nearest focus that gives a window of its own. Near either end many positions give
- * the same window; stepping through them would look as if nothing moved.
+ * the same window; stepping through them would look as if nothing moved. `paging` as in `windowItems`.
  */
-export function clampFocus(count: number, slots: number, focus: number): number {
+export function clampFocus(count: number, slots: number, focus: number, paging = false): number {
   const index = whole(focus, 0)
   if (count <= slots) return Math.max(0, Math.min(count - 1, index))
   const { before, after } = shape(slots)
-  const low = before + 2
-  const high = Math.max(low, count - 3 - after)
+  const edge = paging ? 1 : 2
+  const low = before + edge
+  const high = Math.max(low, count - 1 - edge - after)
   return Math.max(low, Math.min(high, index))
 }
 
@@ -75,8 +82,12 @@ export function clampFocus(count: number, slots: number, focus: number): number 
  * A compaction or a day is kept only between two messages that both show. Otherwise the gap
  * that holds its hidden neighbour counts it, as it counts the hidden messages that have one
  * of `marks`. Pending prompts are kept.
+ *
+ * While the user is `paging` the second place and the last but one are always the gaps', so that
+ * pressing one again and again never lands on a message: at either end its place is left blank. A
+ * gap may then hide a single message.
  */
-export function windowItems(items: readonly Row[], focus: number, slots: number, marks?: Readonly<Record<MessageID, MarkColor>>): readonly Entry[] {
+export function windowItems(items: readonly Row[], focus: number, slots: number, marks?: Readonly<Record<MessageID, MarkColor>>, paging = false): readonly Entry[] {
   const numbers: number[] = []
   const times: number[] = []
   for (const item of items) {
@@ -88,10 +99,10 @@ export function windowItems(items: readonly Row[], focus: number, slots: number,
   if (count <= slots) return items
 
   const { mid, before, after } = shape(slots)
-  const start = clampFocus(count, slots, focus) - before
+  const start = clampFocus(count, slots, focus, paging) - before
   const end = start + mid - 1
-  // The visible run in the middle. At either end it joins the first or the last message.
-  const [first, last] = start <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start, end]
+  // The visible run in the middle. At either end it joins the first or the last message, unless paging.
+  const [first, last] = paging ? [start, end] : start <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start, end]
   const shown = (index: number) => index === 0 || index === count - 1 || (index >= first && index <= last)
   const limit = (index: number) => Math.max(0, Math.min(count - 1, index))
 
@@ -106,8 +117,10 @@ export function windowItems(items: readonly Row[], focus: number, slots: number,
   for (const item of items) {
     if (item.kind === "pending") entries.push(item)
     else if (item.kind === "waypoint") {
+      if (paging && index === count - 1 && last === count - 2) entries.push({ kind: "blank", id: "tail" })
       if (shown(index)) entries.push(item)
-      else {
+      if (paging && index === 0 && first === 1) entries.push({ kind: "blank", id: "head" })
+      if (!shown(index)) {
         const hides = gapOf(index)
         if (index === 1) entries.push({ kind: "gap", id: "head", from: numbers[1]!, to: numbers[first - 1]!, target: limit(first - 1 - after), hides })
         else if (index === last + 1) entries.push({ kind: "gap", id: "tail", from: numbers[index]!, to: numbers[count - 2]!, target: limit(last + 1 + before), hides })

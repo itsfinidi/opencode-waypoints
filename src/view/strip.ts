@@ -63,8 +63,8 @@ export interface StripActions {
   jump(id: MessageID): void
   /** A right click on a square, at window coordinates. */
   menu(id: MessageID, x: number, y: number): void
-  /** A gap was pressed: show the messages around `target`. */
-  page(target: number): void
+  /** The gap `id` was pressed: show the messages around `target`. */
+  page(target: number, id: Gap["id"]): void
   back(): void
   filter(): void
   /** The pointer came into the strip or left it. */
@@ -116,6 +116,8 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
     const space = afterSquare ? SPACE : 0
     if (entry.kind === "waypoint") rows.push(square(ui, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)))
     else if (entry.kind === "gap") rows.push(gap(ui, x, look, m, a, entry, keyID(entry.id, index), space, move))
+    // Where a gap was while the user pages: the pointer may still be on it, so it stays free.
+    else if (entry.kind === "blank") rows.push(ui.box({ key: `blank:${entry.id}`, w: look.square, h: look.square, ...(space ? { mt: space } : {}), ...move }))
     else if (entry.kind === "pending") rows.push(pending(ui, x, look, entry, keyID(entry.id, index), space, move))
     else if (entry.kind === "day") rows.push(dayLine(ui, x, look, entry, keyID(entry.id, index), move))
     else if (entry.kind === "compaction") rows.push(compactionLine(ui, x, look, entry, keyID(entry.id, index), move))
@@ -147,14 +149,14 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
 
 /**
  * The height in points the strip takes for these entries: `↩` and `★` with the space around the
- * list, each square, gap or pending prompt with the space after the one before it, and each line.
+ * list, each square, gap (or the place of one) or pending prompt with the space after the one before it, and each line.
  */
 export function stripHeight(entries: readonly unknown[], look: Look = EDGE): number {
   let height = look.square + SPACE + SPACE + look.square
   let afterSquare = false
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? (value as { kind?: unknown }).kind : undefined
-    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
+    if (kind === "waypoint" || kind === "gap" || kind === "blank" || kind === "pending") {
       height += (afterSquare ? SPACE : 0) + look.square
       afterSquare = true
     } else if (kind === "day" || kind === "compaction") {
@@ -245,16 +247,21 @@ function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, it
   )
 }
 
-/** A run of hidden messages: "…", or a dot for each colour marked in it, with a line for a day or a compaction it hides. */
+/** The three dots of "…", drawn: the character sits at the foot of its line, not in the middle of the square. */
+const ellipsis = (ui: Ui, color: "text-muted" | "text-weak") => ui.row({ gap: 2 }, Array.from({ length: 3 }, () => ui.box({ w: 2, h: 2, radius: 1, fill: color })))
+
+/** A run of hidden messages: three dots, one for each colour marked in it if any, with a line for a day or a compaction it hides. */
 function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Gap, id: string, space: number, move: Move): Node {
   const hides = item.hides
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor).slice(0, DOTS)
   const help = gapHelp(x, item, m.severalDays)
+  // Never so short that it looks like one more dot.
+  const bar = Math.max(8, look.square - 12)
   const content =
     colors.length > 0
       ? // They fill from the first dot and the last colour repeats, so there are always three.
         ui.row({ gap: 2 }, Array.from({ length: DOTS }, (_, dot) => ui.box({ w: 3, h: 3, radius: 1.5, fill: ui.hex(MARK_HEX[colors[Math.min(dot, colors.length - 1)]!].fill) })))
-      : ui.text("…", { size: 12 })
+      : ellipsis(ui, "text-muted")
   return ui.frame(
     {
       key: `gap:${id}`,
@@ -270,13 +277,13 @@ function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item:
       help,
       helpSide: look.opens,
       ...move,
-      onPress: () => a.page(item.target),
+      onPress: () => a.page(item.target, item.id),
     },
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...(hides.days > 0 ? [ui.box({ pin: { top: 2, left: 5 } }, [dotted(ui, look.square - 10)])] : []),
-      ...(hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: 6 }, w: look.square - 12, h: 2, radius: 1, fill: "text-muted" })] : []),
+      ...(hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : []),
     ],
   )
 }
@@ -286,7 +293,7 @@ function pending(ui: Ui, x: Texts, look: Look, item: Pending, id: string, space:
   const help = x.t(item.delivery === "steer" ? "square.pending.steer" : "square.pending.queue")
   return ui.box(
     { key: `sq:${id}`, w: look.square, h: look.square, ...(space ? { mt: space } : {}), radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: look.opens, ...move },
-    [ui.text("…", { size: 12, color: "text-weak" })],
+    [ellipsis(ui, "text-weak")],
   )
 }
 

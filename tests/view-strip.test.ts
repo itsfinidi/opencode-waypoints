@@ -136,11 +136,26 @@ test("a gap pages to its target", () => {
   const a = actions()
   const root = draw(model([waypoint(1), gap(), waypoint(10)]), a)
   byKey(root, "gap:head")!.props.onPress({ kind: "press" })
-  expect(a.page).toHaveBeenCalledWith(8)
+  expect(a.page).toHaveBeenCalledWith(8, "head")
   expect(byKey(root, "gap:head")!.props.help).toBe("Show messages 2 to 9")
-  expect(textOf(byKey(root, "gap:head")!)).toBe("…")
+  // Drawn, not written: three dots in the middle of the square.
+  expect(textOf(byKey(root, "gap:head")!)).toBe("")
+  expect(walk(byKey(root, "gap:head")!).filter((each) => each.props.w === 2 && each.props.h === 2 && each.props.radius === 1)).toHaveLength(3)
   // Not in the keyboard's way: the arrows go from message to message.
   expect(byKey(root, "gap:head")!.props.focusable).toBeFalsy()
+})
+
+test("the place of a gap with nothing more to show takes its room and does nothing", () => {
+  const entries: Entry[] = [waypoint(1), { kind: "blank", id: "head" }, waypoint(2), gap(), waypoint(10)]
+  const blank = byKey(draw(model(entries)), "blank:head")!
+  expect(blank.props).toMatchObject({ w: 22, h: 22, mt: 4 })
+  for (const each of ["onPress", "role", "label", "help"]) expect(blank.props[each]).toBeUndefined()
+  expect(stripHeight(entries)).toBe(stripHeight(waypoints(5)))
+})
+
+test("a gap that hides one message names it", () => {
+  const root = draw(model([waypoint(1), { ...gap(), from: 2, to: 2 }, waypoint(3)]))
+  expect(byKey(root, "gap:head")!.props.label).toBe("Message 2")
 })
 
 /** The colours a gap's dots are painted in, in order: the 3 pt round boxes in it. */

@@ -852,6 +852,53 @@ export const STEPS = [
     },
   },
   {
+    id: "L7",
+    title: "a real mouse resting on a gap and clicking on: the gap stays put, and at the end the clicks do nothing",
+    run: async (c) => {
+      // Thirty messages with a compaction and a change of day: some pages have a line and others none.
+      const sid = c.sessions.days
+      await open(c, sid)
+      await c.helper.order("scroll", { sessionId: sid, messageId: (await list(c, sid)).users.at(-1) })
+      await sleep(2000)
+      const report = []
+      for (const [id, from] of [["head", 2], ["tail", 29]]) {
+        const s = await strip(c)
+        const gap = s.entries.find((entry) => entry.key === `gap:${id}`)
+        expect(gap, `no ${id} gap: ${describeStrip(s)}`)
+        const read = await reading(c, sid)
+        let over = false
+        const pages = new Map()
+        const clicking = c.tool("input.py", "clicks", ...center(gap), 7, 1.1).finally(() => (over = true))
+        while (!over) {
+          const now = await strip(c)
+          pages.set(describeStrip(now), now)
+          await sleep(60)
+        }
+        await clicking
+        await sleep(800)
+        const last = await strip(c)
+        pages.set(describeStrip(last), last)
+        for (const [text, now] of pages) {
+          const place = now.entries.find((entry) => entry.key === `gap:${id}` || entry.key === `blank:${id}`)
+          expect(place && Math.abs(place.rect[1] - gap.rect[1]) < 1, `the ${id} gap was at y ${gap.rect[1]} and is at ${place?.rect[1]}: ${text}`)
+        }
+        // The pointer went away with the clicks: the page stays, with every click over and nothing jumped to.
+        expect(last.entries.some((entry) => entry.key === `blank:${id}`), `the last page has no blank place: ${describeStrip(last)}`)
+        expect(square(last, from), `the last page does not reach ${from}: ${describeStrip(last)}`)
+        expect((await reading(c, sid)) === read, `the clicks moved the conversation from ${read} to ${await reading(c, sid)}`)
+        await shot(c, `l7-${id}`)
+        report.push(`${id}: ${pages.size} pages at y ${Math.round(gap.rect[1])}`)
+      }
+      await c.tool("input.py", "scroll", 700, 400, -10)
+      const back = await until(async () => {
+        const now = await strip(c)
+        return now.squares.some((entry) => entry.selected) && !now.entries.some((entry) => entry.kind === "blank") ? now : null
+      }, 5000)
+      expect(back, `the strip does not follow the reader again: ${describeStrip(await strip(c))}`)
+      return pass(report.join("; "))
+    },
+  },
+  {
     id: "R13",
     title: "the toggle command and both switches",
     run: async (c) => {
