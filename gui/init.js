@@ -568,7 +568,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.7.1" : "dev";
+var VERSION = true ? "0.8.0" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has2 = (name) => {
@@ -1272,7 +1272,7 @@ function compactionHelp(x, item) {
 
 // src/view/strip.ts
 var EDGE = { square: 22, opens: "left", digits: () => 10 };
-var INSIDE = { square: 18, opens: "right", digits: (n) => n < 100 ? 10 : n < 1e3 ? 8 : 6 };
+var INSIDE = { square: 16, opens: "right", digits: (n) => n < 100 ? 10 : n < 1e3 ? 7 : 5 };
 var SPACE = 4;
 var RADIUS = 5;
 var LINE = 12;
@@ -1555,7 +1555,7 @@ function supportsInside(contract) {
   const [major, minor] = [Number(parts[1]), Number(parts[2])];
   return major > SINCE[0] || major === SINCE[0] && minor >= SINCE[1];
 }
-var INSIDE_LEFT = -10;
+var INSIDE_LEFT = -11;
 var HEADER = 48;
 var COMPOSER = 117;
 var COMPOSER_TALLEST = 252;

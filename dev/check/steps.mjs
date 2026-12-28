@@ -84,7 +84,7 @@ async function checkPreview(c, before, entry, question, reply) {
 }
 /** Where the strip goes in a wide window: OpenCode Desktop has the slot beside the conversation since contract 1.22. */
 const home = (c) => (Number(c.setup.contract.split(".")[1]) >= 22 ? "conversation" : "edge")
-const COLUMN = { conversation: 18, edge: 34 }
+const COLUMN = { conversation: 16, edge: 34 }
 /** Drawn once, where it should be, with every square and number whole and nothing of the app's text under it. */
 function checkPlace(all, place) {
   const s = readStrip(all)
@@ -683,7 +683,7 @@ export const STEPS = [
       const beside = all.find((each) => /^Line \d+ of a long reply\.$/.test(each.text ?? "") && s.squares.some((entry) => overlap([entry.rect[0], entry.rect[1], 100, entry.rect[3]], each.rect)))
       expect(beside, "no line of a reply beside a square")
       const gap = beside.rect[0] - (s.column[0] + s.column[2])
-      expect(gap >= 3 && gap <= 6, `${gap} pt between the strip and the text`)
+      expect(gap >= 6 && gap <= 8, `${gap} pt between the strip and the text`)
       const before = await reading(c, c.sessions.long)
       await pointer(c, "rclick", [beside.rect[0], beside.rect[1], 4, beside.rect[3]])
       const menu = await until(async () => readMenu(await elements(c)), 5000)

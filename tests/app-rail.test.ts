@@ -516,11 +516,11 @@ test("with composer.before the strip hangs in the conversation's margin and the 
   // No height of its own: the conversation keeps its room, and only the squares take clicks.
   expect(inside!.props.h).toBe(0)
   const rail = byKey(inside!, "rail")!
-  expect(rail.props).toMatchObject({ w: 18, pin: { left: -10 } })
+  expect(rail.props).toMatchObject({ w: 16, pin: { left: -11 } })
   expect(rail.props.h).toBeUndefined()
   expect(shownKeys(inside)).toEqual([square(1), "gap:head", square(13), square(14), square(15), square(16), square(17), "gap:tail", square(30)])
-  // ↩ 18 + 4 + 9 squares with 8 spaces + 4 + ★ 18
-  expect(rail.props.pin.bottom).toBe(lift(823, 238))
+  // ↩ 16 + 4 + 9 squares with 8 spaces + 4 + ★ 16
+  expect(rail.props.pin.bottom).toBe(lift(823, 216))
   byKey(inside!, square(16))!.props.onPress({ kind: "press" })
   expect(fake.services.Timeline.ScrollToMessage).toHaveBeenLastCalledWith(SESSION, msgID(16), { highlight: true })
 })
@@ -558,7 +558,7 @@ test("a narrow window has the strip at its edge, and a wide one inside again", a
   fake.resize("wide")
   const again = await both(fake)
   expect(again.edge).toBeNull()
-  expect(byKey(again.inside!, square(1))!.props.w).toBe(18)
+  expect(byKey(again.inside!, square(1))!.props.w).toBe(16)
 })
 
 test("changing side forgets the hover and its card", async () => {

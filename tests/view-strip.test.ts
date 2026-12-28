@@ -377,7 +377,7 @@ test("handlers given no event at all never throw", () => {
   expect(a.menu).toHaveBeenCalledWith("msg_2", 0, 0)
 })
 
-test("inside the conversation: 18 pt squares, cards and helps to the right", () => {
+test("inside the conversation: 16 pt squares, cards and helps to the right", () => {
   const entries: Entry[] = [
     waypoint(1),
     gap({ days: 1, compactions: 1 }),
@@ -389,27 +389,27 @@ test("inside the conversation: 18 pt squares, cards and helps to the right", () 
   ]
   const extra = { canGoBack: true, hasMarks: true, seeking: 10, preview: { id: "msg_1", reply: "Sample reply" } }
   const root = draw(model(entries, extra), actions(), INSIDE)
-  for (const key of ["back:on", "sq:msg_1", "gap:head", "sq:msg_10", "sq:msg_11", "sq:inb_1", "star:on"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 18, h: 18 })
-  for (const key of ["day:msg_11", "cmp:cmp_1"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 18, h: 12 })
+  for (const key of ["back:on", "sq:msg_1", "gap:head", "sq:msg_10", "sq:msg_11", "sq:inb_1", "star:on"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 16, h: 16 })
+  for (const key of ["day:msg_11", "cmp:cmp_1"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 16, h: 12 })
   // The room ↩ and ★ keep when they are not there is as small.
-  for (const key of ["back:off", "star:off"]) expect(byKey(draw(model(waypoints(2)), actions(), INSIDE), key)!.props).toMatchObject({ w: 18, h: 18 })
+  for (const key of ["back:off", "star:off"]) expect(byKey(draw(model(waypoints(2)), actions(), INSIDE), key)!.props).toMatchObject({ w: 16, h: 16 })
   const sides = (each: FakeNode) => walk(each).flatMap((n) => [n.props.helpSide, n.props.side]).filter(Boolean)
   expect(new Set(sides(root))).toEqual(new Set(["right"]))
   expect(walk(root).filter((n) => n.type === "tooltip")).toHaveLength(1)
   expect(new Set(sides(draw(model(entries, extra))))).toEqual(new Set(["left"]))
   // Nothing a square draws is wider than the square.
-  for (const key of ["gap:head", "day:msg_11", "cmp:cmp_1"]) for (const each of walk(byKey(root, key)!)) expect(each.props.w ?? 0).toBeLessThanOrEqual(18)
-  expect(walk(byKey(root, "day:msg_11")!).find(isDotted)!.children).toHaveLength(9)
+  for (const key of ["gap:head", "day:msg_11", "cmp:cmp_1"]) for (const each of walk(byKey(root, key)!)) expect(each.props.w ?? 0).toBeLessThanOrEqual(16)
+  expect(walk(byKey(root, "day:msg_11")!).find(isDotted)!.children).toHaveLength(8)
 })
 
 test("inside, longer numbers are written smaller so they stay in their square", () => {
   const size = (number: number, look?: typeof INSIDE) => walk(byKey(draw(model([waypoint(number)]), actions(), look), `sq:msg_${number}`)!).find((n) => n.type === "text")!.props.size
-  expect([7, 99, 230, 1234].map((n) => size(n, INSIDE))).toEqual([10, 10, 8, 6])
+  expect([7, 99, 230, 1234].map((n) => size(n, INSIDE))).toEqual([10, 10, 7, 5])
   expect([7, 99, 230, 1234].map((n) => size(n))).toEqual([10, 10, 10, 10])
 })
 
 test("stripHeight follows the size of the squares", () => {
   const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
-  // ↩ 18 + 4 + (18 + 4+18 + 12 + 18 + 4+18) + 4 + ★ 18
-  expect(stripHeight(entries, INSIDE)).toBe(136)
+  // ↩ 16 + 4 + (16 + 4+16 + 12 + 16 + 4+16) + 4 + ★ 16
+  expect(stripHeight(entries, INSIDE)).toBe(124)
 })

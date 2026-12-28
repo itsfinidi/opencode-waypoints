@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.8.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.8.0) — The strip goes in the conversation
+
+- In OpenCode Desktop, the strip is now right beside the conversation's text, on
+  its left, instead of at the window's right edge. It stays there when the side
+  panel opens, and it moves up when the box where you type grows. While the
+  agent waits for your answer to a question, it sits right above the question.
+- The squares are a little smaller there (16 points), so they fit in the margin
+  beside the text. The preview cards and the hover texts open to the right.
+- The strip keeps its own column at the window's right edge in a narrow window,
+  and in OpenCode Desktop before 2.6.4, which has no place for it in the
+  conversation.
+- "Waypoints: diagnostics" says where the strip is.
+- Two things to know: the conversation is 8 points shorter, and the top of the
+  strip can go over the session's header while a question with many options is
+  open.
+- The terminal does not change.
+- The guides in other languages were translated without a native speaker's
+  review.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.8.0`.
+
 ## [0.7.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.7.1) — A clearer page on npm
 
 - The package's page on npm now shows pictures and describes what 0.7 brought:

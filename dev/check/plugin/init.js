@@ -242,6 +242,8 @@ module.exports = plugin.defineWindow((ctx) => {
       aboveChanged.Fire()
       return above
     },
+    // The side panel's width, for the pictures (contract 1.15).
+    resizeSide: (arg) => S("Layout").ResizeSide(arg.width),
     focusComposer: () => S("Composer").Focus(),
     settings: () => Layout.OpenSettings(),
     focus: (arg) => Layout.Focus(arg.key),

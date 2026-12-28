@@ -12,8 +12,8 @@ export function supportsInside(contract: unknown): boolean {
   return major > SINCE[0] || (major === SINCE[0] && minor >= SINCE[1])
 }
 
-/** Points from the composer's left edge to the strip: 4 are left between an 18 point square and the text. */
-export const INSIDE_LEFT = -10
+/** Points from the composer's left edge to the strip: 7 are left between a 16 point square and the text. */
+export const INSIDE_LEFT = -11
 
 // Of the height `window.right` has (OpenCode Desktop 2.6.7): the session's header above the
 // conversation, and below it the composer with its margins, empty and at its tallest (its text

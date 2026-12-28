@@ -21,8 +21,8 @@ export interface Look {
 }
 /** In its own column at the window's edge. */
 export const EDGE: Look = { square: 22, opens: "left", digits: () => 10 }
-/** In the conversation's margin: there is room for 18 points beside the text, so longer numbers are written smaller. */
-export const INSIDE: Look = { square: 18, opens: "right", digits: (n) => (n < 100 ? 10 : n < 1000 ? 8 : 6) }
+/** In the conversation's margin: 24 points at most beside the text, 7 of them left as air. Longer numbers are written smaller. */
+export const INSIDE: Look = { square: 16, opens: "right", digits: (n) => (n < 100 ? 10 : n < 1000 ? 7 : 5) }
 /** The space between two squares, in points. */
 export const SPACE = 4
 const RADIUS = 5
