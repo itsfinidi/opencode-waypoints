@@ -61,7 +61,7 @@ Five colours to mark a message, and a name if you like. ★ shows only the marke
 </td>
 <td width="50%">
 
-<img width="400" alt="Under two replies, ↑ #2 · 10:42 AM and ↑ #3 · 10:42 AM" src="docs/screenshots/en/time.png">
+<img width="400" alt="Under two replies, ↑ #1 · 10:42 AM and ↑ #2 · 10:42 AM" src="docs/screenshots/en/time.png">
 
 **Number and time**<br>
 Under each reply: which message it answers, and when you sent it.

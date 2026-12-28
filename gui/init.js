@@ -1603,6 +1603,7 @@ function addRail(ctx, deps) {
   let activeUser;
   let hovering = false;
   let previewID;
+  let menuOpen = false;
   let pinned;
   let cursor;
   let onlyMarked = false;
@@ -1676,6 +1677,7 @@ function addRail(ctx, deps) {
     stopArrival();
     known = void 0;
     previewID = void 0;
+    menuOpen = false;
     sent = void 0;
     lookup = activeUser = pinned = cursor = void 0;
     onlyMarked = false;
@@ -1763,7 +1765,7 @@ function addRail(ctx, deps) {
       return typeof service.PromptAsync === "function" ? service : void 0;
     }, void 0);
     const again = reuse.state(shown.id, id);
-    const picked = await menu.OpenAsync({
+    const spec = {
       x,
       y,
       items: [
@@ -1775,7 +1777,14 @@ function addRail(ctx, deps) {
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
-    });
+    };
+    let picked;
+    menuOpen = true;
+    try {
+      picked = await menu.OpenAsync(spec);
+    } finally {
+      menuOpen = false;
+    }
     if (picked === "reuse") return reuse.run(shown.id, id);
     if (picked === "name") return dialog && askName(dialog, shown.key, id, number);
     if (picked === "unmark") marks.set(shown.key, id, void 0);
@@ -1804,7 +1813,7 @@ function addRail(ctx, deps) {
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
     // to show the rich tooltip. A late leave must not close the next square's card.
     previewHover: (id, inside) => guard("rail.preview", () => {
-      if (!inside && previewID !== id) return;
+      if (inside ? menuOpen : previewID !== id) return;
       previewID = inside ? id : void 0;
       fire();
     }, void 0),

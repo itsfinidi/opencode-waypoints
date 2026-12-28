@@ -61,7 +61,7 @@ Cinco colores para marcar un mensaje y, si quieres, un nombre. ★ muestra solo 
 </td>
 <td width="50%">
 
-<img width="400" alt="Bajo dos respuestas, ↑ #2 · 10:42 y ↑ #3 · 10:42" src="docs/screenshots/es/time.png">
+<img width="400" alt="Bajo dos respuestas, ↑ #1 · 10:42 y ↑ #2 · 10:42" src="docs/screenshots/es/time.png">
 
 **Número y hora**<br>
 Bajo cada respuesta: a qué mensaje contesta y cuándo lo enviaste.

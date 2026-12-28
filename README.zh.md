@@ -61,7 +61,7 @@
 </td>
 <td width="50%">
 
-<img width="400" alt="一条回复下方显示 ↑ #2 · 10:42" src="docs/screenshots/zh/time.png">
+<img width="400" alt="两条回复下方分别显示 ↑ #1 · 10:42 和 ↑ #2 · 10:42" src="docs/screenshots/zh/time.png">
 
 **编号与时间**<br>
 每条回复下方：它回答的是哪条消息，以及你是几点发送的。

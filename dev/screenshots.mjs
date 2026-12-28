@@ -4,7 +4,7 @@
 //   hero-dark.png, hero-light.png  the whole window (1400×868 points): the made-up session of
 //                dev/demo.mjs, a mark the gap hides, two marks in view, a jump to the 4th question
 //                (↩) and "↑ #n · time" under the replies, in the dark and light theme
-// and six feature pictures, all one frame of 600×400 points (1200×800 pixels), cut from the left of
+// and six feature pictures, in frames of 600×400 points (1200×800 pixels; jump.png 780×520), cut from the left of
 // a window whose side panel leaves the conversation 600 points, so the frame holds the conversation
 // and the strip beside its text whole, without the header.
 // Each shows another part of the conversation:
@@ -76,17 +76,19 @@ const CLOCK = 10 * 60 + 42
  * The monitors, in pixels at scale 2. The heroes' window is 1400×868 points. The feature pictures
  * come from windows as wide, with the side panel open (`beside`) so that the conversation has the
  * 600 points of the frame: a window that narrow would use the app's narrow layout, where the strip
- * goes to the window's edge. jump.png needs a short window (600 points): the strip is low beside
- * the conversation and the jumped-to message sits at its very top, and both must fit one frame. The
- * other scenes take a taller one (800 points), which leaves the frame room to move between lines.
+ * goes to the window's edge. In jump.png the jumped-to
+ * message sits at the very top of the conversation and the strip below its middle: its frame is
+ * larger, in the same proportion, so both fit. The windows are taller than the frame, which leaves
+ * it room to move between lines.
  */
 const DESK = { size: "2800x1800", scale: 2 }
-const SHORT = { size: "2800x1264", scale: 2, name: "short" }
-const TALL = { size: "2800x1664", scale: 2, name: "tall" }
+const JUMP = { size: "2800x1784", scale: 2, name: "jump" }
+const TALL = { size: "2800x2024", scale: 2, name: "tall" }
 /** Room above a question's bubble at the frame's top edge, in points. */
 const ROOM = 16
-/** The frame of every feature picture, in points. */
-const FRAME = { w: 600, h: 400 }
+/** The frame of the feature pictures, in points, and the one of jump.png. */
+const FRAMES = { usual: { w: 600, h: 400 }, jump: { w: 780, h: 520 } }
+let FRAME = FRAMES.usual
 /**
  * When no message boundary gives a clean frame, the conversation is moved by `step` points at a
  * time, up to `steps` times each way (`pan`); after the jump to 4, down only, by `jump` points.
@@ -522,6 +524,17 @@ async function jump(c, sessionId, dir, files) {
   const four = await turn(c, all, sessionId, 4)
   if (!four.bubble) throw new Error("question 4 is not on screen after the jump")
   let best = { placed: frame(all, sessionId, [stripRect(s), four.bubble.rect], "top"), path, s }
+  // A frame a few points lower or higher may already end between two lines.
+  for (let step = 1; best.placed.cuts && step <= 24; step++)
+    for (const h of [FRAMES.jump.h - step, FRAMES.jump.h + step]) {
+      if (!best.placed.cuts) break
+      FRAME = { ...FRAMES.jump, h }
+      try {
+        const placed = frame(all, sessionId, [stripRect(s), four.bubble.rect], "top")
+        if (!placed.cuts) best = { placed, path, s }
+      } catch {} // the strip does not fit in this one
+    }
+  if (best.placed.cuts) FRAME = FRAMES.jump
   if (best.placed.cuts) console.log(`jump: at the jump: frame cuts ${best.placed.cuts} (${best.placed.cut.join("; ")})`)
   let moved = 0
   for (let step = 0; step < FINE.jumpSteps && best.placed.cuts; step++) {
@@ -853,9 +866,14 @@ async function take(language, opts, report, labels, dir, files) {
               await open(c, sessions.demo.id)
               await beside(c)
             }
-            await low(SHORT)
-            await jump(c, sessions.demo.id, dir, files)
-            await toTheEnd(c, sessions.demo.id)
+            FRAME = FRAMES.jump
+            try {
+              await low(JUMP)
+              await jump(c, sessions.demo.id, dir, files)
+              await toTheEnd(c, sessions.demo.id)
+            } finally {
+              FRAME = FRAMES.usual
+            }
             await low(TALL)
             await time(c, sessions.demo.id, dir, files)
             await reuse(c, sessions.demo.id, dir, files)

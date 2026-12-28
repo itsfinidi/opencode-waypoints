@@ -94,6 +94,23 @@ test("the square dismisses its preview when the menu takes the pointer without a
   expect(preview()).toBe(true)
 })
 
+test("while a square's menu is open, the pointer over a square opens no preview under it", async () => {
+  const fake = await shown(3)
+  let close: (picked: string | null) => void = () => {}
+  fake.services.Menu.OpenAsync.mockImplementationOnce(() => new Promise((done) => (close = done)))
+  const preview = () => walk(draw(fake)!).some((n) => n.type === "tooltip")
+  const over = (n: number) => byKey(draw(fake)!, square(n))!.props.onHover({ entered: true })
+  over(2)
+  byKey(draw(fake)!, square(2))!.props.onContextMenu({ x: 800, y: 450 })
+  // Without its card the square is drawn again, under the same pointer.
+  over(2)
+  expect(preview()).toBe(false)
+  close(null)
+  await fake.clock.flush()
+  over(3)
+  expect(preview()).toBe(true)
+})
+
 type MenuItem = { id?: string; title?: string; enabled?: boolean; kind?: string }
 /** Right-clicks square `n` and returns the rows the strip asked the menu to show. */
 async function menuOf(fake: ReturnType<typeof fakeCtx>, n: number) {
@@ -630,4 +647,13 @@ test("while the agent waits for an answer the strip is right above its card, and
   expect(question.squares).toBeLessThan(calm.squares)
   expect(permission.squares).toBe(question.squares)
   expect(await look("idle")).toEqual(calm)
+})
+
+test("a menu that fails does not keep the previews away", async () => {
+  const fake = await shown(3)
+  fake.services.Menu.OpenAsync.mockImplementationOnce(() => Promise.reject(new Error("no menu")))
+  byKey(draw(fake)!, square(3))!.props.onContextMenu({ x: 800, y: 450 })
+  await fake.clock.flush()
+  byKey(draw(fake)!, square(3))!.props.onHover({ entered: true })
+  expect(walk(draw(fake)!).some((n) => n.type === "tooltip")).toBe(true)
 })

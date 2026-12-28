@@ -93,6 +93,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let activeUser: MessageID | undefined
   let hovering = false
   let previewID: MessageID | undefined
+  /** A square's menu is open: no preview comes up under it. */
+  let menuOpen = false
   /** The focus a gap, the keyboard or a hover set; undefined follows the message being read. */
   let pinned: number | undefined
   let cursor: MessageID | undefined
@@ -186,6 +188,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     stopArrival()
     known = undefined
     previewID = undefined
+    menuOpen = false
     sent = undefined
     lookup = activeUser = pinned = cursor = undefined
     onlyMarked = false
@@ -288,7 +291,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     }, undefined)
     // Read from the drawn list only: the message's text is fetched when the row is picked.
     const again = reuse.state(shown.id, id)
-    const picked = await menu.OpenAsync({
+    const spec: Parameters<typeof menu.OpenAsync>[0] = {
       x,
       y,
       items: [
@@ -300,7 +303,14 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" },
       ],
-    })
+    }
+    let picked: Awaited<ReturnType<typeof menu.OpenAsync>>
+    menuOpen = true
+    try {
+      picked = await menu.OpenAsync(spec)
+    } finally {
+      menuOpen = false
+    }
     // Only in the session the menu was opened on: `run` does nothing once another one is routed,
     // and checks the composer again before inserting anything.
     if (picked === "reuse") return reuse.run(shown.id, id)
@@ -336,7 +346,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
     // to show the rich tooltip. A late leave must not close the next square's card.
     previewHover: (id, inside) => guard("rail.preview", () => {
-      if (!inside && previewID !== id) return
+      if (inside ? menuOpen : previewID !== id) return
       previewID = inside ? id : undefined
       fire()
     }, undefined),

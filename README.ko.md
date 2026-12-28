@@ -61,7 +61,7 @@ OpenCode Desktop용 비공식 플러그인이며, 터미널의 OpenCode에서도
 </td>
 <td width="50%">
 
-<img width="400" alt="두 응답 아래의 ↑ #2 · 오전 10:42와 ↑ #3 · 오전 10:42" src="docs/screenshots/ko/time.png">
+<img width="400" alt="두 응답 아래의 ↑ #1 · 오전 10:42와 ↑ #2 · 오전 10:42" src="docs/screenshots/ko/time.png">
 
 **번호와 시각**<br>
 각 응답 아래에 어느 메시지에 대한 답인지, 그 메시지를 언제 보냈는지 나옵니다.

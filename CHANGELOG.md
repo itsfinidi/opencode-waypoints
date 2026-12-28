@@ -13,6 +13,7 @@
   and in OpenCode Desktop before 2.6.4, which has no place for it in the
   conversation.
 - "Waypoints: diagnostics" says where the strip is.
+- A preview card can no longer come back under the menu of a square.
 - Two things to know: the conversation is 8 points shorter, and the top of the
   strip can go over the session's header while a question with many options is
   open.

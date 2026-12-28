@@ -61,7 +61,7 @@ Fünf Farben zum Markieren einer Nachricht, auf Wunsch mit Namen. ★ zeigt nur 
 </td>
 <td width="50%">
 
-<img width="400" alt="Unter zwei Antworten ↑ #2 · 10:42 und ↑ #3 · 10:42" src="docs/screenshots/de/time.png">
+<img width="400" alt="Unter zwei Antworten ↑ #1 · 10:42 und ↑ #2 · 10:42" src="docs/screenshots/de/time.png">
 
 **Nummer und Uhrzeit**<br>
 Unter jeder Antwort: auf welche Nachricht sie antwortet und wann du sie gesendet hast.

@@ -61,7 +61,7 @@ Cinco cores para marcar uma mensagem e, se quiser, um nome. O ★ mostra só as 
 </td>
 <td width="50%">
 
-<img width="400" alt="Por baixo de duas respostas, ↑ #2 · 10:42 e ↑ #3 · 10:42" src="docs/screenshots/br/time.png">
+<img width="400" alt="Por baixo de duas respostas, ↑ #1 · 10:42 e ↑ #2 · 10:42" src="docs/screenshots/br/time.png">
 
 **Número e hora**<br>
 Por baixo de cada resposta: a que mensagem responde e quando a enviou.
