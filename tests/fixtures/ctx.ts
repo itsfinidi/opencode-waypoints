@@ -188,6 +188,10 @@ export interface FakeOptions {
   store?: StoreData
   /** Services that throw on any use. */
   broken?: string[]
+  /** The plugin contract the app says it has. */
+  contract?: string
+  /** Slots the app refuses. */
+  refused?: string[]
 }
 
 /** A window context for `startWindow`, and the handles a test drives it with. */
@@ -199,6 +203,7 @@ export function fakeCtx(options: FakeOptions = {}) {
   const texts = fakeTexts(undefined, () => locale)
   let routed: ReturnType<typeof session> | null = null
   let active: string | null = null
+  let narrow = false
   const turns = new Map<string, { id: string; messageId: string; role: string; text: string; timestamp: number; steps: number; completed: boolean }[]>()
 
   const services: Record<string, unknown> = {
@@ -221,7 +226,7 @@ export function fakeCtx(options: FakeOptions = {}) {
     },
     Menu: { OpenAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Toast: { Show: vi.fn(), Info: vi.fn(), Success: vi.fn(), Error: vi.fn() },
-    Layout: { Focus: vi.fn() },
+    Layout: { Focus: vi.fn(), Narrow: vi.fn(() => narrow) },
     Dialog: { AlertAsync: vi.fn(async (_spec: unknown) => {}), PromptAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Composer: { Active: vi.fn(() => true), Text: vi.fn(() => ""), InsertText: vi.fn((_text: string) => {}), SetText: vi.fn((_text: string) => {}), Focus: vi.fn() },
   }
@@ -262,7 +267,7 @@ export function fakeCtx(options: FakeOptions = {}) {
   const ctx = {
     id: "opencode-waypoints",
     half: "window",
-    contract: "1.21",
+    contract: options.contract ?? "1.21",
     options: {},
     GetService(name: string) {
       if (options.broken?.includes(name)) return broken(name)
@@ -275,6 +280,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       return signal
     },
     AddSlot: (spec: (typeof slots)[number]) => {
+      if (options.refused?.includes(spec.at)) throw new Error(`no slot ${spec.at}`)
       slotSignals.set(spec.id, signals.at(-1))
       return contribution(slots, spec)
     },
@@ -313,7 +319,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       Menu: { OpenAsync: ReturnType<typeof vi.fn> }
       Toast: { Show: ReturnType<typeof vi.fn> }
       I18n: { Changed: ReturnType<typeof fakeSignal> }
-      Layout: { Focus: ReturnType<typeof vi.fn> }
+      Layout: { Focus: ReturnType<typeof vi.fn>; Narrow: ReturnType<typeof vi.fn> }
       Dialog: { AlertAsync: ReturnType<typeof vi.fn>; PromptAsync: ReturnType<typeof vi.fn> }
       Composer: {
         Active: ReturnType<typeof vi.fn>
@@ -322,6 +328,10 @@ export function fakeCtx(options: FakeOptions = {}) {
         SetText: ReturnType<typeof vi.fn>
         Focus: ReturnType<typeof vi.fn>
       }
+    },
+    /** The window becomes narrow-screen sized, or wide again. */
+    resize(next: "narrow" | "wide") {
+      narrow = next === "narrow"
     },
     /** The app switches to another language. */
     speak(next: keyof typeof messages) {

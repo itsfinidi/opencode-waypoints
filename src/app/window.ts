@@ -81,7 +81,7 @@ export function startWindow(ctx: WindowContext, host: Host): void {
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }))
       addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))
-      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }))
+      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts, place: () => rail?.place() }) }))
       guard(
         "dispose",
         () =>

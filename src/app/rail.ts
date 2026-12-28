@@ -1,4 +1,4 @@
-// The strip in `window.right`: what it shows, the message being read, jumping, going back,
+// The strip, beside the conversation or at the window's edge: what it shows, the message being read, jumping, going back,
 // paging, the keyboard and the square's menu (marks, their names and "Use again").
 import { dayOf } from "../dates"
 import { popBack, pushBack, type ReadingPoint } from "../model/back"
@@ -9,20 +9,20 @@ import type { MessageID, Model } from "../model/types"
 import { clampFocus, MIN_SLOTS, slotsFor, windowItems } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
-import { squareKey, strip, stripHeight, type StripActions } from "../view/strip"
+import { EDGE, INSIDE, SPACE, squareKey, strip, stripHeight, type Look, type StripActions } from "../view/strip"
 import type { Texts } from "../view/texts"
 import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "../guard"
 import { createJumper } from "./jump"
 import type { MarkStore } from "./marks"
+import { INSIDE_LEFT, insideRoom, lift, supportsInside } from "./place"
 import { readSettings, settingsValue } from "./settings"
 import type { Replies } from "./replies"
 import type { Reuse } from "./reuse"
 import type { Routed, SessionTracker } from "./session"
 
-/** Width of the strip's column, and the room each square takes with the space after it. */
+/** Width of the strip's column at the window's edge. */
 const WIDTH = 34
-const PITCH = 26
 /** How long the square of a message just sent keeps its entrance, in seconds. */
 const ARRIVAL_SECONDS = 1.5
 
@@ -46,8 +46,12 @@ interface Lookup {
   ids: readonly MessageID[]
 }
 
+export type Place = "conversation" | "edge"
+
 /** What the commands and the window ask of the strip. */
 export interface Rail {
+  /** Where the strip goes now: in the conversation's margin or at the window's edge. */
+  place(): Place
   /** Goes back to where the user was before the last jump. */
   back(): void
   /** Puts the keyboard on the square being read, or the first one shown, when the strip is drawn. */
@@ -97,6 +101,12 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let drawn = { key: "", focus: 0, slots: 9, order: [] as readonly MessageID[], shown: new Map<MessageID, string>() }
   /** The last render drew the strip. */
   let visible = false
+  /** The app took the slot in the conversation. */
+  let hangs = false
+  /** The height `window.right` last had, in points; the slot in the conversation is not told one. */
+  let room = 0
+  /** Where the strip was drawn last. */
+  let last: Place | undefined
   const stacks = new Map<string, readonly ReadingPoint[]>()
   /** The numbered messages of the last complete list, to tell which messages a new list brings. */
   let known: { sessionID: string; ids: ReadonlySet<MessageID> } | undefined
@@ -331,7 +341,16 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     key: (name) => guard("rail.key", () => key(name), undefined),
   }
 
-  function draw(shown: Routed & { key: string }, model: Model, slots: number, height: number, motion: boolean) {
+  /**
+   * Beside the conversation when the app can: only one of the two slots ever draws. A narrow window has
+   * no margin beside the text. Read inside a render, `Narrow` draws again when it changes.
+   */
+  const place = (): Place =>
+    hangs && room > 0 && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "conversation" : "edge"
+
+  /** The strip's nodes for a column `height` points high, and how much of it they take. */
+  function draw(shown: Routed & { key: string }, model: Model, height: number, motion: boolean, look: Look) {
+    const slots = slotsFor(height, look.square + SPACE)
     const book = marks.of(shown.key)
     const hasMarks = Object.keys(book.marks).length > 0
     if (!hasMarks) onlyMarked = false
@@ -347,7 +366,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     }
     // Lines take room of their own: fewer slots until ↩, the list and ★ fit the column.
     let fitted = cut(slots)
-    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries) > height) fitted = cut(fitted.n - 1)
+    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1)
     const { focus, entries } = fitted
     const keys = new Map<MessageID, string>()
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
@@ -372,8 +391,36 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         ...(motion && arriving.length > 0 ? { arriving } : {}),
       },
       actions,
+      look,
     )
-    return ui.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [content])
+    return { content, used: stripHeight(entries, look) }
+  }
+
+  /** What the slot at `at` shows; nothing, so it takes no room, when the strip goes in the other one. */
+  function render(at: Place, view: View, sessionId: unknown): UiNode | null {
+    if (place() !== at) return null
+    visible = false
+    if (last !== at) {
+      // The squares under the pointer went with the other slot: their leave may never come.
+      last = at
+      hovering = false
+      previewID = pinned = undefined
+    }
+    // Setting off, no routed session or another one, list not complete, fewer than two.
+    if (!readSettings(store).strip) return null
+    const shown = shownSession()
+    if (!shown || sessionId !== shown.id || !lookup || lookup.model.count < 2) return null
+    const model = lookup.model
+    // Reduced motion, from the system, the app or a flag: no entrance and nothing slides.
+    const motion = view?.reducedMotion !== true
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${motion}:${shown.key}`, () => {
+      if (at === "edge") return ui.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content])
+      const { content, used } = draw(shown, model, insideRoom(room).tall, motion, INSIDE)
+      // Out of the flow and only as big as its squares: it moves nothing and leaves the text its clicks.
+      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used) } }, [content])])
+    })
+    visible = node !== null && node !== undefined
+    return node
   }
 
   ctx.AddSlot({
@@ -383,25 +430,29 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       guard(
         "rail.render",
         () => {
-          visible = false
-          // Nothing, so the column takes no room: setting off, no routed session or another one, list not complete, fewer than two.
-          if (!readSettings(store).strip) return null
-          const shown = shownSession()
-          if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null
-          const model = lookup.model
-          const height = typeof props.height === "number" && Number.isFinite(props.height) ? props.height : 0
-          const slots = slotsFor(height, PITCH)
-          // Reduced motion, from the system, the app or a flag: no entrance and nothing slides.
-          const motion = view?.reducedMotion !== true
-          const node = view.Memo("strip", `${redraw.Version()}:${height}:${motion}:${shown.key}`, () => draw(shown, model, slots, height, motion))
-          visible = node !== null && node !== undefined
-          return node
+          const height = typeof props?.height === "number" && Number.isFinite(props.height) ? props.height : 0
+          if (height !== room) {
+            room = height
+            // The slot in the conversation places itself by this height: it draws again after this render.
+            if (hangs) deps.delay(0, fire)
+          }
+          return render("edge", view, props?.sessionId)
         },
         null,
       ),
   })
+  if (supportsInside(ctx.contract))
+    guard(
+      "rail.inside",
+      () => {
+        ctx.AddSlot({ id: "inside", at: "composer.before", render: (view, props) => guard("rail.render", () => render("conversation", view, props?.sessionId), null) })
+        hangs = true
+      },
+      undefined,
+    )
 
   return {
+    place,
     back,
     focus() {
       const shown = shownSession()
