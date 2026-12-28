@@ -1559,14 +1559,15 @@ var INSIDE_LEFT = -11;
 var HEADER = 48;
 var COMPOSER = 117;
 var COMPOSER_TALLEST = 252;
-var QUESTION = 340;
-function insideRoom(room, asking = false) {
-  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (asking ? QUESTION : COMPOSER_TALLEST)) };
+var CARD = 340;
+var PANE = 288;
+function insideRoom(room, waiting) {
+  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (waiting ? CARD : COMPOSER_TALLEST)) };
 }
-function lift(room, used, asking = false) {
-  if (asking) return 0;
-  const { calm, tall } = insideRoom(room);
-  return Math.max(0, Math.min((calm - used) / 2, tall - used));
+function lift(room, used, waiting) {
+  if (waiting === "question") return 0;
+  const { calm, tall } = insideRoom(room, waiting);
+  return Math.max(0, Math.min((calm - used) / 2, tall - used, calm - PANE - used));
 }
 
 // src/app/rail.ts
@@ -1610,6 +1611,7 @@ function addRail(ctx, deps) {
   let hangs = false;
   let room = 0;
   let last;
+  let moves = 0;
   const stacks = /* @__PURE__ */ new Map();
   let known;
   let arriving = [];
@@ -1809,7 +1811,10 @@ function addRail(ctx, deps) {
     key: (name) => guard("rail.key", () => key(name), void 0)
   };
   const place = () => hangs && room > 0 && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "conversation" : "edge";
-  const asking = () => guard("rail.asking", () => ctx.GetService("Sessions").Routed()?.status === "waiting-question", false);
+  const waiting = () => {
+    const status = guard("rail.waiting", () => ctx.GetService("Sessions").Routed()?.status, void 0);
+    return status === "waiting-question" ? "question" : status === "waiting-permission" ? "permission" : void 0;
+  };
   function draw(shown, model, height, motion, look) {
     const slots = slotsFor(height, look.square + SPACE);
     const book = marks.of(shown.key);
@@ -1860,6 +1865,7 @@ function addRail(ctx, deps) {
     visible = false;
     if (last !== at) {
       last = at;
+      moves++;
       hovering = false;
       previewID = pinned = void 0;
     }
@@ -1868,11 +1874,11 @@ function addRail(ctx, deps) {
     if (!shown || sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
     const model = lookup.model;
     const motion = view?.reducedMotion !== true;
-    const waiting = at === "conversation" && asking();
-    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${waiting}:${motion}:${shown.key}`, () => {
+    const card = at === "conversation" ? waiting() : void 0;
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${card}:${moves}:${motion}:${shown.key}`, () => {
       if (at === "edge") return ui2.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content]);
-      const { content, used } = draw(shown, model, insideRoom(room, waiting).tall, motion, INSIDE);
-      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, waiting) } }, [content])]);
+      const { content, used } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE);
+      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, card) } }, [content])]);
     });
     visible = node !== null && node !== void 0;
     return node;

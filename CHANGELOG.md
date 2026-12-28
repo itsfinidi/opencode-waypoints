@@ -4,8 +4,9 @@
 
 - In OpenCode Desktop, the strip is now right beside the conversation's text, on
   its left, instead of at the window's right edge. It stays there when the side
-  panel opens, and it moves up when the box where you type grows. While the
-  agent waits for your answer to a question, it sits right above the question.
+  panel opens, and it moves up when the box where you type grows or a terminal
+  opens at the bottom. While the agent waits for your answer to a question, it
+  sits right above the question.
 - The squares are a little smaller there (16 points), so they fit in the margin
   beside the text. The preview cards and the hover texts open to the right.
 - The strip keeps its own column at the window's right edge in a narrow window,

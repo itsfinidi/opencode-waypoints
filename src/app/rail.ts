@@ -15,7 +15,7 @@ import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "../guard"
 import { createJumper } from "./jump"
 import type { MarkStore } from "./marks"
-import { INSIDE_LEFT, insideRoom, lift, supportsInside } from "./place"
+import { INSIDE_LEFT, insideRoom, lift, supportsInside, type Waiting } from "./place"
 import { readSettings, settingsValue } from "./settings"
 import type { Replies } from "./replies"
 import type { Reuse } from "./reuse"
@@ -107,6 +107,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let room = 0
   /** Where the strip was drawn last. */
   let last: Place | undefined
+  /** How many times it changed place: a drawing from before a change is never shown again. */
+  let moves = 0
   const stacks = new Map<string, readonly ReadingPoint[]>()
   /** The numbered messages of the last complete list, to tell which messages a new list brings. */
   let known: { sessionID: string; ids: ReadonlySet<MessageID> } | undefined
@@ -348,9 +350,14 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const place = (): Place =>
     hangs && room > 0 && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "conversation" : "edge"
 
-  /** The agent waits for an answer: its question takes the composer's place, much higher. A permission's card is as low as the composer. Read inside a render, it draws again when it changes. */
-  const asking = (): boolean =>
-    guard("rail.asking", () => ctx.GetService("Sessions").Routed()?.status === "waiting-question", false)
+  /**
+   * What the agent waits for: its card takes the composer's place and can be much higher. Read inside
+   * a render, it draws again when it changes.
+   */
+  const waiting = (): Waiting => {
+    const status = guard("rail.waiting", () => ctx.GetService("Sessions").Routed()?.status, undefined)
+    return status === "waiting-question" ? "question" : status === "waiting-permission" ? "permission" : undefined
+  }
 
   /** The strip's nodes for a column `height` points high, and how much of it they take. */
   function draw(shown: Routed & { key: string }, model: Model, height: number, motion: boolean, look: Look) {
@@ -407,6 +414,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     if (last !== at) {
       // The squares under the pointer went with the other slot: their leave may never come.
       last = at
+      moves++
       hovering = false
       previewID = pinned = undefined
     }
@@ -417,12 +425,12 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const model = lookup.model
     // Reduced motion, from the system, the app or a flag: no entrance and nothing slides.
     const motion = view?.reducedMotion !== true
-    const waiting = at === "conversation" && asking()
-    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${waiting}:${motion}:${shown.key}`, () => {
+    const card = at === "conversation" ? waiting() : undefined
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${card}:${moves}:${motion}:${shown.key}`, () => {
       if (at === "edge") return ui.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content])
-      const { content, used } = draw(shown, model, insideRoom(room, waiting).tall, motion, INSIDE)
+      const { content, used } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE)
       // Out of the flow and only as big as its squares: it moves nothing and leaves the text its clicks.
-      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, waiting) } }, [content])])
+      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, card) } }, [content])])
     })
     visible = node !== null && node !== undefined
     return node

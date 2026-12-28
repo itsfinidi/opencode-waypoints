@@ -491,11 +491,11 @@ test("composer.before is there since contract 1.22", () => {
 
 test("the strip is centred beside the conversation, and lower when a long draft would push it under the header", () => {
   expect(insideRoom(823)).toEqual({ calm: 658, tall: 523 })
-  // Centred: as much above as below while the composer has one line.
-  expect(lift(823, 230)).toBe(214)
-  // In a low window the room left by the tallest composer decides.
-  expect(insideRoom(500)).toEqual({ calm: 335, tall: 200 })
-  expect(lift(500, 190)).toBe(10)
+  // Centred in a high window: as much above as below while the composer has one line.
+  expect(lift(1000, 216)).toBe(309.5)
+  // Lower in this one, which leaves the pane at the bottom (288) its room.
+  expect(lift(823, 216)).toBe(154)
+  expect(lift(500, 190)).toBe(0)
   expect(lift(500, 260)).toBe(0)
   expect(insideRoom(100)).toEqual({ calm: 0, tall: 0 })
 })
@@ -611,22 +611,23 @@ test("the diagnostics say where the strip is", async () => {
 })
 
 test("while the agent waits for an answer the strip is right above its card, and shorter in a low window", async () => {
-  expect(insideRoom(823, true)).toEqual({ calm: 658, tall: 435 })
+  expect(insideRoom(823, "question")).toEqual({ calm: 658, tall: 435 })
+  expect(lift(823, 216, "question")).toBe(0)
+  expect(lift(823, 216, "permission")).toBe(lift(823, 216))
   const fake = await wide(30)
   fake.read(msgID(15))
-  const low = { ...PROPS, height: 523 }
-  const rail = async () => byKey((await both(fake, low)).inside!, "rail")!
-  const squares = shownKeys(await rail()).length
-  expect((await rail()).props.pin.bottom).toBeGreaterThan(0)
-  fake.route({ ...session(SESSION), status: "waiting-question" } as ReturnType<typeof session>)
-  await fake.clock.advance(1)
-  expect((await rail()).props.pin.bottom).toBe(0)
-  expect(shownKeys(await rail()).length).toBeLessThan(squares)
-  // A permission's card is no higher than the composer.
-  for (const status of ["waiting-permission", "busy"]) {
+  const look = async (status: string) => {
     fake.route({ ...session(SESSION), status } as ReturnType<typeof session>)
     await fake.clock.advance(1)
-    expect((await rail()).props.pin.bottom, status).toBeGreaterThan(0)
-    expect(shownKeys(await rail()).length, status).toBe(squares)
+    const rail = async (height: number) => byKey((await both(fake, { ...PROPS, height })).inside!, "rail")!
+    return { bottom: (await rail(823)).props.pin.bottom, squares: shownKeys(await rail(523)).length }
   }
+  const calm = await look("busy")
+  const question = await look("waiting-question")
+  const permission = await look("waiting-permission")
+  expect([calm.bottom, question.bottom, permission.bottom]).toEqual([154, 0, 154])
+  // The card of either can be high.
+  expect(question.squares).toBeLessThan(calm.squares)
+  expect(permission.squares).toBe(question.squares)
+  expect(await look("idle")).toEqual(calm)
 })

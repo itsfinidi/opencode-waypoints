@@ -92,13 +92,15 @@ function checkPlace(all, place) {
   expect(s.places.length === 1 && s.place === place, `the strip is in ${s.places.join(" and ")}, not in ${place}`)
   expect(s.column[2] === COLUMN[place], `column ${s.column[2]} pt wide`)
   for (const entry of s.squares) {
-    const [x, , w] = entry.glyphs ?? entry.rect
+    expect(entry.glyphs, `the number ${entry.number} gives no ink to measure`)
+    const [x, , w] = entry.glyphs
     expect(x >= entry.rect[0] && x + w <= entry.rect[0] + entry.rect[2], `the number ${entry.number} is wider than its square: ${entry.glyphs} in ${entry.rect}`)
   }
   const under = textsUnder(all, s)
   expect(!under.length, `the strip covers ${under.slice(0, 3).map((each) => `"${each.text.slice(0, 30)}" ${each.rect.map(Math.round)}`).join("; ")}`)
   const header = all.find((each) => each.key === "session-header")
-  if (place === "conversation" && header) expect(s.column[1] >= header.rect[1] + header.rect[3], `the strip starts at ${s.column[1]}, under the header (${header.rect.map(Math.round)})`)
+  expect(place !== "conversation" || header, "no session header to compare with")
+  if (place === "conversation") expect(s.column[1] >= header.rect[1] + header.rect[3], `the strip starts at ${s.column[1]}, under the header (${header.rect.map(Math.round)})`)
   return s
 }
 const escape = (c) => c.app.ins.key("Escape")
@@ -677,7 +679,7 @@ export const STEPS = [
     id: "L1",
     title: "the text beside the strip still takes the pointer",
     run: async (c) => {
-      if (home(c) !== "conversation") return pass("the strip is at the window's edge in this OpenCode: no text beside it")
+      if (home(c) !== "conversation") return skip("the strip is at the window's edge in this OpenCode: no text beside it")
       const all = await elements(c)
       const s = readStrip(all)
       const beside = all.find((each) => /^Line \d+ of a long reply\.$/.test(each.text ?? "") && s.squares.some((entry) => overlap([entry.rect[0], entry.rect[1], 100, entry.rect[3]], each.rect)))
@@ -700,27 +702,31 @@ export const STEPS = [
     run: async (c) => {
       await open(c, c.sessions.long)
       const notes = []
-      const look = async (name) => {
+      const top = async () => (await elements(c)).find((each) => each.key === "composer").rect[1]
+      const empty = await top()
+      const look = async (name, there) => {
         await sleep(800)
-        const s = checkPlace(await elements(c), home(c))
+        const all = await elements(c)
+        expect(await there(all), `${name}: not on screen`)
+        const s = checkPlace(all, home(c))
         await shot(c, `l2-${name}`)
         notes.push(`${name}: ${s.squares.length} squares at y ${Math.round(s.column[1])}`)
       }
       await c.helper.order("above", { on: true })
       try {
-        await look("another-plugin")
+        await look("another-plugin", (all) => home(c) === "edge" || all.some((each) => each.text === "Another plugin"))
       } finally {
         await c.helper.order("above", { on: false })
       }
       await c.helper.order("focusComposer")
       for (let i = 0; i < 16; i++) await c.tool("input.py", "key", "ffe1", "ff0d")
       try {
-        await look("long-draft")
+        await look("long-draft", async () => (await top()) < empty - 100)
       } finally {
         await c.tool("input.py", "key", "ffe3", "61")
         await c.tool("input.py", "key", "ffff")
       }
-      await look("empty-again")
+      await look("empty-again", async () => Math.abs((await top()) - empty) < 1)
       return pass(notes.join("; "))
     },
   },
@@ -798,7 +804,12 @@ export const STEPS = [
         for (const panel of [false, true]) {
           if (panel) await c.app.ins.action("side-toggle", "click")
           await sleep(1500)
-          const s = checkPlace(await elements(c), home(c))
+          const all = await elements(c)
+          const open = all.some((each) => each.key === "side-panel" && each.opacity > 0.5 && each.rect[2] > 100)
+          expect(open === panel, `the side panel is ${open ? "open" : "closed"}`)
+          const conversation = all.find((each) => each.key === `scroll-${c.sessions.long}`)?.rect
+          expect(conversation?.[0] > 150, `no tabs on the left: the conversation starts at ${conversation?.[0]}`)
+          const s = checkPlace(all, home(c))
           await shot(c, `l5-tabs${panel ? "-panel" : ""}`)
           seen.push(`${panel ? "with" : "without"} the panel at x ${Math.round(s.column[0])}`)
           if (panel) await c.app.ins.action("side-toggle", "click")
@@ -807,6 +818,36 @@ export const STEPS = [
         await c.app.launch()
       }
       return pass(seen.join("; "))
+    },
+  },
+  {
+    id: "L6",
+    title: "a terminal in the pane at the bottom: the strip goes up with the conversation, not over the header",
+    run: async (c) => {
+      const place = async (where) => {
+        expect(await openSettings(c), "Settings did not open")
+        await c.app.ins.action("settings-nav-general", "click")
+        await until(async () => (await elements(c)).find((each) => each.key === `placement-${where}`), 5000)
+        await c.app.ins.action(`placement-${where}`, "click")
+        await sleep(500)
+        await escape(c)
+        await sleep(1000)
+      }
+      await open(c, c.sessions.long)
+      await place("bottom")
+      try {
+        await c.helper.order("command", { id: "terminal.toggle" })
+        const pane = await until(async () => (await elements(c)).find((each) => each.key === "bottom-dock" && each.rect[3] > 100), 10_000)
+        expect(pane, "no pane at the bottom")
+        await sleep(1500)
+        const all = await elements(c)
+        await shot(c, "l6-terminal")
+        const s = checkPlace(all, home(c))
+        return pass(`pane from ${Math.round(all.find((each) => each.key === "bottom-dock").rect[1])}; strip y ${Math.round(s.column[1])}–${Math.round(s.column[1] + s.column[3])}, ${s.squares.length} squares`)
+      } finally {
+        await c.helper.order("command", { id: "terminal.toggle" })
+        await place("side")
+      }
     },
   },
   {

@@ -21,25 +21,29 @@ export const INSIDE_LEFT = -11
 const HEADER = 48
 const COMPOSER = 117
 const COMPOSER_TALLEST = 252
-// The agent's question takes the composer's place and has no top height. This is a
-// question with four options of two lines each and the box to answer; each further one adds 53.
-const QUESTION = 340
+// The agent's question or permission takes the composer's place, and can be higher than any draft.
+// This is a question with four options of two lines each and the box to answer (each further one
+// adds 53); a permission with a long list of what it is for is about as high.
+const CARD = 340
+// The pane under the conversation (a terminal placed at the bottom), as high as the app opens it. It
+// takes its height from the conversation, and no plugin is told: the strip always leaves it room.
+const PANE = 288
 
-/**
- * The height beside the conversation with an empty composer, and with the tallest one; while the
- * agent waits for an answer (`asking`), with a question over it.
- */
-export function insideRoom(room: number, asking = false): { calm: number; tall: number } {
-  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (asking ? QUESTION : COMPOSER_TALLEST)) }
+/** What the agent waits for, if anything. */
+export type Waiting = "question" | "permission" | undefined
+
+/** The height beside the conversation with an empty composer, and with the tallest one or, while the agent waits, its card. */
+export function insideRoom(room: number, waiting?: Waiting): { calm: number; tall: number } {
+  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (waiting ? CARD : COMPOSER_TALLEST)) }
 }
 
 /**
  * How far above the composer a strip `used` points high starts. In the middle of the conversation,
- * or lower where a long draft would otherwise push it under the header: the strip goes up with the
- * composer. Right above it while the agent waits for an answer, so that a tall question leaves it on screen.
+ * or lower where a long draft, the agent's card or the pane at the bottom would otherwise push it
+ * under the header: the strip goes up with them. Right above a question, which may have any number of options.
  */
-export function lift(room: number, used: number, asking = false): number {
-  if (asking) return 0
-  const { calm, tall } = insideRoom(room)
-  return Math.max(0, Math.min((calm - used) / 2, tall - used))
+export function lift(room: number, used: number, waiting?: Waiting): number {
+  if (waiting === "question") return 0
+  const { calm, tall } = insideRoom(room, waiting)
+  return Math.max(0, Math.min((calm - used) / 2, tall - used, calm - PANE - used))
 }

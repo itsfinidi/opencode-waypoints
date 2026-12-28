@@ -76,12 +76,12 @@ const CLOCK = 10 * 60 + 42
  * The monitors, in pixels at scale 2. The heroes' window is 1400×868 points. The feature pictures
  * come from windows as wide, with the side panel open (`beside`) so that the conversation has the
  * 600 points of the frame: a window that narrow would use the app's narrow layout, where the strip
- * goes to the window's edge. jump.png needs a short window (676 points): the strip is centred beside
+ * goes to the window's edge. jump.png needs a short window (600 points): the strip is low beside
  * the conversation and the jumped-to message sits at its very top, and both must fit one frame. The
  * other scenes take a taller one (800 points), which leaves the frame room to move between lines.
  */
 const DESK = { size: "2800x1800", scale: 2 }
-const SHORT = { size: "2800x1416", scale: 2, name: "short" }
+const SHORT = { size: "2800x1264", scale: 2, name: "short" }
 const TALL = { size: "2800x1664", scale: 2, name: "tall" }
 /** Room above a question's bubble at the frame's top edge, in points. */
 const ROOM = 16
@@ -672,15 +672,19 @@ async function days(c, language, sessions, dir, files) {
   const day = s.entries.find((entry) => entry.kind === "day")
   if (!day || !s.entries.some((entry) => entry.kind === "compaction")) throw new Error(`no day line or no compaction line: ${describe(s)}`)
   const numbers = c.numbering(await c.api.messages(sid))
-  const positions = [null, ...numbers.users.map((_, index) => index).reverse()]
+  const starts = [null, ...numbers.users.map((_, index) => index).reverse()]
+  // Then from the end again, moved a few points at a time: the text is right beside the strip, so
+  // the help fits only between two lines of it.
+  const positions = [...starts.map((index) => ({ index })), ...Array.from({ length: 12 }, (_, step) => ({ index: numbers.users.length - 1, moved: (step + 1) * 14 }))]
   let best
-  for (const index of positions) {
+  for (const { index, moved } of positions) {
     if (index !== null) {
       await c.helper.order("scroll", { sessionId: sid, messageId: numbers.users[index] })
       await settled(c, sid)
       await sleep(1000)
     }
-    const where = index === null ? "the end" : `question ${index + 1} at the top`
+    if (moved) await pan(c, sid, moved, numbers.users[index])
+    const where = index === null ? "the end" : `question ${index + 1} at the top${moved ? `, moved ${moved} points` : ""}`
     const shown = await showHelp(c, day)
     if (!shown) {
       console.log(`days: ${where}: the help did not show`)
