@@ -202,7 +202,7 @@ As marcas são guardadas por sessão e acompanham a mensagem, não o número del
 
 O menu de um quadrado e o das suas mensagens na conversa têm também **Usar de novo**. Põe o texto dessa mensagem na caixa onde escreve, onde está o cursor, e leva o teclado para lá, para que o possa alterar antes de o enviar. Se o que já tinha escrito não terminar num espaço ou numa mudança de linha, o texto entra numa linha nova. O Waypoints nunca envia nada e nunca substitui nem apaga o que já tinha escrito. Os anexos não são copiados; numa mensagem que os tinha, a opção diz **Usar de novo (sem anexos)**. Num comando, recebe o que escreveu. Se a mensagem não puder ser lida, um aviso breve di-lo.
 
-Só funciona na sessão que está a ver: no menu de um quadrado, a opção fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo: o menu dela na conversa não tem essa opção e, no menu do seu quadrado, a opção fica desativada. Com as Configurações abertas, a opção no menu de um quadrado não faz nada; feche-as primeiro.
+Só funciona na sessão que está a ver: no menu de um quadrado, a opção fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo: o menu dela na conversa não tem essa opção e, no menu do seu quadrado, a opção fica desativada. Com as Configurações abertas, a faixa ao lado da conversa não é mostrada; onde a faixa está na margem da janela, a opção no menu de um quadrado não faz nada até fechar as Configurações.
 
 #### Compactação
 

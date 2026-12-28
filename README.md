@@ -202,7 +202,7 @@ Marks are kept for each session and follow the message, not its number. OpenCode
 
 The menu of a square and the menu of your messages in the conversation also have **Use again**. It puts the text of that message in the box where you type, where the cursor is, and moves the keyboard there, so you can change it before you send it. If what you had written does not end in a space or a line break, a line break goes before the text. Waypoints never sends anything and never replaces or deletes what you had written. Attachments are not copied; for a message that had some, the row reads **Use again (without attachments)**. For a command, you get what you typed. If the message cannot be read, a short notice says so.
 
-It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used. A message with only attachments has no text to use again: its menu in the conversation has no such row, and in the menu of its square the row is greyed out. With Settings open, the row in the menu of a square does nothing; close Settings first.
+It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used. A message with only attachments has no text to use again: its menu in the conversation has no such row, and in the menu of its square the row is greyed out. With Settings open, the strip beside the conversation is not shown; where the strip is at the window's edge, the row in the menu of a square does nothing until you close Settings.
 
 #### Compaction
 

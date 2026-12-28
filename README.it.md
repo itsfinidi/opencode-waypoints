@@ -202,7 +202,7 @@ I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il 
 
 Il menu di un quadrato e quello dei tuoi messaggi nella conversazione hanno anche **Usa di nuovo**. Mette il testo di quel messaggio nella casella in cui scrivi, nel punto del cursore, e ci sposta il focus della tastiera, così puoi modificarlo prima di inviarlo. Se quello che avevi scritto non finisce con uno spazio o un a capo, prima del testo viene aggiunto un a capo. Waypoints non invia mai nulla e non sostituisce né cancella mai quello che avevi scritto. Gli allegati non vengono copiati; per un messaggio che ne aveva, la voce diventa **Usa di nuovo (senza allegati)**. Per un comando ottieni quello che avevi digitato. Se il messaggio non si può leggere, un breve avviso lo segnala.
 
-Funziona solo nella sessione che stai guardando: nel menu di un quadrato la voce è disattivata quando non si può usare. Un messaggio con soli allegati non ha testo da usare di nuovo: nel suo menu nella conversazione la voce non c’è, e nel menu del suo quadrato è disattivata. Con le impostazioni aperte, la voce nel menu di un quadrato non fa nulla; chiudi prima le impostazioni.
+Funziona solo nella sessione che stai guardando: nel menu di un quadrato la voce è disattivata quando non si può usare. Un messaggio con soli allegati non ha testo da usare di nuovo: nel suo menu nella conversazione la voce non c’è, e nel menu del suo quadrato è disattivata. Con le impostazioni aperte, la striscia accanto alla conversazione non viene mostrata; dove la striscia è sul bordo della finestra, la voce nel menu di un quadrato non fa nulla finché non chiudi le impostazioni.
 
 #### Compattazione
 

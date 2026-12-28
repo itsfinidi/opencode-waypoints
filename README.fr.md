@@ -202,7 +202,7 @@ Les marques sont conservées par session et suivent le message, pas son numéro.
 
 Le menu d’un carré et celui de vos messages dans la conversation proposent aussi **Réutiliser**. Le texte de ce message est inséré à l’endroit du curseur dans la zone où vous écrivez, qui reçoit le focus : vous pouvez le modifier avant de l’envoyer. Si ce que vous aviez écrit ne se termine pas par une espace ou un saut de ligne, un saut de ligne est inséré avant le texte. Waypoints n’envoie jamais rien et ne remplace ni n’efface jamais ce que vous aviez écrit. Les pièces jointes ne sont pas copiées ; pour un message qui en avait, l’option devient **Réutiliser (sans pièces jointes)**. Pour une commande, vous retrouvez ce que vous aviez tapé. Si le message ne peut pas être lu, un bref avis le signale.
 
-Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, l’option est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser : son menu dans la conversation n’a pas cette option, et dans le menu de son carré elle est grisée. Quand les paramètres sont ouverts, l’option du menu d’un carré ne fait rien ; fermez d’abord les paramètres.
+Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, l’option est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser : son menu dans la conversation n’a pas cette option, et dans le menu de son carré elle est grisée. Quand les paramètres sont ouverts, la bande à côté de la conversation n’est pas affichée ; là où la bande est sur le bord de la fenêtre, l’option du menu d’un carré ne fait rien tant que les paramètres sont ouverts.
 
 #### Compactage
 

@@ -1453,13 +1453,17 @@ export const STEPS = [
       let offered
       let inside
       try {
-        offered = await squareMenu(2)
+        if (home(c) === "conversation") {
+          // The conversation is not drawn under Settings, nor the strip with it: there is no menu to open.
+          await sleep(800)
+          expect(!(await strip(c)).drawn, "the strip is still drawn with Settings open")
+        } else offered = await squareMenu(2)
         await shot(c, "u2-square-menu-settings")
         if (offered && !offered.disabled) {
           await c.app.ins.action("popup-item-reuse", "click")
           await sleep(2500)
           inside = await composer(c)
-        } else await escape(c)
+        } else if (offered) await escape(c)
         await sleep(400)
       } finally {
         if ((await elements(c)).some((each) => each.key === "settings-page")) await escape(c)
@@ -1469,8 +1473,9 @@ export const STEPS = [
       const problems = await c.helper.order("console", { plugin: "opencode-waypoints" })
       const noisy = problems.filter((line) => line.level !== "log" && line.level !== "info" && line.level !== "debug")
       const probed = (p) => `same task ${visible(p.same)}, a frame later ${visible(p.frame)}`
-      const settingsNote = `in Settings (composer active ${inSettings.active}, routed ${inSettings.routed === id ? "this session" : inSettings.routed}) the row is "${offered?.label}" ${offered?.disabled ? "disabled" : "enabled"}${inside ? `; picked, the composer reads ${visible(inside.text)}` : ""}; after Settings closed it reads ${visible(closed.text)}; InsertText then Text(): conversation ${probed(c.u2.probe)}, Settings ${probed(c.u2.settingsProbe)}`
-      expect(offered?.label === "Use again", `no Use again row in Settings: ${JSON.stringify(offered)}`)
+      const settingsNote = `in Settings (composer active ${inSettings.active}, routed ${inSettings.routed === id ? "this session" : inSettings.routed}) ${offered ? `the row is "${offered.label}" ${offered.disabled ? "disabled" : "enabled"}` : "there is no strip"}${inside ? `; picked, the composer reads ${visible(inside.text)}` : ""}; after Settings closed it reads ${visible(closed.text)}; InsertText then Text(): conversation ${probed(c.u2.probe)}, Settings ${probed(c.u2.settingsProbe)}`
+      expect(home(c) === "conversation" || offered?.label === "Use again", `no Use again row in Settings: ${JSON.stringify(offered)}`)
+      expect((await until(async () => (await strip(c)).drawn, 5000)) === true, "the strip did not come back after Settings")
       expect(closed.text === "" && (!inside || inside.text === ""), `something was inserted from Settings: ${settingsNote}`)
       expect(!noisy.length, `console: ${noisy.map((line) => `${line.level}: ${line.message}`).join(" | ")}`)
       return pass(`square 1 "${noteRow.label}"; square 2 "${row.label}" turned the draft into ${visible(after.text)} (focused: ${after.focused}); ${count} messages before and after; ${settingsNote}`)
