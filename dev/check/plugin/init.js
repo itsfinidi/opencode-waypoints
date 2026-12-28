@@ -127,6 +127,16 @@ module.exports = plugin.defineWindow((ctx) => {
     log("error", { where: "slots", error: describe(e) })
   }
 
+  // Something of another plugin's right above the composer, where Waypoints hangs its strip (contract 1.22).
+  let above = false
+  const aboveChanged = ctx.CreateSignal()
+  try {
+    const ui = require("@opencode/ui")
+    ctx.AddSlot({ id: "above", at: "composer.before", render: () => (aboveChanged.Version(), above ? ui.row({ key: "check-above", w: "full", h: 30, fill: "surface-1" }, [ui.text("Another plugin", { size: 12 })]) : null) })
+  } catch (e) {
+    log("above", { error: describe(e) })
+  }
+
   // Frame pacing: how long each frame took while `seconds` pass (task.wait() resolves on the next frame).
   async function frames(seconds) {
     const gaps = []
@@ -226,6 +236,11 @@ module.exports = plugin.defineWindow((ctx) => {
       const end = Date.now() + 2000
       while (Composer.Text() !== text && Date.now() < end) await task.wait()
       return Composer.Text()
+    },
+    above: (arg) => {
+      above = !!arg.on
+      aboveChanged.Fire()
+      return above
     },
     focusComposer: () => S("Composer").Focus(),
     settings: () => Layout.OpenSettings(),

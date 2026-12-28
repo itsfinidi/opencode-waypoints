@@ -609,3 +609,24 @@ test("the diagnostics say where the strip is", async () => {
   fake.resize("narrow")
   expect(await report(fake)).toContain("rail (edge)")
 })
+
+test("while the agent waits for an answer the strip is right above its card, and shorter in a low window", async () => {
+  expect(insideRoom(823, true)).toEqual({ calm: 658, tall: 435 })
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const low = { ...PROPS, height: 523 }
+  const rail = async () => byKey((await both(fake, low)).inside!, "rail")!
+  const squares = shownKeys(await rail()).length
+  expect((await rail()).props.pin.bottom).toBeGreaterThan(0)
+  fake.route({ ...session(SESSION), status: "waiting-question" } as ReturnType<typeof session>)
+  await fake.clock.advance(1)
+  expect((await rail()).props.pin.bottom).toBe(0)
+  expect(shownKeys(await rail()).length).toBeLessThan(squares)
+  // A permission's card is no higher than the composer.
+  for (const status of ["waiting-permission", "busy"]) {
+    fake.route({ ...session(SESSION), status } as ReturnType<typeof session>)
+    await fake.clock.advance(1)
+    expect((await rail()).props.pin.bottom, status).toBeGreaterThan(0)
+    expect(shownKeys(await rail()).length, status).toBe(squares)
+  }
+})

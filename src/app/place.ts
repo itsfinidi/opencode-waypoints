@@ -21,17 +21,25 @@ export const INSIDE_LEFT = -10
 const HEADER = 48
 const COMPOSER = 117
 const COMPOSER_TALLEST = 252
+// The agent's question takes the composer's place and has no top height. This is a
+// question with four options of two lines each and the box to answer; each further one adds 53.
+const QUESTION = 340
 
-/** The height beside the conversation with an empty composer, and with the tallest one. */
-export function insideRoom(room: number): { calm: number; tall: number } {
-  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - COMPOSER_TALLEST) }
+/**
+ * The height beside the conversation with an empty composer, and with the tallest one; while the
+ * agent waits for an answer (`asking`), with a question over it.
+ */
+export function insideRoom(room: number, asking = false): { calm: number; tall: number } {
+  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (asking ? QUESTION : COMPOSER_TALLEST)) }
 }
 
 /**
  * How far above the composer a strip `used` points high starts. In the middle of the conversation,
- * or lower where a long draft would otherwise push it under the header: the strip goes up with the composer.
+ * or lower where a long draft would otherwise push it under the header: the strip goes up with the
+ * composer. Right above it while the agent waits for an answer, so that a tall question leaves it on screen.
  */
-export function lift(room: number, used: number): number {
+export function lift(room: number, used: number, asking = false): number {
+  if (asking) return 0
   const { calm, tall } = insideRoom(room)
   return Math.max(0, Math.min((calm - used) / 2, tall - used))
 }

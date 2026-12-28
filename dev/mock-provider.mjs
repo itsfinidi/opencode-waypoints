@@ -35,6 +35,25 @@ function reply(body) {
   return summary(texts) ?? demoReply(last.trim()) ?? (/\blong\b/i.test(last) ? LONG : "ok")
 }
 
+/** "ask me" in the last question: the app's own `question` tool, which waits for an answer over the composer ("ask me 9": with nine options). "ask permission": an `.env` file, which the app asks about. */
+function askCall(body) {
+  const messages = body.messages ?? []
+  const asked = messages.findLastIndex((item) => item.role === "user")
+  const last = text(messages[asked])
+  if (messages.slice(asked).some((item) => item.role === "tool")) return undefined
+  const tool = (name) => (body.tools ?? []).find((each) => each.function?.name === name)?.function
+  const call = (name, args) => ({ index: 0, id: "call_mock_ask", type: "function", function: { name, arguments: JSON.stringify(args) } })
+  if (/\bask me\b/.test(last) && tool("question")) {
+    const options = Number(/\bask me (\d+)/.exec(last)?.[1] ?? 2)
+    return call("question", { questions: [{ question: "Which sample?", header: "Sample", options: Array.from({ length: options }, (_, i) => ({ label: `Sample ${i + 1}`, description: "One of the samples to choose from" })) }] })
+  }
+  if (/\bask permission\b/.test(last) && tool("read")) {
+    const path = Object.keys(tool("read").parameters?.properties ?? {}).find((name) => /path/i.test(name)) ?? "path"
+    return call("read", { [path]: "sample.env" })
+  }
+  return undefined
+}
+
 /**
  * "two steps" in the last question: the first answer reads a file with the app's own `read` tool,
  * so the reply has two messages. Only when the request offers the tool and it has not run yet.
@@ -111,7 +130,7 @@ export function start(port, options = {}) {
       )
     }
     response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })
-    const call = toolCall(body)
+    const call = toolCall(body) ?? askCall(body)
     response.write(`data: ${JSON.stringify(chunk(model, { role: "assistant", content: call ? "First step." : text, ...(call ? { tool_calls: [call] } : {}) }, null))}\n\n`)
     response.write(`data: ${JSON.stringify({ ...chunk(model, {}, call ? "tool_calls" : "stop"), usage })}\n\n`)
     response.end("data: [DONE]\n\n")

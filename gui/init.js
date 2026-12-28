@@ -1559,10 +1559,12 @@ var INSIDE_LEFT = -10;
 var HEADER = 48;
 var COMPOSER = 117;
 var COMPOSER_TALLEST = 252;
-function insideRoom(room) {
-  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - COMPOSER_TALLEST) };
+var QUESTION = 340;
+function insideRoom(room, asking = false) {
+  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (asking ? QUESTION : COMPOSER_TALLEST)) };
 }
-function lift(room, used) {
+function lift(room, used, asking = false) {
+  if (asking) return 0;
   const { calm, tall } = insideRoom(room);
   return Math.max(0, Math.min((calm - used) / 2, tall - used));
 }
@@ -1807,6 +1809,7 @@ function addRail(ctx, deps) {
     key: (name) => guard("rail.key", () => key(name), void 0)
   };
   const place = () => hangs && room > 0 && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "conversation" : "edge";
+  const asking = () => guard("rail.asking", () => ctx.GetService("Sessions").Routed()?.status === "waiting-question", false);
   function draw(shown, model, height, motion, look) {
     const slots = slotsFor(height, look.square + SPACE);
     const book = marks.of(shown.key);
@@ -1865,10 +1868,11 @@ function addRail(ctx, deps) {
     if (!shown || sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
     const model = lookup.model;
     const motion = view?.reducedMotion !== true;
-    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${motion}:${shown.key}`, () => {
+    const waiting = at === "conversation" && asking();
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${waiting}:${motion}:${shown.key}`, () => {
       if (at === "edge") return ui2.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content]);
-      const { content, used } = draw(shown, model, insideRoom(room).tall, motion, INSIDE);
-      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used) } }, [content])]);
+      const { content, used } = draw(shown, model, insideRoom(room, waiting).tall, motion, INSIDE);
+      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, waiting) } }, [content])]);
     });
     visible = node !== null && node !== void 0;
     return node;

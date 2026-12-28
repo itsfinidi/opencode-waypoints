@@ -3,9 +3,10 @@
 // What a step asserts comes from the element tree (keys, rects, text, help, fill, selection,
 // focus), from the helper plugin (the routed session, the message being read, slot props,
 // console lines) or from the session's own server; shots are saved for what only eyes can judge.
-import { copyFileSync, mkdirSync } from "node:fs"
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { overlap, readFooters, readMenu, readStrip } from "./drive.mjs"
+import { startCompositor } from "../real/compositor.mjs"
+import { overlap, readFooters, readMenu, readStrip, textsUnder } from "./drive.mjs"
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const pass = (detail = "") => ({ status: "PASS", detail })
@@ -72,12 +73,33 @@ async function checkPreview(c, before, entry, question, reply) {
     return headers(current).some((e) => e.text === `You · #${entry.number}`) ? current : null
   }, 3500, 100)
   expect(tree && headers(tree).length === 1, `expected one preview for #${entry.number}`)
-  expect(headers(tree)[0].rect[0] < entry.rect[0], "preview is not to the left of the square")
+  // It opens away from the edge the strip is next to.
+  const left = headers(tree)[0].rect[0] < entry.rect[0]
+  expect(left === (readStrip(tree).place === "edge"), `the preview is to the ${left ? "left" : "right"} of the square`)
   for (const text of [question, "Assistant", reply]) {
     expect(count(tree, text) === count(before, text) + 1, `preview #${entry.number} is missing ${text}`)
   }
   const current = square(readStrip(tree), entry.number)
   expect(current?.rect.every((v, i) => v === entry.rect[i]), "the square moved on hover")
+}
+/** Where the strip goes in a wide window: OpenCode Desktop has the slot beside the conversation since contract 1.22. */
+const home = (c) => (Number(c.setup.contract.split(".")[1]) >= 22 ? "conversation" : "edge")
+const COLUMN = { conversation: 18, edge: 34 }
+/** Drawn once, where it should be, with every square and number whole and nothing of the app's text under it. */
+function checkPlace(all, place) {
+  const s = readStrip(all)
+  expect(s.drawn, "the strip is not drawn")
+  expect(s.places.length === 1 && s.place === place, `the strip is in ${s.places.join(" and ")}, not in ${place}`)
+  expect(s.column[2] === COLUMN[place], `column ${s.column[2]} pt wide`)
+  for (const entry of s.squares) {
+    const [x, , w] = entry.glyphs ?? entry.rect
+    expect(x >= entry.rect[0] && x + w <= entry.rect[0] + entry.rect[2], `the number ${entry.number} is wider than its square: ${entry.glyphs} in ${entry.rect}`)
+  }
+  const under = textsUnder(all, s)
+  expect(!under.length, `the strip covers ${under.slice(0, 3).map((each) => `"${each.text.slice(0, 30)}" ${each.rect.map(Math.round)}`).join("; ")}`)
+  const header = all.find((each) => each.key === "session-header")
+  if (place === "conversation" && header) expect(s.column[1] >= header.rect[1] + header.rect[3], `the strip starts at ${s.column[1]}, under the header (${header.rect.map(Math.round)})`)
+  return s
 }
 const escape = (c) => c.app.ins.key("Escape")
 /**
@@ -361,14 +383,14 @@ export const STEPS = [
       expect(sorted.length === 230 && sorted.every((n, i) => n === i + 1), `squares and gaps do not cover 1–230 once each: ${describeStrip(settled)}`)
       const slots = settled.entries.filter((entry) => ["square", "gap", "pending"].includes(entry.kind)).length
       expect(slots >= 5 && slots <= 9, `${slots} slots`)
-      expect(settled.column[2] === 34, `column ${settled.column[2]} pt wide`)
+      checkPlace(await elements(c), home(c))
       const selected = settled.squares.find((entry) => entry.selected)
       const read = await reading(c, sid)
       expect(selected.number === read, `selected square ${selected.number}, the app reads ${read}`)
       expect(square(settled, 1), "square 1 is not shown")
       await shot(c, "r1-long-light")
       c.r1 = { selected: selected.number }
-      return pass(`${describeStrip(settled)} · ${slots} slots · column ${settled.column[2]} pt · selected ${selected.number} = message the app reads`)
+      return pass(`${describeStrip(settled)} · ${slots} slots · in the ${settled.place}, column ${settled.column[2]} pt · selected ${selected.number} = message the app reads`)
     },
   },
   {
@@ -629,11 +651,11 @@ export const STEPS = [
       await sleep(1500)
       let all = await elements(c)
       const panel = all.find((each) => each.key === "side-panel")
-      const s = readStrip(all)
+      const s = checkPlace(all, home(c))
       const conversation = all.find((each) => each.key === `scroll-${sid}`) ?? all.find((each) => (each.key ?? "").startsWith(`timeline-stage-${sid}`))
-      expect(s.drawn, "the strip is gone with the side panel open")
       expect(panel && panel.opacity > 0.5, `side panel not open (${panel?.rect}, opacity ${panel?.opacity})`)
-      const hits = [panel, conversation].filter((each) => each && overlap(s.column, each.rect)).map((each) => `${each.key} ${each.rect.map(Math.round)}`)
+      // At the window's edge it has a column of its own; in the conversation it stands beside its text.
+      const hits = [panel, s.place === "edge" && conversation].filter((each) => each && overlap(s.column, each.rect)).map((each) => `${each.key} ${each.rect.map(Math.round)}`)
       await shot(c, "r12-side-panel")
       await c.app.ins.action("side-toggle", "click")
       await sleep(1000)
@@ -649,6 +671,142 @@ export const STEPS = [
       return over.length
         ? fail(`${over.length} plugin elements over Settings (${over.slice(0, 3).map((each) => `${each.key} ${each.rect.map(Math.round)}`).join("; ")})`)
         : pass(`side panel ${panel.rect.map(Math.round)}, conversation ${conversation?.rect.map(Math.round)}, strip ${s.column.map(Math.round)}: no overlap; with Settings open the plugin draws ${mine.length ? `${mine.length} elements, none over it` : "nothing"}`)
+    },
+  },
+  {
+    id: "L1",
+    title: "the text beside the strip still takes the pointer",
+    run: async (c) => {
+      if (home(c) !== "conversation") return pass("the strip is at the window's edge in this OpenCode: no text beside it")
+      const all = await elements(c)
+      const s = readStrip(all)
+      const beside = all.find((each) => /^Line \d+ of a long reply\.$/.test(each.text ?? "") && s.squares.some((entry) => overlap([entry.rect[0], entry.rect[1], 100, entry.rect[3]], each.rect)))
+      expect(beside, "no line of a reply beside a square")
+      const gap = beside.rect[0] - (s.column[0] + s.column[2])
+      expect(gap >= 3 && gap <= 6, `${gap} pt between the strip and the text`)
+      const before = await reading(c, c.sessions.long)
+      await pointer(c, "rclick", [beside.rect[0], beside.rect[1], 4, beside.rect[3]])
+      const menu = await until(async () => readMenu(await elements(c)), 5000)
+      await escape(c)
+      await sleep(400)
+      expect(menu && markRows(menu).length, `a right click on "${beside.text}" gave ${menu ? "another menu" : "no menu"}`)
+      expect((await reading(c, c.sessions.long)) === before, "the click jumped")
+      return pass(`${gap} pt between them; a right click 2 pt into "${beside.text}" opened the message's own menu`)
+    },
+  },
+  {
+    id: "L2",
+    title: "a long draft, another plugin over the composer: the strip stays whole, beside the text",
+    run: async (c) => {
+      await open(c, c.sessions.long)
+      const notes = []
+      const look = async (name) => {
+        await sleep(800)
+        const s = checkPlace(await elements(c), home(c))
+        await shot(c, `l2-${name}`)
+        notes.push(`${name}: ${s.squares.length} squares at y ${Math.round(s.column[1])}`)
+      }
+      await c.helper.order("above", { on: true })
+      try {
+        await look("another-plugin")
+      } finally {
+        await c.helper.order("above", { on: false })
+      }
+      await c.helper.order("focusComposer")
+      for (let i = 0; i < 16; i++) await c.tool("input.py", "key", "ffe1", "ff0d")
+      try {
+        await look("long-draft")
+      } finally {
+        await c.tool("input.py", "key", "ffe3", "61")
+        await c.tool("input.py", "key", "ffff")
+      }
+      await look("empty-again")
+      return pass(notes.join("; "))
+    },
+  },
+  {
+    id: "L3",
+    title: "the agent asks a question or a permission: the strip stays on screen over its card",
+    run: async (c) => {
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      writeFileSync(join(sandbox, "sample.env"), "SAMPLE=1\n")
+      const id = (await c.api.post("/api/session", { title: "waypoints · questions", location: { directory: sandbox } })).id
+      for (let i = 1; i <= 9; i++) {
+        await c.api.post(`/api/session/${id}/prompt`, { text: `sample ${i}` })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      await open(c, id)
+      const notes = []
+      for (const [name, words, waiting] of [["question", "please ask me 4", "Which sample?"], ["permission", "please ask permission", "Read this file?"]]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text: words })
+        const asked = await until(async () => (await elements(c)).some((each) => each.text === waiting), 10_000)
+        expect(asked, `the app did not show the ${name}`)
+        await sleep(1200)
+        const all = await elements(c)
+        await shot(c, `l3-${name}`)
+        const s = checkPlace(all, home(c))
+        const card = all.find((each) => each.key === "composer")?.rect
+        expect(card && !overlap(s.column, card), `the strip ${s.column} is over the ${name}'s card ${card}`)
+        notes.push(`${name}: strip y ${Math.round(s.column[1])}–${Math.round(s.column[1] + s.column[3])}, card from ${Math.round(card[1])}`)
+        await c.api.post(`/api/session/${id}/interrupt`, {})
+        expect(await until(async () => !(await elements(c)).some((each) => each.text === waiting), 10_000), `the ${name} did not close`)
+      }
+      return pass(notes.join("; "))
+    },
+  },
+  {
+    id: "L4",
+    title: "the window turns narrow and wide again: one strip, at the edge and back in the conversation",
+    run: async (c) => {
+      const seen = []
+      // The headless window always fills its monitor: this one is turned while the app runs.
+      const turning = await startCompositor(c.profile, { size: "1400x700", name: "turning" })
+      const turn = (quarter) => c.profile.exec("python3", ["-I", join(c.repo, "dev/real/display.py"), "1", String(quarter)], { env: turning.env, timeout: 30_000 })
+      try {
+        await c.app.launch({}, { on: turning })
+        await open(c, c.sessions.long)
+        for (const [quarter, place] of [[0, home(c)], [1, "edge"], [0, home(c)]]) {
+          await turn(quarter)
+          const wide = quarter === 0
+          await until(async () => {
+            const all = await elements(c)
+            return all.find((each) => each.key === "zoom").rect[2] > 1000 === wide && readStrip(all).place === place
+          }, 10_000)
+          await sleep(1500)
+          const all = await elements(c)
+          await shot(c, `l4-${seen.length + 1}-${place}`)
+          const s = checkPlace(all, place)
+          const [, , w, h] = all.find((each) => each.key === "zoom").rect
+          expect(w > 1000 === wide, `the window is ${w} pt wide`)
+          seen.push(`${Math.round(w)}×${Math.round(h)}: ${s.squares.length} squares, ${place}`)
+        }
+      } finally {
+        await c.app.launch()
+        await turning.stop()
+      }
+      return pass(seen.join("; "))
+    },
+  },
+  {
+    id: "L5",
+    title: "tabs down the left side, with and without the side panel: the strip moves with the text",
+    run: async (c) => {
+      const seen = []
+      await c.app.launch({}, { args: ["--tab-layout", "vertical"] })
+      try {
+        await open(c, c.sessions.long)
+        for (const panel of [false, true]) {
+          if (panel) await c.app.ins.action("side-toggle", "click")
+          await sleep(1500)
+          const s = checkPlace(await elements(c), home(c))
+          await shot(c, `l5-tabs${panel ? "-panel" : ""}`)
+          seen.push(`${panel ? "with" : "without"} the panel at x ${Math.round(s.column[0])}`)
+          if (panel) await c.app.ins.action("side-toggle", "click")
+        }
+      } finally {
+        await c.app.launch()
+      }
+      return pass(seen.join("; "))
     },
   },
   {

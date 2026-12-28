@@ -348,6 +348,10 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const place = (): Place =>
     hangs && room > 0 && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "conversation" : "edge"
 
+  /** The agent waits for an answer: its question takes the composer's place, much higher. A permission's card is as low as the composer. Read inside a render, it draws again when it changes. */
+  const asking = (): boolean =>
+    guard("rail.asking", () => ctx.GetService("Sessions").Routed()?.status === "waiting-question", false)
+
   /** The strip's nodes for a column `height` points high, and how much of it they take. */
   function draw(shown: Routed & { key: string }, model: Model, height: number, motion: boolean, look: Look) {
     const slots = slotsFor(height, look.square + SPACE)
@@ -413,11 +417,12 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const model = lookup.model
     // Reduced motion, from the system, the app or a flag: no entrance and nothing slides.
     const motion = view?.reducedMotion !== true
-    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${motion}:${shown.key}`, () => {
+    const waiting = at === "conversation" && asking()
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${waiting}:${motion}:${shown.key}`, () => {
       if (at === "edge") return ui.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [draw(shown, model, room, motion, EDGE).content])
-      const { content, used } = draw(shown, model, insideRoom(room).tall, motion, INSIDE)
+      const { content, used } = draw(shown, model, insideRoom(room, waiting).tall, motion, INSIDE)
       // Out of the flow and only as big as its squares: it moves nothing and leaves the text its clicks.
-      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used) } }, [content])])
+      return ui.box({ key: "hang", w: "full", h: 0 }, [ui.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom: lift(room, used, waiting) } }, [content])])
     })
     visible = node !== null && node !== undefined
     return node

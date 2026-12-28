@@ -115,17 +115,18 @@ export function createApp(profile, compositor, helper, { plugins, tz }) {
   const app = {
     process: null,
     ins: null,
-    async launch(env = {}) {
+    /** `args`: more of the app's own arguments, such as `--tab-layout vertical`. `on`: another compositor of the profile. */
+    async launch(env = {}, { args = [], on = compositor } = {}) {
       if (app.process) await app.stop()
       launched++
       // A fresh log per launch: replies and the helper's "ready" are this launch's.
       if (existsSync(helper.log) && readFileSync(helper.log, "utf8")) renameSync(helper.log, `${helper.log}.${launched - 1}`)
       writeFileSync(helper.log, "")
       const socket = join(profile.root, "run", `inspect-${launched}.sock`)
-      app.process = await launchApp(profile, compositor, { pluginDirs: [plugins], args: ["--inspect-socket", socket], env: { ...(tz ? { TZ: tz } : {}), ...env }, name: `app-${launched}`, service: false })
+      app.process = await launchApp(profile, on, { pluginDirs: [plugins], args: ["--inspect-socket", socket, ...args], env: { ...(tz ? { TZ: tz } : {}), ...env }, name: `app-${launched}`, service: false })
       const setup = await helper.ready()
       app.ins = await connectInspector(socket)
-      await focusWindow(profile, compositor)
+      await focusWindow(profile, on)
       await sleep(1000)
       return setup
     },
