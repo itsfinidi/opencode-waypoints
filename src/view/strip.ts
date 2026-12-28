@@ -40,7 +40,8 @@ const SAFE = /^[A-Za-z0-9_-]+$/
 export interface StripModel {
   /** What to draw, already cut to the window: squares, gaps, day and compaction lines, pending prompts. */
   entries: readonly Entry[]
-  preview?: { id: MessageID; reply: string | undefined }
+  /** What is open beside the strip: the card of a square, by its message, or the text of a gap or a line, by its key (`tipKey`). */
+  preview?: { id: string; reply: string | undefined }
   /** The message being read. */
   activeID?: MessageID
   /** The square the keyboard is on. The app draws no focus ring, so the strip draws one. */
@@ -69,7 +70,7 @@ export interface StripActions {
   filter(): void
   /** The pointer came into the strip or left it. */
   hover(inside: boolean): void
-  previewHover(id: MessageID, inside: boolean): void
+  previewHover(id: string, inside: boolean): void
   /** One of the list's keys was pressed while it had the keyboard. */
   key(name: string): void
 }
@@ -84,6 +85,12 @@ const keyID = (id: unknown, index: number) => (typeof id === "string" && SAFE.te
 
 /** The key of the square for `id`, the entry at `index` of `StripModel.entries`. */
 export const squareKey = (id: unknown, index: number) => `sq:${keyID(id, index)}`
+
+/** The key of a gap or a line, the entry at `index`, which is also what `previewHover` calls it; nothing for the rest. */
+export function tipKey(entry: Entry, index: number): string | undefined {
+  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: undefined, pending: undefined, blank: undefined }[entry.kind]
+  return name && `${name}:${keyID(entry.id, index)}`
+}
 
 /**
  * The strip: `↩` when there is somewhere to go back to, the list, and `★` when the session has
@@ -115,12 +122,12 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
     const entry = value as Entry
     const space = afterSquare ? SPACE : 0
     if (entry.kind === "waypoint") rows.push(square(ui, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)))
-    else if (entry.kind === "gap") rows.push(gap(ui, x, look, m, a, entry, keyID(entry.id, index), space, move))
+    else if (entry.kind === "gap") rows.push(gap(ui, x, look, m, a, entry, tipKey(entry, index)!, space, move))
     // Where a gap was while the user pages: the pointer may still be on it, so it stays free.
     else if (entry.kind === "blank") rows.push(ui.box({ key: `blank:${entry.id}`, w: look.square, h: look.square, ...(space ? { mt: space } : {}), ...move }))
     else if (entry.kind === "pending") rows.push(pending(ui, x, look, entry, keyID(entry.id, index), space, move))
-    else if (entry.kind === "day") rows.push(dayLine(ui, x, look, entry, keyID(entry.id, index), move))
-    else if (entry.kind === "compaction") rows.push(compactionLine(ui, x, look, entry, keyID(entry.id, index), move))
+    else if (entry.kind === "day") rows.push(dayLine(ui, x, look, m, a, entry, tipKey(entry, index)!, move))
+    else if (entry.kind === "compaction") rows.push(compactionLine(ui, x, look, m, a, entry, tipKey(entry, index)!, move))
     else return
     afterSquare = entry.kind !== "day" && entry.kind !== "compaction"
   })
@@ -201,6 +208,31 @@ function nameRow(ui: Ui, mark: MarkColor, name: string, width: number): Node {
   ])
 }
 
+/**
+ * `content` beside a part of the strip `height` points high, open while there is some. Every part draws
+ * its own, closed too: the app never opens again one that Escape or a change of session closed until
+ * it is drawn closed. It hangs from a point at the part's side, with nothing for the pointer, so only
+ * the part opens it. Nothing when the app has no such component.
+ */
+function beside(ui: Ui, look: Look, height: number, key: string, content: Node | undefined): Node | undefined {
+  if (!ui.tooltip) return undefined
+  return ui.box({ pin: { top: height / 2, [look.opens]: 0 }, w: 0, h: 0 }, [
+    ui.tooltip({ key, side: look.opens, gap: 10, open: content !== undefined }, [ui.box({ w: 0, h: 0 }), content ?? ui.box({})]),
+  ])
+}
+
+/**
+ * The text of a gap or a line, opened like the cards. The app's own help takes half a second, and once
+ * a click or Escape closes it, it stays away: it is only for an app without the component.
+ */
+function explain(ui: Ui, look: Look, height: number, m: StripModel, a: StripActions, key: string, help: string) {
+  const tip = beside(ui, look, height, `tip:${key.replace(":", "-")}`, m.preview?.id === key ? ui.text(help, { size: 12, weight: "medium", color: "text-strong" }) : undefined)
+  return {
+    props: tip ? { label: help, onHover: (event: UiEvent) => a.previewHover(key, event?.entered === true) } : { label: help, help, helpSide: look.opens },
+    children: tip ? [tip] : [],
+  }
+}
+
 /** A message the user sent: its number, filled with its mark's colour if it has one. */
 function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Waypoint, mark: MarkColor | undefined, name: string | undefined, key: string, space: number, move: Move, arriving: boolean): Node {
   const active = m.activeID === item.id
@@ -214,11 +246,9 @@ function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, it
   const ink = mark ? ui.hex(MARK_HEX[mark].text) : active ? ("text-strong" as const) : ("text-muted" as const)
   const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) })
   const number = ui.text(String(item.number), { size: look.digits(item.number), weight: "semibold", tabular: true, color: ink })
-  // Scrolling redraws the strip frequently. Only build the card under the pointer.
-  const tooltip = !seeking && ui.tooltip
-  const tip = tooltip && m.preview?.id === item.id
-    ? tooltip({ key: `tip:${key.slice(3)}`, side: look.opens, gap: 14, open: true }, [number, previewCard(ui, x, item, m.preview.reply, mark && name ? { mark, name } : undefined)])
-    : undefined
+  // Scrolling redraws the strip frequently: only the card under the pointer is built.
+  const preview = m.preview?.id === item.id ? m.preview : undefined
+  const tip = seeking ? undefined : beside(ui, look, look.square, `tip:${key.slice(3)}`, preview && previewCard(ui, x, item, preview.reply, mark && name ? { mark, name } : undefined))
   return ui.frame(
     {
       key,
@@ -231,7 +261,7 @@ function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, it
       focusable: true,
       // The colour is only painted: the name says it to a screen reader.
       label: name ? x.t("square.named", { square: label, name }) : label,
-      ...(tooltip
+      ...(tip
         ? { onHover: (event: UiEvent) => a.previewHover(item.id, event?.entered === true) }
         : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: look.opens }),
       ...paint,
@@ -243,7 +273,7 @@ function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, it
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0),
     },
-    [tip ?? number],
+    tip ? [number, tip] : [number],
   )
 }
 
@@ -251,10 +281,10 @@ function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, it
 const ellipsis = (ui: Ui, color: "text-muted" | "text-weak") => ui.row({ gap: 2 }, Array.from({ length: 3 }, () => ui.box({ w: 2, h: 2, radius: 1, fill: color })))
 
 /** A run of hidden messages: three dots, one for each colour marked in it if any, with a line for a day or a compaction it hides. */
-function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Gap, id: string, space: number, move: Move): Node {
+function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Gap, key: string, space: number, move: Move): Node {
   const hides = item.hides
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor).slice(0, DOTS)
-  const help = gapHelp(x, item, m.severalDays)
+  const text = explain(ui, look, look.square, m, a, key, gapHelp(x, item, m.severalDays))
   // Never so short that it looks like one more dot.
   const bar = Math.max(8, look.square - 12)
   const content =
@@ -264,7 +294,7 @@ function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item:
       : ellipsis(ui, "text-muted")
   return ui.frame(
     {
-      key: `gap:${id}`,
+      key,
       w: look.square,
       h: look.square,
       ...(space ? { mt: space } : {}),
@@ -273,9 +303,7 @@ function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item:
       role: "button",
       color: "text-muted",
       hover: "surface-hover",
-      label: help,
-      help,
-      helpSide: look.opens,
+      ...text.props,
       ...move,
       onPress: () => a.page(item.target, item.id),
     },
@@ -284,6 +312,7 @@ function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item:
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...(hides.days > 0 ? [ui.box({ pin: { top: 2, left: 5 } }, [dotted(ui, look.square - 10)])] : []),
       ...(hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : []),
+      ...text.children,
     ],
   )
 }
@@ -298,17 +327,17 @@ function pending(ui: Ui, x: Texts, look: Look, item: Pending, id: string, space:
 }
 
 /** The start of a new day, in the space between two squares, with its date in the help. */
-function dayLine(ui: Ui, x: Texts, look: Look, item: Day, id: string, move: Move): Node {
-  const help = dayHelp(x, item)
-  return ui.box({ key: `day:${id}`, w: look.square, h: LINE, center: true, label: help, help, helpSide: look.opens, ...move }, [dotted(ui, look.square)])
+function dayLine(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Day, key: string, move: Move): Node {
+  const text = explain(ui, look, LINE, m, a, key, dayHelp(x, item))
+  return ui.box({ key, w: look.square, h: LINE, center: true, ...text.props, ...move }, [dotted(ui, look.square), ...text.children])
 }
 
 /** A compaction between the two squares where it happened; dimmed while it runs. */
-function compactionLine(ui: Ui, x: Texts, look: Look, item: Compaction, id: string, move: Move): Node {
-  const help = compactionHelp(x, item)
+function compactionLine(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Compaction, key: string, move: Move): Node {
+  const text = explain(ui, look, LINE, m, a, key, compactionHelp(x, item))
   return ui.box(
-    { key: `cmp:${id}`, w: look.square, h: LINE, center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), label: help, help, helpSide: look.opens, ...move },
-    [ui.box({ w: look.square - 4, h: 2, radius: 1, fill: "text-muted" })],
+    { key, w: look.square, h: LINE, center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), ...text.props, ...move },
+    [ui.box({ w: look.square - 4, h: 2, radius: 1, fill: "text-muted" }), ...text.children],
   )
 }
 

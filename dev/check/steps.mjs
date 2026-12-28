@@ -1244,6 +1244,7 @@ export const STEPS = [
     title: "a running compaction is drawn dimmed",
     run: async (c) => {
       const sid = c.sessions.short
+      await open(c, sid)
       const mock = `http://127.0.0.1:${c.profile.ports.mock}/delay`
       await fetch(mock, { method: "POST", body: "8000" })
       try {
@@ -1339,6 +1340,69 @@ export const STEPS = [
       }
       expect(await until(async () => !headers(await elements(c)).length, 2000), "preview stayed open on leave")
       return pass(`two previews; message keys [${shape.keys}], files ${shape.files}, metadata ${JSON.stringify(shape.metadata)}, text length ${shape.textLength}`)
+    },
+  },
+  {
+    id: "R10c",
+    title: "a card or a line's text closed with Escape or a click, or left by changing session, opens again",
+    run: async (c) => {
+      const sid = c.sessions.compacted
+      await open(c, sid)
+      await settled(c, sid)
+      // The pointer rests in a corner of the square: on its number the app opens cards by another way.
+      const cardOf = async (number, during) => {
+        const [x, y] = square(await strip(c), number).rect
+        let over = false
+        const resting = c.tool("input.py", "hover", Math.round(x + 3), Math.round(y + 3 + 32), 2.5).finally(() => (over = true))
+        const shown = await until(async () => over || headers(await elements(c)).some((each) => each.text === `You · #${number}`), 4000, 60)
+        const seen = shown === true && !over
+        if (seen) await during?.()
+        await resting
+        await sleep(400)
+        return seen
+      }
+      const press = () => c.app.ins.key("Escape")
+      const numbers = (await strip(c)).squares.slice(-4).map((each) => each.number)
+      expect(await cardOf(numbers[0], press), `no card for ${numbers[0]}`)
+      expect(await cardOf(numbers[0]), `no card for ${numbers[0]} after Escape closed it`)
+      expect(await cardOf(numbers[1]), `no card for ${numbers[1]}`)
+      await press()
+      await sleep(400)
+      expect(await cardOf(numbers[1]), `no card for ${numbers[1]} after a later Escape`)
+      expect(await cardOf(numbers[2]), `no card for ${numbers[2]}`)
+      await open(c, c.sessions.short)
+      await open(c, sid)
+      await settled(c, sid)
+      expect(await cardOf(numbers[2]), `no card for ${numbers[2]} after changing session and back`)
+      expect(await cardOf(numbers[3], () => c.helper.order("open", { sessionId: c.sessions.short })), `no card for ${numbers[3]}`)
+      await open(c, sid)
+      await settled(c, sid)
+      expect(await cardOf(numbers[3]), `no card for ${numbers[3]} after the session changed under it`)
+      // The compaction line: at once, and again after Escape and after a click on it.
+      const line = (await strip(c)).entries.find((each) => each.kind === "compaction")
+      expect(line, "no compaction line")
+      const lineText = async (args, during) => {
+        const [x, y] = center(line)
+        let over = false
+        let first
+        const started = Date.now()
+        const resting = c.tool("input.py", args[0], x, y, ...args.slice(1)).finally(() => (over = true))
+        while (!over && !first) {
+          if ((await elements(c)).some((each) => each.text === line.label)) first = Date.now() - started
+          else await sleep(40)
+        }
+        if (first) await during?.()
+        await resting
+        await sleep(400)
+        return first
+      }
+      const times = []
+      for (const [what, args, during] of [["first", ["hover", 1.5], press], ["after Escape", ["clicks", 1, 1.5]], ["after a click", ["hover", 1.5]]]) {
+        const ms = await lineText(args, during)
+        expect(ms, `the compaction line shows no text ${what}`)
+        times.push(ms)
+      }
+      return pass(`line "${line.label}" shown after ${times.join(", ")} ms, with the mouse's own start; squares ${numbers.join(", ")}: after Escape on the card, a later Escape, a change of session, and one with the card open`)
     },
   },
   {

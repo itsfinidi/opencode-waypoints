@@ -9,7 +9,7 @@ import type { MessageID, Model } from "../model/types"
 import { clampFocus, MIN_SLOTS, slotsFor, windowItems, type Gap } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
-import { EDGE, INSIDE, SPACE, squareKey, strip, stripHeight, type Look, type StripActions } from "../view/strip"
+import { EDGE, INSIDE, SPACE, squareKey, strip, stripHeight, tipKey, type Look, type StripActions } from "../view/strip"
 import type { Texts } from "../view/texts"
 import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "../guard"
@@ -92,7 +92,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let rawActive: string | undefined
   let activeUser: MessageID | undefined
   let hovering = false
-  let previewID: MessageID | undefined
+  /** What is open beside the strip: a square's card, by its message, or the text of a gap or a line, by its key. */
+  let previewID: string | undefined
   /** A square's menu is open: no preview comes up under it. */
   let menuOpen = false
   /** The focus a gap, the keyboard or a hover set; undefined follows the message being read. */
@@ -338,6 +339,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
     page: (target, from) =>
       guard("rail.page", () => {
+        // Its text goes with the press: it would cover the conversation while the user pages on.
+        previewID = undefined
         pinned = clampFocus(drawn.order.length, drawn.slots, target, true)
         page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser }
         fire()
@@ -414,7 +417,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     // Paging up holds the top of the strip, where that gap is, and paging down its foot.
     const bottom = !held ? rest(used) : held.from === "tail" ? held.bottom : held.bottom + held.used - used
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, card }
-    if (previewID && !keys.has(previewID)) previewID = undefined
+    if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = undefined
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,

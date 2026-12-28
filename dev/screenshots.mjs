@@ -669,7 +669,7 @@ async function time(c, sessionId, dir, files) {
 
 /**
  * days.png: the two-day session in its time zone, the pointer on the day line until its help shows.
- * That help is the app's own tooltip, which its element tree does not list: its box is what
+ * That help is drawn over everything by the app: its box is what
  * changed, next to the day line, between a shot before the hover and one during it. The day line
  * stays where it is while the conversation scrolls, so the conversation is then put where the
  * help covers no text or bubble (its end, then each question at the top), and the help shot again.

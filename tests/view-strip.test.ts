@@ -3,7 +3,7 @@ import type { MarkColor, Marks } from "../src/model/marks"
 import type { Item } from "../src/model/types"
 import { windowItems, type Entry, type Gap } from "../src/model/window"
 import { MARK_HEX } from "../src/view/colors"
-import { INSIDE, strip, stripHeight, type StripActions, type StripModel } from "../src/view/strip"
+import { EDGE, INSIDE, strip, stripHeight, type StripActions, type StripModel } from "../src/view/strip"
 import { byKey, fakeTexts, fakeUi, node, NOW, walk, type FakeNode } from "./fixtures/ui"
 
 type Waypoint = Extract<Item, { kind: "waypoint" }>
@@ -98,9 +98,9 @@ test("a mark's name comes first in the card, with the mark's colour, and ends th
 
 test("scrolling builds no hidden cards, and hover builds only the current card", () => {
   const entries = waypoints(9)
-  expect(walk(draw(model(entries))).filter((n) => n.type === "tooltip")).toHaveLength(0)
+  expect(walk(draw(model(entries))).filter((n) => n.type === "tooltip" && n.props.open === true)).toHaveLength(0)
   const hovered = draw(model(entries, { preview: { id: "msg_1", reply: undefined } }))
-  expect(walk(hovered).filter((n) => n.type === "tooltip")).toHaveLength(1)
+  expect(walk(hovered).filter((n) => n.type === "tooltip" && n.props.open === true)).toHaveLength(1)
   expect(textOf(hovered)).toContain("Question 1")
   expect(textOf(hovered)).not.toContain("Assistant")
 })
@@ -137,7 +137,7 @@ test("a gap pages to its target", () => {
   const root = draw(model([waypoint(1), gap(), waypoint(10)]), a)
   byKey(root, "gap:head")!.props.onPress({ kind: "press" })
   expect(a.page).toHaveBeenCalledWith(8, "head")
-  expect(byKey(root, "gap:head")!.props.help).toBe("Show messages 2 to 9")
+  expect(byKey(root, "gap:head")!.props.label).toBe("Show messages 2 to 9")
   // Drawn, not written: three dots in the middle of the square.
   expect(textOf(byKey(root, "gap:head")!)).toBe("")
   expect(walk(byKey(root, "gap:head")!).filter((each) => each.props.w === 2 && each.props.h === 2 && each.props.radius === 1)).toHaveLength(3)
@@ -200,13 +200,13 @@ test("day lines and compaction lines sit between squares with their help", () =>
   ]
   const root = draw(model(entries))
   expect(byKey(root, "list")!.children.map((child) => child.props.key)).toEqual(["sq:msg_1", "cmp:cmp_1", "day:msg_2", "sq:msg_2", "cmp:cmp_2"])
-  expect(byKey(root, "cmp:cmp_1")!.props.help).toBe("Context compacted manually · 09:41")
-  expect(byKey(root, "day:msg_2")!.props.help).toBe("Today")
+  expect(byKey(root, "cmp:cmp_1")!.props.label).toBe("Context compacted manually · 09:41")
+  expect(byKey(root, "day:msg_2")!.props.label).toBe("Today")
   expect(walk(byKey(root, "day:msg_2")!).some(isDotted)).toBe(true)
   expect(walk(byKey(root, "cmp:cmp_1")!).some(isSolid)).toBe(true)
   expect(byKey(root, "cmp:cmp_1")!.props.opacity ?? 1).toBe(1)
   expect(byKey(root, "cmp:cmp_2")!.props.opacity).toBeLessThan(1)
-  expect(byKey(root, "cmp:cmp_2")!.props.help).toBe("Compacting the context…")
+  expect(byKey(root, "cmp:cmp_2")!.props.label).toBe("Compacting the context…")
 })
 
 test("a line has room of its own between two squares", () => {
@@ -410,7 +410,7 @@ test("inside the conversation: 16 pt squares, cards and helps to the right", () 
   for (const key of ["back:off", "star:off"]) expect(byKey(draw(model(waypoints(2)), actions(), INSIDE), key)!.props).toMatchObject({ w: 16, h: 16 })
   const sides = (each: FakeNode) => walk(each).flatMap((n) => [n.props.helpSide, n.props.side]).filter(Boolean)
   expect(new Set(sides(root))).toEqual(new Set(["right"]))
-  expect(walk(root).filter((n) => n.type === "tooltip")).toHaveLength(1)
+  expect(walk(root).filter((n) => n.type === "tooltip" && n.props.open === true)).toHaveLength(1)
   expect(new Set(sides(draw(model(entries, extra))))).toEqual(new Set(["left"]))
   // Nothing a square draws is wider than the square.
   for (const key of ["gap:head", "day:msg_11", "cmp:cmp_1"]) for (const each of walk(byKey(root, key)!)) expect(each.props.w ?? 0).toBeLessThanOrEqual(16)
@@ -427,4 +427,37 @@ test("stripHeight follows the size of the squares", () => {
   const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
   // ↩ 16 + 4 + (16 + 4+16 + 12 + 16 + 4+16) + 4 + ★ 16
   expect(stripHeight(entries, INSIDE)).toBe(124)
+})
+
+test("every square keeps its card's place drawn closed, so the app forgets a card it dismissed", () => {
+  for (const look of [EDGE, INSIDE]) {
+    const root = node(strip(ui, x, model(waypoints(3), { preview: { id: "msg_2", reply: undefined } }), actions(), look))
+    const tips = [1, 2, 3].map((n) => walk(byKey(root, `sq:msg_${n}`)!).filter((each) => each.type === "tooltip"))
+    expect(tips.map((each) => each.map((tip) => tip.props.open))).toEqual([[false], [true], [false]])
+    // Nothing for the pointer: the square says when to open it. And a closed one has no message in it.
+    for (const [tip] of tips) expect(tip!.children[0]!.props).toMatchObject({ w: 0, h: 0 })
+    expect(textOf(tips[0]![0]!)).toBe("")
+    expect(byKey(root, "sq:msg_1")!.children[0]!.type).toBe("text")
+  }
+})
+
+test("gaps and lines open their text by themselves, like the cards, and not through the app's help", () => {
+  const entries: Entry[] = [waypoint(1), gap(), waypoint(9), { kind: "day", id: "msg_10", created: NOW }, waypoint(10), { kind: "compaction", id: "cmp_1", created: NOW, status: "completed", reason: "auto" }, waypoint(11)]
+  const keys = ["gap:head", "day:msg_10", "cmp:cmp_1"]
+  for (const key of keys) {
+    const a = actions()
+    const root = draw(model(entries, { preview: { id: key, reply: undefined } }), a)
+    for (const each of keys) {
+      const box = byKey(root, each)!
+      const tip = walk(box).find((n) => n.type === "tooltip")!
+      expect(tip.props.open, `${each} while ${key}`).toBe(each === key)
+      expect(textOf(tip)).toBe(each === key ? box.props.label : "")
+      expect(box.props.help).toBeUndefined()
+      box.props.onHover({ kind: "hover", entered: true })
+      expect(a.previewHover).toHaveBeenLastCalledWith(each, true)
+    }
+  }
+  // Without the component the app's own help stays.
+  const plain = node(strip({ ...ui, tooltip: undefined }, x, model(entries), actions()))
+  for (const key of keys) expect(byKey(plain, key)!.props.help).toBe(byKey(plain, key)!.props.label)
 })

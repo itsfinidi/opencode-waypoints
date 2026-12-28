@@ -20,6 +20,12 @@
 - The page you went to stays when the pointer leaves the strip, until you move
   the conversation.
 - The dots of "…" are in the middle of their square.
+- A square's preview card always opens again. Until now, one that Escape closed,
+  or that you had looked at before pressing Escape or changing session, stayed
+  away until OpenCode restarted.
+- The text of a compaction line, a day line or a "…" shows at once, like the
+  cards. Before, it took half a second, and it did not come back after a click or
+  Escape.
 - Two things to know: the conversation is 8 points shorter, and the top of the
   strip can go over the session's header while a question with many options is
   open.

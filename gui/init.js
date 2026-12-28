@@ -1286,6 +1286,10 @@ var LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End", "Enter"];
 var SAFE = /^[A-Za-z0-9_-]+$/;
 var keyID = (id, index) => typeof id === "string" && SAFE.test(id) ? id : `-${index}`;
 var squareKey = (id, index) => `sq:${keyID(id, index)}`;
+function tipKey(entry, index) {
+  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: void 0, pending: void 0, blank: void 0 }[entry.kind];
+  return name && `${name}:${keyID(entry.id, index)}`;
+}
 function strip(ui2, x, m, a, look = EDGE) {
   const entries = Array.isArray(m.entries) ? m.entries : [];
   const stored = m.marks?.marks;
@@ -1307,11 +1311,11 @@ function strip(ui2, x, m, a, look = EDGE) {
     const entry = value;
     const space = afterSquare ? SPACE : 0;
     if (entry.kind === "waypoint") rows.push(square(ui2, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
-    else if (entry.kind === "gap") rows.push(gap(ui2, x, look, m, a, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "gap") rows.push(gap(ui2, x, look, m, a, entry, tipKey(entry, index), space, move));
     else if (entry.kind === "blank") rows.push(ui2.box({ key: `blank:${entry.id}`, w: look.square, h: look.square, ...space ? { mt: space } : {}, ...move }));
     else if (entry.kind === "pending") rows.push(pending(ui2, x, look, entry, keyID(entry.id, index), space, move));
-    else if (entry.kind === "day") rows.push(dayLine(ui2, x, look, entry, keyID(entry.id, index), move));
-    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, look, entry, keyID(entry.id, index), move));
+    else if (entry.kind === "day") rows.push(dayLine(ui2, x, look, m, a, entry, tipKey(entry, index), move));
+    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, look, m, a, entry, tipKey(entry, index), move));
     else return;
     afterSquare = entry.kind !== "day" && entry.kind !== "compaction";
   });
@@ -1381,6 +1385,19 @@ function nameRow(ui2, mark, name, width) {
     ui2.text(name, { w: width - 32, size: 13, lineHeight: 18, wrap: true, dir: "auto", weight: "semibold", color: "text-strong", maxLines: 2 })
   ]);
 }
+function beside(ui2, look, height, key, content) {
+  if (!ui2.tooltip) return void 0;
+  return ui2.box({ pin: { top: height / 2, [look.opens]: 0 }, w: 0, h: 0 }, [
+    ui2.tooltip({ key, side: look.opens, gap: 10, open: content !== void 0 }, [ui2.box({ w: 0, h: 0 }), content ?? ui2.box({})])
+  ]);
+}
+function explain(ui2, look, height, m, a, key, help) {
+  const tip = beside(ui2, look, height, `tip:${key.replace(":", "-")}`, m.preview?.id === key ? ui2.text(help, { size: 12, weight: "medium", color: "text-strong" }) : void 0);
+  return {
+    props: tip ? { label: help, onHover: (event) => a.previewHover(key, event?.entered === true) } : { label: help, help, helpSide: look.opens },
+    children: tip ? [tip] : []
+  };
+}
 function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
@@ -1388,8 +1405,8 @@ function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
   const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) });
   const number = ui2.text(String(item.number), { size: look.digits(item.number), weight: "semibold", tabular: true, color: ink });
-  const tooltip = !seeking && ui2.tooltip;
-  const tip = tooltip && m.preview?.id === item.id ? tooltip({ key: `tip:${key.slice(3)}`, side: look.opens, gap: 14, open: true }, [number, previewCard(ui2, x, item, m.preview.reply, mark && name ? { mark, name } : void 0)]) : void 0;
+  const preview2 = m.preview?.id === item.id ? m.preview : void 0;
+  const tip = seeking ? void 0 : beside(ui2, look, look.square, `tip:${key.slice(3)}`, preview2 && previewCard(ui2, x, item, preview2.reply, mark && name ? { mark, name } : void 0));
   return ui2.frame(
     {
       key,
@@ -1402,7 +1419,7 @@ function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving
       focusable: true,
       // The colour is only painted: the name says it to a screen reader.
       label: name ? x.t("square.named", { square: label, name }) : label,
-      ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: look.opens },
+      ...tip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: look.opens },
       ...paint,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
@@ -1412,14 +1429,14 @@ function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
-    [tip ?? number]
+    tip ? [number, tip] : [number]
   );
 }
 var ellipsis = (ui2, color) => ui2.row({ gap: 2 }, Array.from({ length: 3 }, () => ui2.box({ w: 2, h: 2, radius: 1, fill: color })));
-function gap(ui2, x, look, m, a, item, id, space, move) {
+function gap(ui2, x, look, m, a, item, key, space, move) {
   const hides = item.hides;
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor2).slice(0, DOTS);
-  const help = gapHelp(x, item, m.severalDays);
+  const text = explain(ui2, look, look.square, m, a, key, gapHelp(x, item, m.severalDays));
   const bar = Math.max(8, look.square - 12);
   const content = colors.length > 0 ? (
     // They fill from the first dot and the last colour repeats, so there are always three.
@@ -1427,7 +1444,7 @@ function gap(ui2, x, look, m, a, item, id, space, move) {
   ) : ellipsis(ui2, "text-muted");
   return ui2.frame(
     {
-      key: `gap:${id}`,
+      key,
       w: look.square,
       h: look.square,
       ...space ? { mt: space } : {},
@@ -1436,9 +1453,7 @@ function gap(ui2, x, look, m, a, item, id, space, move) {
       role: "button",
       color: "text-muted",
       hover: "surface-hover",
-      label: help,
-      help,
-      helpSide: look.opens,
+      ...text.props,
       ...move,
       onPress: () => a.page(item.target, item.id)
     },
@@ -1446,7 +1461,8 @@ function gap(ui2, x, look, m, a, item, id, space, move) {
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
       ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, look.square - 10)])] : [],
-      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : []
+      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : [],
+      ...text.children
     ]
   );
 }
@@ -1457,15 +1473,15 @@ function pending(ui2, x, look, item, id, space, move) {
     [ellipsis(ui2, "text-weak")]
   );
 }
-function dayLine(ui2, x, look, item, id, move) {
-  const help = dayHelp(x, item);
-  return ui2.box({ key: `day:${id}`, w: look.square, h: LINE, center: true, label: help, help, helpSide: look.opens, ...move }, [dotted(ui2, look.square)]);
+function dayLine(ui2, x, look, m, a, item, key, move) {
+  const text = explain(ui2, look, LINE, m, a, key, dayHelp(x, item));
+  return ui2.box({ key, w: look.square, h: LINE, center: true, ...text.props, ...move }, [dotted(ui2, look.square), ...text.children]);
 }
-function compactionLine(ui2, x, look, item, id, move) {
-  const help = compactionHelp(x, item);
+function compactionLine(ui2, x, look, m, a, item, key, move) {
+  const text = explain(ui2, look, LINE, m, a, key, compactionHelp(x, item));
   return ui2.box(
-    { key: `cmp:${id}`, w: look.square, h: LINE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, label: help, help, helpSide: look.opens, ...move },
-    [ui2.box({ w: look.square - 4, h: 2, radius: 1, fill: "text-muted" })]
+    { key, w: look.square, h: LINE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, ...text.props, ...move },
+    [ui2.box({ w: look.square - 4, h: 2, radius: 1, fill: "text-muted" }), ...text.children]
   );
 }
 function button(ui2, look, key, glyph, help, pressed, press, move) {
@@ -1809,6 +1825,7 @@ function addRail(ctx, deps) {
     jump: (id) => guard("rail.jump", () => jumpTo(id), void 0),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
     page: (target, from) => guard("rail.page", () => {
+      previewID = void 0;
       pinned = clampFocus(drawn.order.length, drawn.slots, target, true);
       page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser };
       fire();
@@ -1865,7 +1882,7 @@ function addRail(ctx, deps) {
     const used = stripHeight(entries, look);
     const bottom = !held ? rest(used) : held.from === "tail" ? held.bottom : held.bottom + held.used - used;
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, card };
-    if (previewID && !keys.has(previewID)) previewID = void 0;
+    if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = void 0;
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,

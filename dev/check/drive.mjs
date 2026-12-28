@@ -142,7 +142,8 @@ export function readStrip(elements) {
         from: range ? Number(range[1]) : undefined,
         to: range ? Number(range[2] ?? range[1]) : undefined,
         rect: each.rect,
-        help: each.help,
+        // Gaps and lines say in their label what they show under the pointer.
+        help: each.help ?? (["gap", "day", "compaction"].includes(kind) ? each.label : undefined),
         label: each.label,
         fill: each.fill,
         border: each.borderColor,

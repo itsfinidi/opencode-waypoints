@@ -58,7 +58,7 @@ test("hover opens only the current preview without reading the session again", a
     timeline.Changed.emit()
   }
   const button = (n: number) => byKey(draw(fake)!, square(n))!
-  const tip = (n: number) => walk(button(n)).find((node) => node.type === "tooltip")
+  const tip = (n: number) => walk(button(n)).find((node) => node.type === "tooltip" && node.props.open === true)
   answer("One")
   expect(tip(1)).toBeUndefined()
   button(1).props.onHover({ entered: true })
@@ -83,7 +83,7 @@ test("hover opens only the current preview without reading the session again", a
 test("the square dismisses its preview when the menu takes the pointer without a leave", async () => {
   const fake = await shown(3)
   const target = () => byKey(draw(fake)!, square(2))!
-  const preview = () => walk(target()).some((n) => n.type === "tooltip")
+  const preview = () => walk(target()).some((n) => n.type === "tooltip" && n.props.open === true)
   target().props.onHover({ entered: true })
   expect(preview()).toBe(true)
   target().props.onContextMenu({ x: 800, y: 450 })
@@ -98,7 +98,7 @@ test("while a square's menu is open, the pointer over a square opens no preview 
   const fake = await shown(3)
   let close: (picked: string | null) => void = () => {}
   fake.services.Menu.OpenAsync.mockImplementationOnce(() => new Promise((done) => (close = done)))
-  const preview = () => walk(draw(fake)!).some((n) => n.type === "tooltip")
+  const preview = () => walk(draw(fake)!).some((n) => n.type === "tooltip" && n.props.open === true)
   const over = (n: number) => byKey(draw(fake)!, square(n))!.props.onHover({ entered: true })
   over(2)
   byKey(draw(fake)!, square(2))!.props.onContextMenu({ x: 800, y: 450 })
@@ -584,7 +584,7 @@ test("changing side forgets the hover and its card", async () => {
   const first = (await both(fake)).inside!
   byKey(first, "strip")!.props.onHover({ kind: "hover", entered: true })
   byKey(first, square(15))!.props.onHover({ kind: "hover", entered: true })
-  const tips = (root: FakeNode | null) => walk(root!).filter((n) => n.type === "tooltip").length
+  const tips = (root: FakeNode | null) => walk(root!).filter((n) => n.type === "tooltip" && n.props.open === true).length
   expect(tips((await both(fake)).inside)).toBe(1)
   // The pointer's leave never comes: its square is gone with the slot.
   fake.resize("narrow")
@@ -655,7 +655,7 @@ test("a menu that fails does not keep the previews away", async () => {
   byKey(draw(fake)!, square(3))!.props.onContextMenu({ x: 800, y: 450 })
   await fake.clock.flush()
   byKey(draw(fake)!, square(3))!.props.onHover({ entered: true })
-  expect(walk(draw(fake)!).some((n) => n.type === "tooltip")).toBe(true)
+  expect(walk(draw(fake)!).some((n) => n.type === "tooltip" && n.props.open === true)).toBe(true)
 })
 
 /** The distance from the bottom of the strip's column to the entry `key`, from what each one takes. */
@@ -719,4 +719,20 @@ test("the page stays when the pointer leaves, until the reader moves the convers
   expect(shownKeys(await now())).not.toContain(square(28))
   await hover(false)
   expect(shownKeys(await now())).toContain(square(28))
+})
+
+test("a gap's text opens under the pointer, goes when the gap is pressed and comes back with the pointer", async () => {
+  const fake = await shown(30)
+  fake.read(msgID(15))
+  const gap = () => byKey(draw(fake)!, "gap:head")!
+  const open = () => walk(gap()).some((n) => n.type === "tooltip" && n.props.open === true)
+  gap().props.onHover({ kind: "hover", entered: true })
+  expect(open()).toBe(true)
+  gap().props.onPress({ kind: "press" })
+  expect(open()).toBe(false)
+  gap().props.onHover({ kind: "hover", entered: false })
+  gap().props.onHover({ kind: "hover", entered: true })
+  expect(open()).toBe(true)
+  byKey(draw(fake)!, "strip")!.props.onHover({ kind: "hover", entered: false })
+  expect(open()).toBe(false)
 })
