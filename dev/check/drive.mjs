@@ -156,7 +156,7 @@ export function readStrip(elements) {
         // What a gap or a line draws inside: mark dots (3 pt), dotted day lines (1 pt dots), compaction bars (2 pt high).
         dots: inside.filter((child) => child.rect[2] === 3 && child.rect[3] === 3).map((child) => child.fill),
         dotted: inside.filter((child) => child.rect[2] === 1 && child.rect[3] === 1).length,
-        bars: inside.filter((child) => child.fill && child.rect[3] === 2 && child.rect[2] > 3).length,
+        bars: inside.filter((child) => below(inside, child).length === 0 && child.rect[3] === 2 && child.rect[2] > 3).length,
       }
     })
     .sort((a, b) => a.rect[1] - b.rect[1])
