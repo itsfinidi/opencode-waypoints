@@ -375,16 +375,15 @@ var shape2 = (slots) => {
   const before = Math.floor((mid - 1) / 2);
   return { mid, before, after: mid - 1 - before };
 };
-function clampFocus(count, slots, focus, paging = false) {
+function clampFocus(count, slots, focus) {
   const index = whole(focus, 0);
   if (count <= slots) return Math.max(0, Math.min(count - 1, index));
   const { before, after } = shape2(slots);
-  const edge = paging ? 1 : 2;
-  const low = before + edge;
-  const high = Math.max(low, count - 1 - edge - after);
+  const low = before + 2;
+  const high = Math.max(low, count - 3 - after);
   return Math.max(low, Math.min(high, index));
 }
-function windowItems(items, focus, slots, marks, paging = false) {
+function windowItems(items, focus, slots, marks) {
   const numbers = [];
   const times = [];
   for (const item of items) {
@@ -395,9 +394,9 @@ function windowItems(items, focus, slots, marks, paging = false) {
   const count = numbers.length;
   if (count <= slots) return items;
   const { mid, before, after } = shape2(slots);
-  const start2 = clampFocus(count, slots, focus, paging) - before;
+  const start2 = clampFocus(count, slots, focus) - before;
   const end = start2 + mid - 1;
-  const [first, last] = paging ? [start2, end] : start2 <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start2, end];
+  const [first, last] = start2 <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start2, end];
   const shown = (index2) => index2 === 0 || index2 === count - 1 || index2 >= first && index2 <= last;
   const limit = (index2) => Math.max(0, Math.min(count - 1, index2));
   const hiding = (from, to) => ({ days: 0, compactions: 0, marked: 0, colors: [], first: times[from], last: times[to] });
@@ -409,10 +408,8 @@ function windowItems(items, focus, slots, marks, paging = false) {
   for (const item of items) {
     if (item.kind === "pending") entries.push(item);
     else if (item.kind === "waypoint") {
-      if (paging && index === count - 1 && last === count - 2) entries.push({ kind: "blank", id: "tail" });
       if (shown(index)) entries.push(item);
-      if (paging && index === 0 && first === 1) entries.push({ kind: "blank", id: "head" });
-      if (!shown(index)) {
+      else {
         const hides = gapOf(index);
         if (index === 1) entries.push({ kind: "gap", id: "head", from: numbers[1], to: numbers[first - 1], target: limit(first - 1 - after), hides });
         else if (index === last + 1) entries.push({ kind: "gap", id: "tail", from: numbers[index], to: numbers[count - 2], target: limit(last + 1 + before), hides });
@@ -476,7 +473,7 @@ function gridRows(model, marks, onlyMarked, focus, layout, emptyText) {
     else if (entry.kind === "day") {
       close();
       lines.push({ kind: "day", created: entry.created });
-    } else if (entry.kind === "compaction") {
+    } else {
       close();
       lines.push({ kind: "compaction", status: entry.status, reason: entry.reason, created: entry.created });
     }

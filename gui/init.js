@@ -1182,16 +1182,15 @@ var shape2 = (slots) => {
   const before = Math.floor((mid - 1) / 2);
   return { mid, before, after: mid - 1 - before };
 };
-function clampFocus(count, slots, focus, paging = false) {
+function clampFocus(count, slots, focus) {
   const index = whole(focus, 0);
   if (count <= slots) return Math.max(0, Math.min(count - 1, index));
   const { before, after } = shape2(slots);
-  const edge = paging ? 1 : 2;
-  const low = before + edge;
-  const high = Math.max(low, count - 1 - edge - after);
+  const low = before + 2;
+  const high = Math.max(low, count - 3 - after);
   return Math.max(low, Math.min(high, index));
 }
-function windowItems(items, focus, slots, marks, paging = false) {
+function windowItems(items, focus, slots, marks) {
   const numbers = [];
   const times = [];
   for (const item of items) {
@@ -1202,9 +1201,9 @@ function windowItems(items, focus, slots, marks, paging = false) {
   const count = numbers.length;
   if (count <= slots) return items;
   const { mid, before, after } = shape2(slots);
-  const start = clampFocus(count, slots, focus, paging) - before;
+  const start = clampFocus(count, slots, focus) - before;
   const end = start + mid - 1;
-  const [first, last] = paging ? [start, end] : start <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start, end];
+  const [first, last] = start <= 2 ? [0, slots - 3] : end >= count - 3 ? [count - slots + 2, count - 1] : [start, end];
   const shown = (index2) => index2 === 0 || index2 === count - 1 || index2 >= first && index2 <= last;
   const limit = (index2) => Math.max(0, Math.min(count - 1, index2));
   const hiding = (from, to) => ({ days: 0, compactions: 0, marked: 0, colors: [], first: times[from], last: times[to] });
@@ -1216,10 +1215,8 @@ function windowItems(items, focus, slots, marks, paging = false) {
   for (const item of items) {
     if (item.kind === "pending") entries.push(item);
     else if (item.kind === "waypoint") {
-      if (paging && index === count - 1 && last === count - 2) entries.push({ kind: "blank", id: "tail" });
       if (shown(index)) entries.push(item);
-      if (paging && index === 0 && first === 1) entries.push({ kind: "blank", id: "head" });
-      if (!shown(index)) {
+      else {
         const hides = gapOf(index);
         if (index === 1) entries.push({ kind: "gap", id: "head", from: numbers[1], to: numbers[first - 1], target: limit(first - 1 - after), hides });
         else if (index === last + 1) entries.push({ kind: "gap", id: "tail", from: numbers[index], to: numbers[count - 2], target: limit(last + 1 + before), hides });
@@ -1259,8 +1256,7 @@ function squareHelp(x, item, name) {
 function gapHelp(x, gap2, severalDays) {
   const hides = gap2.hides;
   return [
-    // While paging, a gap may hide one message only.
-    gap2.from === gap2.to ? x.t("square.label", { number: x.number(gap2.from) }) : x.t("gap.label", { from: x.number(gap2.from), to: x.number(gap2.to) }),
+    x.t("gap.label", { from: x.number(gap2.from), to: x.number(gap2.to) }),
     severalDays ? formatSpan(x.date, hides.first, hides.last, x.now()) : "",
     hides.marked > 0 ? x.t("gap.marked", { count: hides.marked }) : "",
     hides.compactions > 0 ? x.t("gap.compactions", { count: hides.compactions }) : ""
@@ -1287,7 +1283,7 @@ var SAFE = /^[A-Za-z0-9_-]+$/;
 var keyID = (id, index) => typeof id === "string" && SAFE.test(id) ? id : `-${index}`;
 var squareKey = (id, index) => `sq:${keyID(id, index)}`;
 function tipKey(entry, index) {
-  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: void 0, pending: void 0, blank: void 0 }[entry.kind];
+  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: void 0, pending: void 0 }[entry.kind];
   return name && `${name}:${keyID(entry.id, index)}`;
 }
 function strip(ui2, x, m, a, look = EDGE) {
@@ -1312,7 +1308,6 @@ function strip(ui2, x, m, a, look = EDGE) {
     const space = afterSquare ? SPACE : 0;
     if (entry.kind === "waypoint") rows.push(square(ui2, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
     else if (entry.kind === "gap") rows.push(gap(ui2, x, look, m, a, entry, tipKey(entry, index), space, move));
-    else if (entry.kind === "blank") rows.push(ui2.box({ key: `blank:${entry.id}`, w: look.square, h: look.square, ...space ? { mt: space } : {}, ...move }));
     else if (entry.kind === "pending") rows.push(pending(ui2, x, look, entry, keyID(entry.id, index), space, move));
     else if (entry.kind === "day") rows.push(dayLine(ui2, x, look, m, a, entry, tipKey(entry, index), move));
     else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, look, m, a, entry, tipKey(entry, index), move));
@@ -1345,7 +1340,7 @@ function stripHeight(entries, look = EDGE) {
   let afterSquare = false;
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? value.kind : void 0;
-    if (kind === "waypoint" || kind === "gap" || kind === "blank" || kind === "pending") {
+    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
       height += (afterSquare ? SPACE : 0) + look.square;
       afterSquare = true;
     } else if (kind === "day" || kind === "compaction") {
@@ -1596,6 +1591,7 @@ function lift(room, used, waiting) {
 // src/app/rail.ts
 var WIDTH = 34;
 var ARRIVAL_SECONDS = 1.5;
+var LATE_SECONDS = 1.5;
 function addRail(ctx, deps) {
   const { ui: ui2, feed, session, marks, store, replies, reuse } = deps;
   const timeline = ctx.GetService("Timeline");
@@ -1629,8 +1625,19 @@ function addRail(ctx, deps) {
   let menuOpen = false;
   let pinned;
   let page;
+  let late;
+  const settle = () => {
+    guard("rail.late", () => late?.timer?.cancel(), void 0);
+    late = void 0;
+  };
+  const expectLate = (id) => {
+    settle();
+    const timer = guard("rail.late", () => deps.delay(LATE_SECONDS, () => late = void 0), void 0);
+    if (timer) late = { id, timer };
+  };
   const unpin = () => {
     pinned = page = void 0;
+    settle();
   };
   let cursor;
   let onlyMarked = false;
@@ -1822,11 +1829,14 @@ function addRail(ctx, deps) {
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor2(picked.slice(5))) marks.set(shown.key, id, picked.slice(5));
   }
   const actions = {
-    jump: (id) => guard("rail.jump", () => jumpTo(id), void 0),
+    jump: (id) => guard("rail.jump", () => late?.id === id ? expectLate(id) : jumpTo(id), void 0),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
     page: (target, from) => guard("rail.page", () => {
       previewID = void 0;
-      pinned = clampFocus(drawn.order.length, drawn.slots, target, true);
+      const { order, slots } = drawn;
+      pinned = clampFocus(order.length, slots, target);
+      const taken = pinned === clampFocus(order.length, slots, from === "head" ? 0 : order.length) ? order[from === "head" ? 1 : order.length - 2] : void 0;
+      if (taken !== void 0) expectLate(taken);
       page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser };
       fire();
     }, void 0),
@@ -1840,6 +1850,7 @@ function addRail(ctx, deps) {
     hover: (inside) => guard("rail.hover", () => {
       hovering = inside;
       if (inside) return;
+      settle();
       previewID = void 0;
       if (!page || page.active !== activeUser) unpin();
       fire();
@@ -1847,6 +1858,7 @@ function addRail(ctx, deps) {
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
     // to show the rich tooltip. A late leave must not close the next square's card.
     previewHover: (id, inside) => guard("rail.preview", () => {
+      if (late && inside !== (late.id === id)) settle();
       if (inside ? menuOpen : previewID !== id) return;
       previewID = inside ? id : void 0;
       fire();
@@ -1871,8 +1883,8 @@ function addRail(ctx, deps) {
     const reading2 = activeUser === void 0 ? -1 : order.indexOf(activeUser);
     const rows = withDays(items, dayOf);
     const cut = (n) => {
-      const at = clampFocus(order.length, n, pinned ?? (reading2 >= 0 ? reading2 : order.length - 1), page !== void 0);
-      return { n, focus: at, entries: windowItems(rows, at, n, book.marks, page !== void 0) };
+      const at = clampFocus(order.length, n, pinned ?? (reading2 >= 0 ? reading2 : order.length - 1));
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) };
     };
     let fitted = cut(slots);
     while (!held && fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1);
@@ -1972,6 +1984,7 @@ function addRail(ctx, deps) {
       layout.Focus(key2);
     },
     dispose: () => {
+      settle();
       jumper.cancel();
       stopArrival();
     }

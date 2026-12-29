@@ -15,8 +15,8 @@
 - "Waypoints: diagnostics" says where the strip is.
 - A preview card can no longer come back under the menu of a square.
 - Paging with "…" is steady. The "…" you click stays under the pointer, whatever
-  lines the new page has, and when it has no more messages to show its place is
-  left empty. Before, a message took that place, and one more click jumped to it.
+  lines the new page has. At the first or the last page a message takes its
+  place, and a click too many there no longer jumps to it.
 - The page you went to stays when the pointer leaves the strip, until you move
   the conversation.
 - The dots of "…" are in the middle of their square.

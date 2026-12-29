@@ -132,7 +132,7 @@ export function readStrip(elements) {
       const inside = below(mine, each)
       const text = inside.find((child) => typeof child.text === "string")?.text
       const key = each.key ?? ""
-      const kind = key.startsWith("sq:") ? (text === undefined ? "pending" : "square") : key.startsWith("gap:") ? "gap" : key.startsWith("blank:") ? "blank" : key.startsWith("day:") ? "day" : key.startsWith("cmp:") ? "compaction" : "other"
+      const kind = key.startsWith("sq:") ? (text === undefined ? "pending" : "square") : key.startsWith("gap:") ? "gap" : key.startsWith("day:") ? "day" : key.startsWith("cmp:") ? "compaction" : "other"
       const range = kind === "gap" ? /(\d+)(?:\D+(\d+))?/.exec(each.label ?? "") : null
       return {
         kind,

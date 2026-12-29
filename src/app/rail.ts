@@ -25,6 +25,8 @@ import type { Routed, SessionTracker } from "./session"
 const WIDTH = 34
 /** How long the square of a message just sent keeps its entrance, in seconds. */
 const ARRIVAL_SECONDS = 1.5
+/** How long a click on the square that took a gap's place still counts as one more click on the gap, in seconds. */
+const LATE_SECONDS = 1.5
 
 export interface RailDeps {
   ui: Ui
@@ -103,9 +105,24 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
    * The strip grows and shrinks with the lines of each page, away from that gap, which stays put.
    */
   let page: { from: Gap["id"]; slots: number; bottom: number; used: number; room: number; card: Waiting; active: MessageID | undefined } | undefined
+  /**
+   * The message whose square took the place of the gap just pressed: paging reached the end. The
+   * pointer is still there, so clicks that go on are not for the message, until a pause or a move.
+   */
+  let late: { id: MessageID; timer: { cancel(): void } | undefined } | undefined
+  const settle = () => {
+    guard("rail.late", () => late?.timer?.cancel(), undefined)
+    late = undefined
+  }
+  const expectLate = (id: MessageID) => {
+    settle()
+    const timer = guard("rail.late", () => deps.delay(LATE_SECONDS, () => (late = undefined)), undefined)
+    if (timer) late = { id, timer }
+  }
   /** Back to the squares around the message being read. */
   const unpin = () => {
     pinned = page = undefined
+    settle()
   }
   let cursor: MessageID | undefined
   let onlyMarked = false
@@ -335,13 +352,17 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   }
 
   const actions: StripActions = {
-    jump: (id) => guard("rail.jump", () => jumpTo(id), undefined),
+    jump: (id) => guard("rail.jump", () => (late?.id === id ? expectLate(id) : jumpTo(id)), undefined),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
     page: (target, from) =>
       guard("rail.page", () => {
         // Its text goes with the press: it would cover the conversation while the user pages on.
         previewID = undefined
-        pinned = clampFocus(drawn.order.length, drawn.slots, target, true)
+        const { order, slots } = drawn
+        pinned = clampFocus(order.length, slots, target)
+        // The first or the last page: the gap is gone, and the second or the last but one is there.
+        const taken = pinned === clampFocus(order.length, slots, from === "head" ? 0 : order.length) ? order[from === "head" ? 1 : order.length - 2] : undefined
+        if (taken !== undefined) expectLate(taken)
         page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser }
         fire()
       }, undefined),
@@ -357,6 +378,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       guard("rail.hover", () => {
         hovering = inside
         if (inside) return
+        settle()
         previewID = undefined
         // The squares are small and easy to leave by accident: a page stays until the reader moves on.
         if (!page || page.active !== activeUser) unpin()
@@ -365,6 +387,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
     // to show the rich tooltip. A late leave must not close the next square's card.
     previewHover: (id, inside) => guard("rail.preview", () => {
+      // The pointer left that square, or is on another.
+      if (late && inside !== (late.id === id)) settle()
       if (inside ? menuOpen : previewID !== id) return
       previewID = inside ? id : undefined
       fire()
@@ -403,8 +427,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const reading = activeUser === undefined ? -1 : order.indexOf(activeUser)
     const rows = withDays(items, dayOf)
     const cut = (n: number) => {
-      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1), page !== undefined)
-      return { n, focus: at, entries: windowItems(rows, at, n, book.marks, page !== undefined) }
+      const at = clampFocus(order.length, n, pinned ?? (reading >= 0 ? reading : order.length - 1))
+      return { n, focus: at, entries: windowItems(rows, at, n, book.marks) }
     }
     // Lines take room of their own: fewer slots until ↩, the list and ★ fit the column. Not while
     // paging, which would move the gaps: the column has room to spare for them.
@@ -518,6 +542,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       layout.Focus(key)
     },
     dispose: () => {
+      settle()
       jumper.cancel()
       stopArrival()
     },

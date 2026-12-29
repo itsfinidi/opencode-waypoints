@@ -88,7 +88,7 @@ export const squareKey = (id: unknown, index: number) => `sq:${keyID(id, index)}
 
 /** The key of a gap or a line, the entry at `index`, which is also what `previewHover` calls it; nothing for the rest. */
 export function tipKey(entry: Entry, index: number): string | undefined {
-  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: undefined, pending: undefined, blank: undefined }[entry.kind]
+  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: undefined, pending: undefined }[entry.kind]
   return name && `${name}:${keyID(entry.id, index)}`
 }
 
@@ -123,8 +123,6 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
     const space = afterSquare ? SPACE : 0
     if (entry.kind === "waypoint") rows.push(square(ui, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)))
     else if (entry.kind === "gap") rows.push(gap(ui, x, look, m, a, entry, tipKey(entry, index)!, space, move))
-    // Where a gap was while the user pages: the pointer may still be on it, so it stays free.
-    else if (entry.kind === "blank") rows.push(ui.box({ key: `blank:${entry.id}`, w: look.square, h: look.square, ...(space ? { mt: space } : {}), ...move }))
     else if (entry.kind === "pending") rows.push(pending(ui, x, look, entry, keyID(entry.id, index), space, move))
     else if (entry.kind === "day") rows.push(dayLine(ui, x, look, m, a, entry, tipKey(entry, index)!, move))
     else if (entry.kind === "compaction") rows.push(compactionLine(ui, x, look, m, a, entry, tipKey(entry, index)!, move))
@@ -156,14 +154,14 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
 
 /**
  * The height in points the strip takes for these entries: `↩` and `★` with the space around the
- * list, each square, gap (or the place of one) or pending prompt with the space after the one before it, and each line.
+ * list, each square, gap or pending prompt with the space after the one before it, and each line.
  */
 export function stripHeight(entries: readonly unknown[], look: Look = EDGE): number {
   let height = look.square + SPACE + SPACE + look.square
   let afterSquare = false
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? (value as { kind?: unknown }).kind : undefined
-    if (kind === "waypoint" || kind === "gap" || kind === "blank" || kind === "pending") {
+    if (kind === "waypoint" || kind === "gap" || kind === "pending") {
       height += (afterSquare ? SPACE : 0) + look.square
       afterSquare = true
     } else if (kind === "day" || kind === "compaction") {

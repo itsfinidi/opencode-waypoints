@@ -853,7 +853,7 @@ export const STEPS = [
   },
   {
     id: "L7",
-    title: "a real mouse resting on a gap and clicking on: the gap stays put, and at the end the clicks do nothing",
+    title: "a real mouse resting on a gap and clicking on: the gap stays put, and at the end the squares close up and the clicks do nothing",
     run: async (c) => {
       // Thirty messages with a compaction and a change of day: some pages have a line and others none.
       const sid = c.sessions.days
@@ -879,20 +879,27 @@ export const STEPS = [
         const last = await strip(c)
         pages.set(describeStrip(last), last)
         for (const [text, now] of pages) {
-          const place = now.entries.find((entry) => entry.key === `gap:${id}` || entry.key === `blank:${id}`)
+          // On the last page a message has the gap's place.
+          const place = now.entries.find((entry) => entry.key === `gap:${id}`) ?? square(now, from)
           expect(place && Math.abs(place.rect[1] - gap.rect[1]) < 1, `the ${id} gap was at y ${gap.rect[1]} and is at ${place?.rect[1]}: ${text}`)
         }
         // The pointer went away with the clicks: the page stays, with every click over and nothing jumped to.
-        expect(last.entries.some((entry) => entry.key === `blank:${id}`), `the last page has no blank place: ${describeStrip(last)}`)
         expect(square(last, from), `the last page does not reach ${from}: ${describeStrip(last)}`)
+        last.entries.forEach((entry, index) => {
+          const before = last.entries[index - 1]
+          expect(!before || entry.rect[1] - before.rect[1] - before.rect[3] < 5, `a hole before ${entry.number ?? entry.kind}: ${describeStrip(last)}`)
+        })
         expect((await reading(c, sid)) === read, `the clicks moved the conversation from ${read} to ${await reading(c, sid)}`)
         await shot(c, `l7-${id}`)
+        // A click after a pause is for the message there. (29 cannot come to the top: it is near the end.)
+        if (id === "head") await c.tool("input.py", "click", ...center(square(last, from)))
+        expect(id === "tail" || await until(async () => (await reading(c, sid)) === from, 8000), `a click on ${from} did not go there: the app reads ${await reading(c, sid)}`)
         report.push(`${id}: ${pages.size} pages at y ${Math.round(gap.rect[1])}`)
       }
       await c.tool("input.py", "scroll", 700, 400, -10)
       const back = await until(async () => {
         const now = await strip(c)
-        return now.squares.some((entry) => entry.selected) && !now.entries.some((entry) => entry.kind === "blank") ? now : null
+        return now.squares.some((entry) => entry.selected) ? now : null
       }, 5000)
       expect(back, `the strip does not follow the reader again: ${describeStrip(await strip(c))}`)
       return pass(report.join("; "))

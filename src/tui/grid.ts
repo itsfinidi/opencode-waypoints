@@ -92,7 +92,7 @@ export function gridRows(
     else if (entry.kind === "day") {
       close()
       lines.push({ kind: "day", created: entry.created })
-    } else if (entry.kind === "compaction") {
+    } else {
       close()
       lines.push({ kind: "compaction", status: entry.status, reason: entry.reason, created: entry.created })
     }

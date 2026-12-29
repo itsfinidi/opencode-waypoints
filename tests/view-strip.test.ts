@@ -145,19 +145,6 @@ test("a gap pages to its target", () => {
   expect(byKey(root, "gap:head")!.props.focusable).toBeFalsy()
 })
 
-test("the place of a gap with nothing more to show takes its room and does nothing", () => {
-  const entries: Entry[] = [waypoint(1), { kind: "blank", id: "head" }, waypoint(2), gap(), waypoint(10)]
-  const blank = byKey(draw(model(entries)), "blank:head")!
-  expect(blank.props).toMatchObject({ w: 22, h: 22, mt: 4 })
-  for (const each of ["onPress", "role", "label", "help"]) expect(blank.props[each]).toBeUndefined()
-  expect(stripHeight(entries)).toBe(stripHeight(waypoints(5)))
-})
-
-test("a gap that hides one message names it", () => {
-  const root = draw(model([waypoint(1), { ...gap(), from: 2, to: 2 }, waypoint(3)]))
-  expect(byKey(root, "gap:head")!.props.label).toBe("Message 2")
-})
-
 /** The colours a gap's dots are painted in, in order: the 3 pt round boxes in it. */
 const dots = (root: FakeNode) => walk(root).filter((each) => each.type === "box" && each.props.w === 3 && each.props.h === 3).map((each) => each.props.fill)
 

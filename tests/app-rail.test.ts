@@ -670,7 +670,7 @@ const above = (root: FakeNode, key: string) => {
 }
 
 for (const at of ["inside", "edge"] as const)
-  test(`${at}: the gap being pressed stays under the pointer, and its place never turns into a message`, async () => {
+  test(`${at}: the gap being pressed stays under the pointer, and one click too many at the end jumps nowhere`, async () => {
     const fake = await wide(30, at === "inside" ? NEW : {})
     // Compactions: some pages have lines and others none.
     fake.server.put("local", SESSION, {
@@ -692,9 +692,27 @@ for (const at of ["inside", "edge"] as const)
         byKey(await now(), `gap:${id}`)!.props.onPress({ kind: "press" })
         const root = await now()
         lines += shownKeys(root).filter((key) => key.startsWith("cmp:")).length
-        expect(above(root, press < 4 ? `gap:${id}` : `blank:${id}`), `${id}, press ${press + 1}`).toBe(place)
+        if (press < 4) expect(above(root, `gap:${id}`), `${id}, press ${press + 1}`).toBe(place)
       }
-      expect(byKey(await now(), `blank:${id}`)!.props.onPress).toBeUndefined()
+      // The last page has no hole: a message took the gap's place, under the pointer.
+      const next = square(id === "head" ? 2 : 29)
+      // Only the jumps to it: an earlier one may still be looking for its message.
+      const jumps = () => fake.services.Timeline.ScrollToMessage.mock.calls.filter((call) => `sq:${call[1]}` === next).length
+      expect(above(await now(), next)).toBe(place)
+      const press = async () => byKey(await now(), next)!.props.onPress({ kind: "press" })
+      await press()
+      await fake.clock.advance(1)
+      await press()
+      expect(jumps(), `${id}: still clicking`).toBe(0)
+      // Clicks after a pause are meant for the message, and so are those of a pointer that comes back.
+      if (id === "head") await fake.clock.advance(2)
+      else {
+        byKey(await now(), next)!.props.onHover({ kind: "hover", entered: false })
+        byKey(await now(), next)!.props.onHover({ kind: "hover", entered: true })
+      }
+      await press()
+      expect(jumps(), id).toBeGreaterThan(0)
+      await fake.clock.flush()
     }
     expect(lines).toBeGreaterThan(0)
   })
