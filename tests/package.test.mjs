@@ -57,6 +57,9 @@ test("the npm archive ships only the built plugin and public docs", () => {
   execFileSync("tar", ["-xzf", archive], { cwd: dir })
   expect(readdirSync(dir).sort()).toEqual([archive, "package"])
   const unpacked = join(dir, "package")
+  // The page on npm and the guide place the strip alike.
+  const place = "strip of numbered squares to the left of the conversation's text"
+  for (const guide of [root, unpacked]) expect(readFileSync(join(guide, "README.md"), "utf8")).toContain(place)
   for (const file of ["gui/init.js", "gui/plugin.toml", ...locales, "tui/index.tsx"]) expect(readFileSync(join(unpacked, file)), file).toEqual(readFileSync(join(root, file)))
   expect(readFileSync(join(unpacked, "LICENSE"))).toEqual(readFileSync(join(root, "LICENSE")))
   const readme = readFileSync(join(unpacked, "README.md"), "utf8")
