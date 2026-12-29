@@ -75,3 +75,18 @@ test("the temporary git index of a new snapshot folder fails with it", () => {
   const added = snapshot({ ...JSON.parse(before).entries, [SNAP]: "2 0 40775", [`${SNAP}/ccc`]: "2 0 40775", [`${SNAP}/ccc/ddd`]: "2 0 40775", [`${SNAP}/ccc/ddd/${INDEX}`]: "2 9 100644" })
   expect(realHomeChanges(before, added).changed).toContain(`${SNAP}/ccc (added)`)
 })
+
+const OUTPUT = ".local/share/opencode/tool-output"
+
+test("long tool outputs the user's own server saves and clears away are ignored, and nothing else there", () => {
+  const entries = { ".local/share/opencode": "9 0 40775", [OUTPUT]: "1 0 40775", [`${OUTPUT}/tool_1a2B`]: "1 9 100644" }
+  const base = snapshot(entries)
+  const { [`${OUTPUT}/tool_1a2B`]: _old, ...rest } = entries
+  const later = snapshot({ ...rest, [OUTPUT]: "2 0 40775", [`${OUTPUT}/tool_3c4D`]: "2 9 100644" })
+  expect(realHomeChanges(base, later).changed).toEqual([])
+  expect(realHomeChanges(base, later).ignored).toHaveLength(3)
+  // One that was there and changes, another name, a folder below.
+  expect(realHomeChanges(base, snapshot({ ...entries, [`${OUTPUT}/tool_1a2B`]: "2 7 100644" })).changed).toEqual([`${OUTPUT}/tool_1a2B (modified)`])
+  expect(realHomeChanges(base, snapshot({ ...entries, [`${OUTPUT}/other`]: "2 7 100644" })).changed).toEqual([`${OUTPUT}/other (added)`])
+  expect(realHomeChanges(base, snapshot({ ...entries, [`${OUTPUT}/tool_1/x`]: "2 7 100644" })).changed).toEqual([`${OUTPUT}/tool_1/x (added)`])
+})

@@ -250,6 +250,10 @@ export const IGNORED = [
   { path: ".local/share/opencode/opencode.db-shm", only: ["modified"], reason: "database of the user's running server" },
   { path: ".local/share/opencode/log", tree: true, only: ["modified"], reason: "log of the user's running server (files it already had)" },
   { path: ".local/share/opencode/shell", tree: true, reason: "output of the shell commands of the user's open sessions" },
+  // The user's server saves the long output of a tool in a file of its own and clears the old ones
+  // away (seen during a check). Only files of that name; one that was there and changes fails.
+  { path: ".local/share/opencode/tool-output", only: ["modified"], reason: "folder of the long tool outputs of the user's open sessions" },
+  { path: ".local/share/opencode/tool-output", tree: true, only: ["added", "removed"], below: /^tool_[A-Za-z0-9]+$/, reason: "long tool outputs of the user's open sessions" },
   // The user's server writes new git objects into a project's existing snapshot/<hash>/ whenever
   // one of their sessions works on it (seen during a check). A new snapshot/<hash>/ or a removal fails.
   { path: ".local/share/opencode/snapshot", tree: true, only: ["modified", "added"], addedInsideExisting: true, reason: "git snapshots the user's server takes after each step of a session (in projects it already had)" },
