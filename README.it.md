@@ -22,13 +22,13 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.7 richiede OpenCode Desktop 2.6.1 o successivo, e OpenCode 2.6.6 o successivo nel terminale.** Con OpenCode Desktop 2.5.1, [resta su Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.8 richiede OpenCode Desktop 2.6.1 o successivo, e OpenCode 2.6.6 o successivo nel terminale.** Con OpenCode Desktop 2.5.1, [resta su Waypoints 0.2.1](#desktop-2-5-1).
 
 Un plugin non ufficiale per OpenCode Desktop, e anche per OpenCode nel terminale: un quadrato numerato per ogni messaggio che hai inviato, così la domanda di un’ora fa è a un clic di distanza. Si limita a leggere la sessione: non invia, non annulla e non elimina mai nulla.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/it/hero-dark.png">
-  <img width="100%" alt="Una sessione di esempio in OpenCode Desktop con la striscia di quadrati numerati sul bordo destro della finestra: ↩ in alto, i quadrati 5 e 7 contrassegnati in verde e in viola, una linea dopo il 5 dove il contesto è stato compattato, i puntini di sospensione al posto dell’8 e del 9, poi il 10 e ★. Sotto ogni risposta, ↑ #4 · 10:42 indica il messaggio a cui risponde e quando è stato inviato" src="docs/screenshots/it/hero-light.png">
+  <img width="100%" alt="Una sessione di esempio in OpenCode Desktop con la striscia di quadrati numerati a sinistra del testo della conversazione: ↩ in alto, i quadrati 5 e 7 contrassegnati in verde e in viola, una linea dopo il 5 dove il contesto è stato compattato, i puntini di sospensione al posto dell’8 e del 9, poi il 10 e ★. Sotto ogni risposta, ↑ #4 · 10:42 indica il messaggio a cui risponde e quando è stato inviato" src="docs/screenshots/it/hero-light.png">
 </picture>
 
 <table>
@@ -88,7 +88,7 @@ Una linea punteggiata per un nuovo giorno, una continua per una compattazione.
 </tr>
 </table>
 
-## Installazione · v0.7.1
+## Installazione · v0.8.0
 
 **Hai già Waypoints?** Se viene da npm, basta eseguire `opencode plugin update opencode-waypoints`. Se viene da un tag GitHub o da una copia locale, prima rimuovilo: il comando che hai usato con `remove` al posto di `add`, oppure il suo percorso in `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Attivalo quando OpenCode Desktop te lo chiede; il plugin non richiede permessi aggiuntivi. Oppure, per fissare questa versione:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
 ```
 
 <details>
 <summary><strong>Cartella locale, ZIP o a mano</strong></summary>
 
-1. Estrai lo [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.1.zip) in una cartella permanente o clona il repository. Il plugin compilato è incluso; non serve installare nulla con npm.
+1. Estrai lo [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.8.0.zip) in una cartella permanente o clona il repository. Il plugin compilato è incluso; non serve installare nulla con npm.
 
    ```sh
-   git clone --branch v0.7.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.8.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In quella cartella esegui il programma di installazione (Node.js 24 o successivo). Controlla l’anteprima e conferma.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti, e Waypoints 0.7 non si carica in OpenCode Desktop 2.5.1. In quella versione, rimuovi ogni altra voce di Waypoints, fissa la versione 0.2.1 con **uno** di questi comandi e non aggiornare quella voce:
+OpenCode Desktop 2.6 non carica più Waypoints 0.2.1 né le versioni precedenti, e Waypoints 0.8 non si carica in OpenCode Desktop 2.5.1. In quella versione, rimuovi ogni altra voce di Waypoints, fissa la versione 0.2.1 con **uno** di questi comandi e non aggiornare quella voce:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -177,7 +177,7 @@ Se passi da una copia locale, rimuovi prima il suo percorso da `opencode.json(c)
 
 #### La striscia
 
-Apri una sessione in cui hai inviato almeno due messaggi. La striscia è una colonna stretta sul bordo destro della finestra, con il messaggio più vecchio in alto. Ha una colonna tutta sua, quindi non copre mai la conversazione, il pannello laterale né le impostazioni. Il quadrato del messaggio che stai leggendo è evidenziato; i quadrati colorati sono contrassegni. Una sessione lunga viene tagliata come i numeri di pagina di una tabella: la striscia mostra il primo messaggio, l’ultimo e quelli intorno a quello che stai leggendo, con **…** al posto degli altri. Fai clic su un **…** per vedere i messaggi che nasconde; la rotellina del mouse non sposta la striscia. La striscia torna a seguire la tua lettura quando scorri la conversazione. Un **…** mostra ciò che nasconde: i suoi puntini prendono i colori dei contrassegni, una linea continua indica una compattazione e una punteggiata un nuovo giorno. Tieni il puntatore sopra per vedere quanti messaggi contrassegnati e compattazioni contiene e, in una sessione di più giorni, le date che copre.
+Apri una sessione in cui hai inviato almeno due messaggi. La striscia è una stretta colonna di quadrati subito a sinistra del testo della conversazione, con il messaggio più vecchio in alto. Resta accanto al testo quando si apre il pannello laterale o le schede sono a sinistra, e sale quando cresce la casella in cui scrivi. In una finestra stretta, e in OpenCode Desktop prima della 2.6.4, ha invece una colonna tutta sua sul bordo destro della finestra. Il quadrato del messaggio che stai leggendo è evidenziato; i quadrati colorati sono contrassegni. Una sessione lunga viene tagliata come i numeri di pagina di una tabella: la striscia mostra il primo messaggio, l’ultimo e quelli intorno a quello che stai leggendo, con **…** al posto degli altri. Fai clic su un **…** per vedere i messaggi che nasconde; la rotellina del mouse non sposta la striscia, e nemmeno la conversazione finché il puntatore è su un quadrato. La striscia torna a seguire la tua lettura quando scorri la conversazione. Un **…** mostra ciò che nasconde: i suoi puntini prendono i colori dei contrassegni, una linea continua indica una compattazione e una punteggiata un nuovo giorno. Tieni il puntatore sopra per vedere quanti messaggi contrassegnati e compattazioni contiene e, in una sessione di più giorni, le date che copre. Mentre l’agente aspetta la tua risposta a una domanda, la striscia sta subito sopra; se la domanda ha molte opzioni, la parte alta della striscia può finire sull’intestazione della sessione.
 
 - **Saltare:** fai clic su un quadrato. La conversazione va a quel messaggio, anche quando si trova molto indietro, in una parte della cronologia non ancora caricata. Il quadrato lampeggia mentre Waypoints cerca il messaggio; se non riesce a raggiungerlo in pochi secondi, un breve avviso lo segnala.
 - **Tornare indietro:** dopo un salto, in cima alla striscia compare un quadrato **↩**. Ti riporta all’inizio del messaggio che stavi leggendo, non al punto esatto dello schermo. Ricorda gli ultimi 20 salti di ogni sessione finché non chiudi la finestra.
@@ -202,7 +202,7 @@ I contrassegni sono conservati per ogni sessione e seguono il messaggio, non il 
 
 Il menu di un quadrato e quello dei tuoi messaggi nella conversazione hanno anche **Usa di nuovo**. Mette il testo di quel messaggio nella casella in cui scrivi, nel punto del cursore, e ci sposta il focus della tastiera, così puoi modificarlo prima di inviarlo. Se quello che avevi scritto non finisce con uno spazio o un a capo, prima del testo viene aggiunto un a capo. Waypoints non invia mai nulla e non sostituisce né cancella mai quello che avevi scritto. Gli allegati non vengono copiati; per un messaggio che ne aveva, la voce diventa **Usa di nuovo (senza allegati)**. Per un comando ottieni quello che avevi digitato. Se il messaggio non si può leggere, un breve avviso lo segnala.
 
-Funziona solo nella sessione che stai guardando: nel menu di un quadrato la voce è disattivata quando non si può usare. Un messaggio con soli allegati non ha testo da usare di nuovo: nel suo menu nella conversazione la voce non c’è, e nel menu del suo quadrato è disattivata. Con le impostazioni aperte, la voce nel menu di un quadrato non fa nulla; chiudi prima le impostazioni.
+Funziona solo nella sessione che stai guardando: nel menu di un quadrato la voce è disattivata quando non si può usare. Un messaggio con soli allegati non ha testo da usare di nuovo: nel suo menu nella conversazione la voce non c’è, e nel menu del suo quadrato è disattivata. Con le impostazioni aperte, la striscia accanto alla conversazione non viene mostrata; dove la striscia è sul bordo della finestra, la voce nel menu di un quadrato non fa nulla finché non chiudi le impostazioni.
 
 #### Compattazione
 
@@ -246,7 +246,7 @@ Nessun comando ha una scorciatoia. Assegnane una in **Impostazioni › Scorciato
 <details>
 <summary><strong>Compatibilità, limiti e cosa è stato verificato</strong></summary>
 
-Verificato su Linux con un profilo usa e getta e sessioni di esempio a cui rispondeva un modello finto: un plugin di supporto e l’interfaccia di ispezione dell’app stessa hanno eseguito una serie di controlli dentro l’app reale, prima con OpenCode Desktop 2.6.1 e poi di nuovo con la 2.6.4, la 2.6.6 e la 2.6.7; i controlli di questa versione sono stati eseguiti con la 2.6.7. Coprono la striscia accanto al pannello laterale e alle impostazioni, il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, la tastiera, i contrassegni da entrambi i menu e dopo un riavvio, il contrassegno da una risposta, il nome di un contrassegno (scritto, incollato, cambiato, tolto e dopo un riavvio), il filtro **★**, **↑ #7** sotto le risposte con l’ora del messaggio a cui rispondono (oggi, e la data in un altro giorno, in inglese e in spagnolo), **Usa di nuovo** da entrambi i menu (quello che avevi scritto resta, il testo va su una riga a sé, non viene inviato nulla, e la voce per un messaggio con un allegato), **Usa di nuovo** con le impostazioni aperte, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, un messaggio con un solo allegato, le sessioni dei subagenti, due giorni in una sessione, il cambio rapido di sessione, entrambi gli interruttori, i quattro comandi, tutti presenti nella palette dei comandi e uno scelto da lì, i temi chiaro e scuro, lo scorrimento fluido in sessioni di 230 e 3000 messaggi, l’installazione del pacchetto da un registro npm locale usa e getta con la sua finestra di consenso e il caricamento di una cartella locale indicata in `opencode.json`, aggiunta a mano e con il programma di installazione. Dalla riga di comando sono stati provati anche `opencode plugin update` e `opencode plugin remove` con quel registro. La versione 0.6.0 è stata installata anche da npm e dal suo tag GitHub in un profilo usa e getta, verificando la finestra di consenso e la striscia. I gesti erano simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
+Verificato su Linux con un profilo usa e getta e sessioni di esempio a cui rispondeva un modello finto: un plugin di supporto e l’interfaccia di ispezione dell’app stessa hanno eseguito una serie di controlli dentro l’app reale, prima con OpenCode Desktop 2.6.1 e poi di nuovo con la 2.6.4, la 2.6.6 e la 2.6.7; i controlli di questa versione sono stati eseguiti con la 2.6.7, e quelli sulla posizione della striscia anche con la 2.6.1, che la mette sul bordo della finestra. Coprono la striscia accanto al testo della conversazione (con il pannello laterale aperto, con le schede a sinistra, con una bozza lunga, mentre l’agente chiede qualcosa e in una finestra che diventa stretta e poi di nuovo larga), le impostazioni senza nulla sopra, il salto a messaggi caricati e non caricati, il salto ripetuto due volte allo stesso messaggio, il ritorno indietro, la tastiera, i contrassegni da entrambi i menu e dopo un riavvio, il contrassegno da una risposta, il nome di un contrassegno (scritto, incollato, cambiato, tolto e dopo un riavvio), il filtro **★**, **↑ #7** sotto le risposte con l’ora del messaggio a cui rispondono (oggi, e la data in un altro giorno, in inglese e in spagnolo), **Usa di nuovo** da entrambi i menu (quello che avevi scritto resta, il testo va su una riga a sé, non viene inviato nulla, e la voce per un messaggio con un allegato), **Usa di nuovo** con le impostazioni aperte, la compattazione, l’annullamento seguito da un nuovo invio, i messaggi in coda, un messaggio con un solo allegato, le sessioni dei subagenti, due giorni in una sessione, il cambio rapido di sessione, entrambi gli interruttori, i quattro comandi, tutti presenti nella palette dei comandi e uno scelto da lì, i temi chiaro e scuro, lo scorrimento fluido in sessioni di 230 e 3000 messaggi, l’installazione del pacchetto da un registro npm locale usa e getta con la sua finestra di consenso e il caricamento di una cartella locale indicata in `opencode.json`, aggiunta a mano e con il programma di installazione. Dalla riga di comando sono stati provati anche `opencode plugin update` e `opencode plugin remove` con quel registro. La versione 0.6.0 è stata installata anche da npm e dal suo tag GitHub in un profilo usa e getta, verificando la finestra di consenso e la striscia. I gesti erano simulati, non la mano di una persona. Per tutto il resto, test automatici simulano l’app.
 
 Non verificato: l’uso quotidiano in un profilo reale, le sessioni a cui risponde un modello reale, Windows, macOS, più server, le lingue scritte da destra a sinistra, uno screen reader, le sessioni create con un fork, l’app che esegue una copia aggiornata, e temi diversi dal chiaro e dallo scuro dell’app. Su Windows e macOS vengono eseguiti solo i test automatici.
 

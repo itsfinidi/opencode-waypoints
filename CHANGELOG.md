@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.8.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.8.0) — The strip goes in the conversation
+
+- In OpenCode Desktop, the strip is now right beside the conversation's text, on
+  its left, instead of at the window's right edge. It stays there when the side
+  panel opens, and it moves up when the box where you type grows or a terminal
+  opens at the bottom. While the agent waits for your answer to a question, it
+  sits right above the question.
+- The squares are a little smaller there (16 points), so they fit in the margin
+  beside the text. The preview cards and the hover texts open to the right.
+- The strip keeps its own column at the window's right edge in a narrow window,
+  and in OpenCode Desktop before 2.6.4, which has no place for it in the
+  conversation.
+- "Waypoints: diagnostics" says where the strip is.
+- A preview card can no longer come back under the menu of a square.
+- Paging with "…" is steady. The "…" you click stays under the pointer, whatever
+  lines the new page has. At the first or the last page a message takes its
+  place, and a click too many there no longer jumps to it.
+- The page you went to stays when the pointer leaves the strip, until you move
+  the conversation.
+- The dots of "…" are in the middle of their square.
+- A square's preview card always opens again. Until now, one that Escape closed,
+  or that you had looked at before pressing Escape or changing session, stayed
+  away until OpenCode restarted.
+- The text of a compaction line, a day line or a "…" shows at once, like the
+  cards. Before, it took half a second, and it did not come back after a click or
+  Escape.
+- Two things to know: the conversation is 8 points shorter, and the top of the
+  strip can go over the session's header while a question with many options is
+  open.
+- The terminal does not change.
+- The guides in other languages were translated without a native speaker's
+  review.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.8.0`.
+
 ## [0.7.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.7.1) — A clearer page on npm
 
 - The package's page on npm now shows pictures and describes what 0.7 brought:

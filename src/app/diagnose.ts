@@ -1,7 +1,7 @@
 // What works and what does not, for a bug report. No message text and no id but the session's.
 import type { Feed } from "../source/feed"
 import type { Parts } from "./contributions"
-import { problems } from "../guard"
+import { guard, problems } from "../guard"
 
 /** The package version, put in by scripts/build.mjs; "dev" when the source runs unbuilt. */
 declare const WAYPOINTS_VERSION: string | undefined
@@ -13,6 +13,8 @@ const SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "To
 export interface DiagnoseDeps {
   feed: Feed
   parts: Parts
+  /** Where the strip goes now. */
+  place?: () => string | undefined
 }
 
 /** One line per part: services, parts added, the message list, problems, versions. */
@@ -34,7 +36,8 @@ export function diagnoseLines(ctx: WindowContext, deps: DiagnoseDeps, t: (key: s
     ...(state.status === "failed" ? [state.cause] : []),
   ]
   const found = [...problems()].map(([part, error]) => `${part}: ${error}`)
-  const parts = deps.parts.names()
+  const place = guard("diagnose.place", () => deps.place?.(), undefined)
+  const parts = deps.parts.names().map((name) => (name === "rail" && place ? `rail (${place})` : name))
   return [
     `${t("diagnose.services")}: ${SERVICES.map((name) => `${name} ${has(name) ? "✓" : "✗"}`).join(", ")}`,
     `${t("diagnose.slots")}: ${parts.length > 0 ? parts.join(", ") : none}`,

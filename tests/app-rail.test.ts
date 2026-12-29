@@ -1,11 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest"
 import { problems } from "../src/guard"
 import { startWindow } from "../src/app/window"
+import { insideRoom, lift, supportsInside } from "../src/app/place"
 import * as build from "../src/model/build"
 import * as window from "../src/model/window"
 import * as messages from "../src/source/messages"
 import { assistant, childSession, compaction, idle, msgID, rootSession, transcript, user } from "./fixtures/api"
-import { fakeCtx, session } from "./fixtures/ctx"
+import { fakeCtx, session, type FakeOptions } from "./fixtures/ctx"
 import { byKey, node, walk, type FakeNode } from "./fixtures/ui"
 
 // Spies on what the active-message handler must never do.
@@ -33,8 +34,8 @@ beforeEach(() => {
 })
 
 /** A window showing `SESSION` with `count` exchanges, its list and (unless `loaded` is false) its whole conversation loaded. */
-async function shown(count: number, data: unknown = rootSession(SESSION), loaded = true) {
-  const fake = fakeCtx()
+async function shown(count: number, data: unknown = rootSession(SESSION), loaded = true, options: FakeOptions = {}) {
+  const fake = fakeCtx(options)
   fake.server.put("local", SESSION, { data, messages: transcript(count), inbox: [] })
   fake.server.put("local", OTHER, { data: rootSession(OTHER), messages: transcript(5), inbox: [] })
   fake.route(session(SESSION))
@@ -57,7 +58,7 @@ test("hover opens only the current preview without reading the session again", a
     timeline.Changed.emit()
   }
   const button = (n: number) => byKey(draw(fake)!, square(n))!
-  const tip = (n: number) => walk(button(n)).find((node) => node.type === "tooltip")
+  const tip = (n: number) => walk(button(n)).find((node) => node.type === "tooltip" && node.props.open === true)
   answer("One")
   expect(tip(1)).toBeUndefined()
   button(1).props.onHover({ entered: true })
@@ -82,7 +83,7 @@ test("hover opens only the current preview without reading the session again", a
 test("the square dismisses its preview when the menu takes the pointer without a leave", async () => {
   const fake = await shown(3)
   const target = () => byKey(draw(fake)!, square(2))!
-  const preview = () => walk(target()).some((n) => n.type === "tooltip")
+  const preview = () => walk(target()).some((n) => n.type === "tooltip" && n.props.open === true)
   target().props.onHover({ entered: true })
   expect(preview()).toBe(true)
   target().props.onContextMenu({ x: 800, y: 450 })
@@ -90,6 +91,23 @@ test("the square dismisses its preview when the menu takes the pointer without a
   expect(preview()).toBe(false)
   await fake.clock.flush()
   target().props.onHover({ entered: true })
+  expect(preview()).toBe(true)
+})
+
+test("while a square's menu is open, the pointer over a square opens no preview under it", async () => {
+  const fake = await shown(3)
+  let close: (picked: string | null) => void = () => {}
+  fake.services.Menu.OpenAsync.mockImplementationOnce(() => new Promise((done) => (close = done)))
+  const preview = () => walk(draw(fake)!).some((n) => n.type === "tooltip" && n.props.open === true)
+  const over = (n: number) => byKey(draw(fake)!, square(n))!.props.onHover({ entered: true })
+  over(2)
+  byKey(draw(fake)!, square(2))!.props.onContextMenu({ x: 800, y: 450 })
+  // Without its card the square is drawn again, under the same pointer.
+  over(2)
+  expect(preview()).toBe(false)
+  close(null)
+  await fake.clock.flush()
+  over(3)
   expect(preview()).toBe(true)
 })
 
@@ -469,4 +487,270 @@ test("a message just sent is the one selected, until the reader scrolls back pas
   expect(selected()).toEqual([1])
   fake.read(msgID(3))
   expect(selected()).toEqual([3])
+})
+
+// ---- Inside the conversation (`composer.before`, contract 1.22) or at the window's edge.
+
+const NEW = { contract: "1.23" }
+const INSIDE_PROPS = { sessionId: SESSION, directory: "/sample/project", draft: false }
+/** Draws both slots as the app does, `window.right` first, and says what each shows. */
+async function both(fake: ReturnType<typeof fakeCtx>, props: Record<string, unknown> = PROPS) {
+  fake.render("strip", props)
+  await fake.clock.advance(0)
+  return { edge: fake.render("strip", props) as FakeNode | null, inside: fake.render("inside", INSIDE_PROPS) as FakeNode | null }
+}
+const wide = (count: number, options: FakeOptions = NEW) => shown(count, rootSession(SESSION), true, options)
+
+test("composer.before is there since contract 1.22", () => {
+  expect(["1.22", "1.23", "1.100", "2.0"].map(supportsInside)).toEqual([true, true, true, true])
+  expect(["1.21", "1.3", "0.99", "", "new", undefined, null, 1.22].map(supportsInside)).toEqual([false, false, false, false, false, false, false, false])
+})
+
+test("the strip is centred beside the conversation, and lower when a long draft would push it under the header", () => {
+  expect(insideRoom(823)).toEqual({ calm: 658, tall: 523 })
+  // Centred in a high window: as much above as below while the composer has one line.
+  expect(lift(1000, 216)).toBe(309.5)
+  // Lower in this one, which leaves the pane at the bottom (288) its room.
+  expect(lift(823, 216)).toBe(154)
+  expect(lift(500, 190)).toBe(0)
+  expect(lift(500, 260)).toBe(0)
+  expect(insideRoom(100)).toEqual({ calm: 0, tall: 0 })
+})
+
+test("an app before contract 1.22 has the strip at the window's edge, as before", async () => {
+  const fake = await wide(3, {})
+  expect(fake.slots.map((slot) => slot.at).filter((at) => /^window|^composer/.test(at))).toEqual(["window.right"])
+  const { edge } = await both(fake)
+  expect(edge!.props.w).toBe(34)
+  expect(byKey(edge!, square(1))!.props.w).toBe(22)
+})
+
+test("with composer.before the strip hangs in the conversation's margin and the edge is empty", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const { edge, inside } = await both(fake)
+  expect(edge).toBeNull()
+  // No height of its own: the conversation keeps its room, and only the squares take clicks.
+  expect(inside!.props.h).toBe(0)
+  const rail = byKey(inside!, "rail")!
+  expect(rail.props).toMatchObject({ w: 16, pin: { left: -11 } })
+  expect(rail.props.h).toBeUndefined()
+  expect(shownKeys(inside)).toEqual([square(1), "gap:head", square(13), square(14), square(15), square(16), square(17), "gap:tail", square(30)])
+  // ↩ 16 + 4 + 9 squares with 8 spaces + 4 + ★ 16
+  expect(rail.props.pin.bottom).toBe(lift(823, 216))
+  byKey(inside!, square(16))!.props.onPress({ kind: "press" })
+  expect(fake.services.Timeline.ScrollToMessage).toHaveBeenLastCalledWith(SESSION, msgID(16), { highlight: true })
+})
+
+test("inside, nothing is drawn for another session, a draft, the setting off or one message", async () => {
+  const fake = await wide(3)
+  expect((await both(fake)).inside).not.toBeNull()
+  expect(fake.render("inside", { ...INSIDE_PROPS, sessionId: OTHER })).toBeNull()
+  expect(fake.render("inside", { directory: "/sample/project", draft: true })).toBeNull()
+  fake.store.Value("settings", {}).Set({ strip: false, numbers: true })
+  expect(await both(fake)).toEqual({ edge: null, inside: null })
+  expect(await both(await wide(1))).toEqual({ edge: null, inside: null })
+})
+
+test("inside waits for the height, and redraws when it comes or changes", async () => {
+  const fake = await wide(30)
+  expect(fake.render("inside", INSIDE_PROPS)).toBeNull()
+  const before = fake.signalOf("inside")!.Version()
+  expect((await both(fake)).inside).not.toBeNull()
+  expect(fake.signalOf("inside")!.Version()).toBeGreaterThan(before)
+  const settled = fake.signalOf("inside")!.Version()
+  await both(fake)
+  expect(fake.signalOf("inside")!.Version()).toBe(settled)
+  const low = (await both(fake, { ...PROPS, height: 460 })).inside!
+  expect(shownKeys(low).length).toBeLessThan(9)
+  expect(byKey(low, "rail")!.props.pin.bottom).toBeGreaterThanOrEqual(0)
+})
+
+test("a narrow window has the strip at its edge, and a wide one inside again", async () => {
+  const fake = await wide(5)
+  fake.resize("narrow")
+  const narrow = await both(fake)
+  expect(narrow.inside).toBeNull()
+  expect(byKey(narrow.edge!, square(1))!.props.w).toBe(22)
+  fake.resize("wide")
+  const again = await both(fake)
+  expect(again.edge).toBeNull()
+  expect(byKey(again.inside!, square(1))!.props.w).toBe(16)
+})
+
+test("changing side forgets the hover and its card", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const first = (await both(fake)).inside!
+  byKey(first, "strip")!.props.onHover({ kind: "hover", entered: true })
+  byKey(first, square(15))!.props.onHover({ kind: "hover", entered: true })
+  const tips = (root: FakeNode | null) => walk(root!).filter((n) => n.type === "tooltip" && n.props.open === true).length
+  expect(tips((await both(fake)).inside)).toBe(1)
+  // The pointer's leave never comes: its square is gone with the slot.
+  fake.resize("narrow")
+  expect(tips((await both(fake)).edge)).toBe(0)
+  fake.read(msgID(25))
+  expect(shownKeys((await both(fake)).edge)).toContain(square(25))
+})
+
+test("without Layout, with a Narrow that fails or with the slot refused, the strip stays at the edge", async () => {
+  const none = await wide(3, { ...NEW, broken: ["Layout"] })
+  expect(await both(none)).toMatchObject({ inside: null, edge: { props: { w: 34 } } })
+  const failing = await wide(3)
+  failing.services.Layout.Narrow.mockImplementation(() => {
+    throw new Error("no layout")
+  })
+  expect(await both(failing)).toMatchObject({ inside: null, edge: { props: { w: 34 } } })
+  const refused = await wide(3, { ...NEW, refused: ["composer.before"] })
+  expect((await both(refused)).edge!.props.w).toBe(34)
+  expect(problems().has("rail.inside")).toBe(true)
+})
+
+test("the focus command finds the square inside the conversation", async () => {
+  const fake = await wide(5)
+  fake.read(msgID(3))
+  await both(fake)
+  fake.added.commands.find((command) => command.id === "focus").run()
+  expect(fake.services.Layout.Focus).toHaveBeenCalledWith(square(3))
+  expect(byKey((await both(fake)).inside!, square(3))!.props.outline).toBe("border-focus")
+})
+
+test("the diagnostics say where the strip is", async () => {
+  const report = async (fake: ReturnType<typeof fakeCtx>) => {
+    await both(fake)
+    fake.added.commands.find((command) => command.id === "diagnose").run()
+    return (fake.services.Dialog.AlertAsync.mock.calls.at(-1)![0] as { body: string }).body
+  }
+  const fake = await wide(3)
+  expect(await report(fake)).toContain("rail (conversation)")
+  fake.resize("narrow")
+  expect(await report(fake)).toContain("rail (edge)")
+})
+
+test("while the agent waits for an answer the strip is right above its card, and shorter in a low window", async () => {
+  expect(insideRoom(823, "question")).toEqual({ calm: 658, tall: 435 })
+  expect(lift(823, 216, "question")).toBe(0)
+  expect(lift(823, 216, "permission")).toBe(lift(823, 216))
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const look = async (status: string) => {
+    fake.route({ ...session(SESSION), status } as ReturnType<typeof session>)
+    await fake.clock.advance(1)
+    const rail = async (height: number) => byKey((await both(fake, { ...PROPS, height })).inside!, "rail")!
+    return { bottom: (await rail(823)).props.pin.bottom, squares: shownKeys(await rail(523)).length }
+  }
+  const calm = await look("busy")
+  const question = await look("waiting-question")
+  const permission = await look("waiting-permission")
+  expect([calm.bottom, question.bottom, permission.bottom]).toEqual([154, 0, 154])
+  // The card of either can be high.
+  expect(question.squares).toBeLessThan(calm.squares)
+  expect(permission.squares).toBe(question.squares)
+  expect(await look("idle")).toEqual(calm)
+})
+
+test("a menu that fails does not keep the previews away", async () => {
+  const fake = await shown(3)
+  fake.services.Menu.OpenAsync.mockImplementationOnce(() => Promise.reject(new Error("no menu")))
+  byKey(draw(fake)!, square(3))!.props.onContextMenu({ x: 800, y: 450 })
+  await fake.clock.flush()
+  byKey(draw(fake)!, square(3))!.props.onHover({ entered: true })
+  expect(walk(draw(fake)!).some((n) => n.type === "tooltip" && n.props.open === true)).toBe(true)
+})
+
+/** The distance from the bottom of the strip's column to the entry `key`, from what each one takes. */
+const above = (root: FakeNode, key: string) => {
+  const rail = walk(root).find((node) => node.props.pin?.bottom !== undefined && byKey(node, "list"))!
+  let y = rail.props.pin.bottom + 20
+  for (const child of [...byKey(root, "list")!.children].reverse()) {
+    if (child.props.key === key) return y
+    y += (child.props.h as number) + ((child.props.mt as number | undefined) ?? 0)
+  }
+  throw new Error(`no ${key}`)
+}
+
+for (const at of ["inside", "edge"] as const)
+  test(`${at}: the gap being pressed stays under the pointer, and one click too many at the end jumps nowhere`, async () => {
+    const fake = await wide(30, at === "inside" ? NEW : {})
+    // Compactions: some pages have lines and others none.
+    fake.server.put("local", SESSION, {
+      data: rootSession(SESSION),
+      messages: transcript(30).flatMap((message, index) => (index === 3 * 9 || index === 3 * 15 || index === 3 * 16 ? [{ id: `msg_c${index}`, type: "compaction", status: "completed", reason: "auto", summary: "", time: { created: (message.time as { created: number }).created - 1 } }, message] : [message])),
+      inbox: [],
+    })
+    fake.route(session(OTHER))
+    await fake.clock.flush()
+    fake.route(session(SESSION))
+    await fake.clock.flush()
+    fake.read(msgID(30))
+    const now = async () => (await both(fake))[at]!
+    byKey(await now(), "strip")!.props.onHover({ kind: "hover", entered: true })
+    let lines = 0
+    for (const id of ["head", "tail"]) {
+      const place = above(await now(), `gap:${id}`)
+      for (let press = 0; press < 5; press++) {
+        byKey(await now(), `gap:${id}`)!.props.onPress({ kind: "press" })
+        const root = await now()
+        lines += shownKeys(root).filter((key) => key.startsWith("cmp:")).length
+        if (press < 4) expect(above(root, `gap:${id}`), `${id}, press ${press + 1}`).toBe(place)
+      }
+      // The last page has no hole: a message took the gap's place, under the pointer.
+      const next = square(id === "head" ? 2 : 29)
+      // Only the jumps to it: an earlier one may still be looking for its message.
+      const jumps = () => fake.services.Timeline.ScrollToMessage.mock.calls.filter((call) => `sq:${call[1]}` === next).length
+      expect(above(await now(), next)).toBe(place)
+      const press = async () => byKey(await now(), next)!.props.onPress({ kind: "press" })
+      await press()
+      await fake.clock.advance(1)
+      await press()
+      expect(jumps(), `${id}: still clicking`).toBe(0)
+      // Clicks after a pause are meant for the message, and so are those of a pointer that comes back.
+      if (id === "head") await fake.clock.advance(2)
+      else {
+        byKey(await now(), next)!.props.onHover({ kind: "hover", entered: false })
+        byKey(await now(), next)!.props.onHover({ kind: "hover", entered: true })
+      }
+      await press()
+      expect(jumps(), id).toBeGreaterThan(0)
+      await fake.clock.flush()
+    }
+    expect(lines).toBeGreaterThan(0)
+  })
+
+test("the page stays when the pointer leaves, until the reader moves the conversation", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(30))
+  const now = async () => (await both(fake)).inside!
+  const hover = async (entered: boolean) => byKey(await now(), "strip")!.props.onHover({ kind: "hover", entered })
+  await hover(true)
+  byKey(await now(), "gap:head")!.props.onPress({ kind: "press" })
+  const page = shownKeys(await now())
+  expect(page).toContain(square(19))
+  await hover(false)
+  expect(shownKeys(await now())).toEqual(page)
+  fake.read(msgID(29))
+  expect(shownKeys(await now())).toContain(square(29))
+  // Moved while the pointer was over the strip: it follows as soon as the pointer leaves.
+  await hover(true)
+  byKey(await now(), "gap:head")!.props.onPress({ kind: "press" })
+  fake.read(msgID(28))
+  expect(shownKeys(await now())).not.toContain(square(28))
+  await hover(false)
+  expect(shownKeys(await now())).toContain(square(28))
+})
+
+test("a gap's text opens under the pointer, goes when the gap is pressed and comes back with the pointer", async () => {
+  const fake = await shown(30)
+  fake.read(msgID(15))
+  const gap = () => byKey(draw(fake)!, "gap:head")!
+  const open = () => walk(gap()).some((n) => n.type === "tooltip" && n.props.open === true)
+  gap().props.onHover({ kind: "hover", entered: true })
+  expect(open()).toBe(true)
+  gap().props.onPress({ kind: "press" })
+  expect(open()).toBe(false)
+  gap().props.onHover({ kind: "hover", entered: false })
+  gap().props.onHover({ kind: "hover", entered: true })
+  expect(open()).toBe(true)
+  byKey(draw(fake)!, "strip")!.props.onHover({ kind: "hover", entered: false })
+  expect(open()).toBe(false)
 })

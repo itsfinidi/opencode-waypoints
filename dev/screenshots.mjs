@@ -4,8 +4,9 @@
 //   hero-dark.png, hero-light.png  the whole window (1400×868 points): the made-up session of
 //                dev/demo.mjs, a mark the gap hides, two marks in view, a jump to the 4th question
 //                (↩) and "↑ #n · time" under the replies, in the dark and light theme
-// and six feature pictures, all one frame of 600×400 points (1200×800 pixels), cut from a window
-// 600 points wide so the frame holds the conversation and the strip whole, without the top bar.
+// and six feature pictures, in frames of 600×400 points (1200×800 pixels; jump.png 780×520), cut from the left of
+// a window whose side panel leaves the conversation 600 points, so the frame holds the conversation
+// and the strip beside its text whole, without the header.
 // Each shows another part of the conversation:
 //   jump.png     after the jump to 4: ↩, the square being read, and message 4 at the top
 //   time.png     an early question (2, else 3) with its reply and the "↑ #n · time" under it
@@ -73,19 +74,21 @@ const LANGUAGES = { en: "en_US.UTF-8", es: "es_ES.UTF-8", fr: "fr_FR.UTF-8", de:
 const CLOCK = 10 * 60 + 42
 /**
  * The monitors, in pixels at scale 2. The heroes' window is 1400×868 points. The feature pictures
- * come from windows 600 points wide, so the conversation sits next to the strip; at that width the
- * app uses its narrow layout (Session, Changes… tabs above the conversation) and the frame starts
- * below them. jump.png needs a short window (676 points): the strip is centred in the window and
- * the jumped-to message sits at the very top of the conversation, and both must fit one frame. The
- * other scenes take a taller one (800 points), which leaves the frame room to move between lines.
+ * come from windows as wide, with the side panel open (`beside`) so that the conversation has the
+ * 600 points of the frame: a window that narrow would use the app's narrow layout, where the strip
+ * goes to the window's edge. In jump.png the jumped-to
+ * message sits at the very top of the conversation and the strip below its middle: its frame is
+ * larger, in the same proportion, so both fit. The windows are taller than the frame, which leaves
+ * it room to move between lines.
  */
 const DESK = { size: "2800x1800", scale: 2 }
-const SHORT = { size: "1200x1416", scale: 2, name: "short" }
-const TALL = { size: "1200x1664", scale: 2, name: "tall" }
+const JUMP = { size: "2800x1784", scale: 2, name: "jump" }
+const TALL = { size: "2800x2024", scale: 2, name: "tall" }
 /** Room above a question's bubble at the frame's top edge, in points. */
 const ROOM = 16
-/** The frame of every feature picture, in points. */
-const FRAME = { w: 600, h: 400 }
+/** The frame of the feature pictures, in points, and the one of jump.png. */
+const FRAMES = { usual: { w: 600, h: 400 }, jump: { w: 780, h: 520 } }
+let FRAME = FRAMES.usual
 /**
  * When no message boundary gives a clean frame, the conversation is moved by `step` points at a
  * time, up to `steps` times each way (`pan`); after the jump to 4, down only, by `jump` points.
@@ -180,9 +183,9 @@ const stripRect = (s) => union(s.back.on && s.back.rect, ...s.entries.map((entry
 const describe = (s) => s.entries.map((e) => (e.kind === "square" ? `${e.number}${e.selected ? "*" : ""}${marked(e) ? "m" : ""}` : e.kind === "gap" ? `[${e.from}–${e.to}${e.dots.length ? ` ${e.dots.length} dot` : ""}]` : e.kind)).join(" ")
 
 /**
- * The frame of a feature picture: FRAME.w wide at the window's right edge (the strip and the
- * whole conversation column), FRAME.h high, holding every rect of `need` whole. It stays inside
- * the conversation's scroll area (no tabs, no composer) and above the round "↓" button the app
+ * The frame of a feature picture: FRAME.w wide from the window's left edge (the strip and the
+ * whole conversation column, `beside` the side panel), FRAME.h high, holding every rect of `need` whole. It stays inside
+ * the conversation's scroll area (no header, no composer) and above the round "↓" button the app
  * shows when the conversation is not at its end, and among the heights that hold `need` it
  * takes one whose top and bottom edges cut the fewest texts and bubbles, then the one nearest to
  * `prefer` ("top": `need` near the frame's top; "center": in its middle; "bottom": near its bottom).
@@ -190,16 +193,20 @@ const describe = (s) => s.entries.map((e) => (e.kind === "square" ? `${e.number}
 function frame(all, sessionId, need, prefer = "center") {
   const window = all.find((each) => each.key === "zoom")?.rect
   if (!window) throw new Error("no window rect (zoom)")
-  const x = window[0] + window[2] - FRAME.w
+  const x = window[0]
   const want = union(...need)
-  const scroll = all.find((each) => each.key === `scroll-${sessionId}`)?.rect
+  // The conversation scrolls under the session's header.
+  const header = all.find((each) => each.key === "session-header")?.rect
+  const under = header ? header[1] + header[3] : 0
+  const whole = all.find((each) => each.key === `scroll-${sessionId}`)?.rect
+  const scroll = whole && [whole[0], Math.max(whole[1], under), whole[2], whole[1] + whole[3] - Math.max(whole[1], under)]
   // The "↓" button (its key is jump-latest), shown while the conversation is not at its end.
   const down = scroll && all.find((each) => each.key === "jump-latest" && each.rect[2] > 0 && each.opacity !== 0)
   const above = down && [scroll[0], scroll[1], scroll[2], down.rect[1] - scroll[1]]
   if (!scroll) throw new Error(`no conversation of ${sessionId} on screen`)
   // The "↓" button is never in a frame: while it shows, the frame ends above it.
   const areas = [above || scroll]
-  const lines = conversationLines(all, x)
+  const lines = conversationLines(all, x, x + FRAME.w)
   // A text or bubble across an edge is a cut; so is one touching it within 3 points, unless the
   // scene asked for it (it is inside `need`: a bubble the app puts flush under the tabs).
   const through = (each, edge) => each.rect[1] < edge - 1 && each.rect[1] + each.rect[3] > edge + 1
@@ -224,9 +231,9 @@ function frame(all, sessionId, need, prefer = "center") {
   throw new Error(`${Math.round(want[2])}×${Math.round(want[3])} points at y ${Math.round(want[1])} do not fit a ${FRAME.w}×${FRAME.h} frame in the conversation`)
 }
 
-/** The texts and bubbles a frame must not cut: everything with text, and the question bubbles, right of `x`. */
-function conversationLines(all, x = 0) {
-  return all.filter((each) => ((typeof each.text === "string" && each.text.trim()) || each.key === "bubble") && each.rect[2] > 0 && each.rect[3] > 0 && each.opacity !== 0 && each.rect[0] + each.rect[2] > x)
+/** The texts and bubbles a frame must not cut: everything with text, and the question bubbles, between `x` and `end`. */
+function conversationLines(all, x = 0, end = FRAME.w) {
+  return all.filter((each) => ((typeof each.text === "string" && each.text.trim()) || each.key === "bubble") && each.rect[2] > 0 && each.rect[3] > 0 && each.opacity !== 0 && each.rect[0] + each.rect[2] > x && each.rect[0] < end)
 }
 /** A rect grown upwards by `room` points: a bubble with room above it. */
 const roomAbove = (rect, room = ROOM) => [rect[0], rect[1] - room, rect[2], rect[3] + room]
@@ -394,6 +401,19 @@ async function jumpTo(c, sessionId, number) {
   return strip(c)
 }
 
+/** The side panel open, leaving the conversation (and the gaps around it) the frame's width. */
+async function beside(c) {
+  const all = await c.app.ins.elements()
+  const panel = all.find((each) => each.key === "side-panel" && each.opacity > 0.5 && each.rect[2] > 0)
+  if (!panel) await c.app.ins.action("side-toggle", "click")
+  await sleep(1000)
+  const window = all.find((each) => each.key === "zoom").rect
+  await c.helper.order("resizeSide", { width: window[2] - FRAME.w - 8 })
+  await sleep(1200)
+  const s = await strip(c)
+  if (s.place !== "conversation") throw new Error(`the strip is not beside the conversation: ${s.place}`)
+}
+
 /** The demo session open with the jump to 4: ↩ shows. */
 async function stage(c, sessionId) {
   await open(c, sessionId)
@@ -504,6 +524,17 @@ async function jump(c, sessionId, dir, files) {
   const four = await turn(c, all, sessionId, 4)
   if (!four.bubble) throw new Error("question 4 is not on screen after the jump")
   let best = { placed: frame(all, sessionId, [stripRect(s), four.bubble.rect], "top"), path, s }
+  // A frame a few points lower or higher may already end between two lines.
+  for (let step = 1; best.placed.cuts && step <= 24; step++)
+    for (const h of [FRAMES.jump.h - step, FRAMES.jump.h + step]) {
+      if (!best.placed.cuts) break
+      FRAME = { ...FRAMES.jump, h }
+      try {
+        const placed = frame(all, sessionId, [stripRect(s), four.bubble.rect], "top")
+        if (!placed.cuts) best = { placed, path, s }
+      } catch {} // the strip does not fit in this one
+    }
+  if (best.placed.cuts) FRAME = FRAMES.jump
   if (best.placed.cuts) console.log(`jump: at the jump: frame cuts ${best.placed.cuts} (${best.placed.cut.join("; ")})`)
   let moved = 0
   for (let step = 0; step < FINE.jumpSteps && best.placed.cuts; step++) {
@@ -534,12 +565,12 @@ async function jump(c, sessionId, dir, files) {
 
 /**
  * A floating box the app drew for `anchor` (the preview card): the outermost box holding the
- * text node `match` finds that sits left of the anchor and is not as wide as the window.
+ * text node `match` finds that sits right of the anchor and is not as wide as the window.
  */
 function floatingBox(all, anchor, match) {
-  const texts = all.filter((each) => typeof each.text === "string" && match(each.text) && each.rect[0] + each.rect[2] <= anchor[0] + 1 && each.rect[2] > 0)
+  const texts = all.filter((each) => typeof each.text === "string" && match(each.text) && each.rect[0] >= anchor[0] + anchor[2] - 1 && each.rect[2] > 0)
   for (const text of texts) {
-    const boxes = all.filter((each) => (text.path === each.path || text.path.startsWith(`${each.path}/`)) && each.rect[2] > 0 && each.rect[2] < 500 && each.rect[0] + each.rect[2] <= anchor[0] + 1)
+    const boxes = all.filter((each) => (text.path === each.path || text.path.startsWith(`${each.path}/`)) && each.rect[2] > 0 && each.rect[2] < 500 && each.rect[0] >= anchor[0] + anchor[2] - 1)
     if (boxes.length) return boxes.reduce((big, each) => (each.rect[2] * each.rect[3] > big.rect[2] * big.rect[3] ? each : big)).rect
   }
   return undefined
@@ -638,7 +669,7 @@ async function time(c, sessionId, dir, files) {
 
 /**
  * days.png: the two-day session in its time zone, the pointer on the day line until its help shows.
- * That help is the app's own tooltip, which its element tree does not list: its box is what
+ * That help is drawn over everything by the app: its box is what
  * changed, next to the day line, between a shot before the hover and one during it. The day line
  * stays where it is while the conversation scrolls, so the conversation is then put where the
  * help covers no text or bubble (its end, then each question at the top), and the help shot again.
@@ -647,35 +678,40 @@ async function days(c, language, sessions, dir, files) {
   const sid = sessions.days.id
   await c.app.launch({ LANG: LANGUAGES[language], TZ: midnightAt(sessions.days.split) })
   await open(c, sid)
+  await beside(c)
   await settled(c, sid)
   await sleep(1500)
   const s = await strip(c)
   const day = s.entries.find((entry) => entry.kind === "day")
   if (!day || !s.entries.some((entry) => entry.kind === "compaction")) throw new Error(`no day line or no compaction line: ${describe(s)}`)
   const numbers = c.numbering(await c.api.messages(sid))
-  const positions = [null, ...numbers.users.map((_, index) => index).reverse()]
+  const starts = [null, ...numbers.users.map((_, index) => index).reverse()]
+  // Then from the end again, moved a few points at a time: the text is right beside the strip, so
+  // the help fits only between two lines of it.
+  const positions = [...starts.map((index) => ({ index })), ...Array.from({ length: 12 }, (_, step) => ({ index: numbers.users.length - 1, moved: (step + 1) * 14 }))]
   let best
-  for (const index of positions) {
+  for (const { index, moved } of positions) {
     if (index !== null) {
       await c.helper.order("scroll", { sessionId: sid, messageId: numbers.users[index] })
       await settled(c, sid)
       await sleep(1000)
     }
-    const where = index === null ? "the end" : `question ${index + 1} at the top`
+    if (moved) await pan(c, sid, moved, numbers.users[index])
+    const where = index === null ? "the end" : `question ${index + 1} at the top${moved ? `, moved ${moved} points` : ""}`
     const shown = await showHelp(c, day)
     if (!shown) {
       console.log(`days: ${where}: the help did not show`)
       continue
     }
     // What the help covers, in the shot before it showed: plain background, or something drawn
-    // (text rects are as wide as the column, so the pixels tell; the strip's column is left out).
+    // (text rects are as wide as the column, so the pixels tell; the strip's column is left out, on the help's other side).
     // The conversation's scroll bar and the panel's border are no text: the check stops at the bar.
     const bar = shown.all.find((each) => each.key === "scroll-bar" && each.path.includes(`scroll-${sid}`) && each.rect[2] > 0)?.rect
-    const right = Math.min(s.column[0], bar ? bar[0] : s.column[0])
-    const under = [shown.tip[0] - 4, shown.tip[1] - 4, Math.max(0, Math.min(shown.tip[2] + 8, right - (shown.tip[0] - 4))), shown.tip[3] + 8]
-    // Nothing left of the bar to check (the help sits over the bar alone): nothing covered.
+    const from = Math.max(s.column[0] + s.column[2], shown.tip[0] - 4)
+    const right = Math.min(bar ? bar[0] : Infinity, shown.tip[0] + shown.tip[2] + 4)
+    const under = [from, shown.tip[1] - 4, Math.max(0, right - from), shown.tip[3] + 8]
     const inked = under[2] > 0 && under[3] > 0 ? await busy(c, shown.before, under) : 0
-    const covered = inked ? conversationLines(shown.all).filter((each) => each.rect[0] + each.rect[2] < s.column[0] && overlaps(each.rect, under)) : []
+    const covered = inked ? conversationLines(shown.all).filter((each) => each.rect[0] >= s.column[0] + s.column[2] && overlaps(each.rect, under)) : []
     if (inked && !covered.length) covered.push({ key: "drawing", text: `${inked} pixels`, rect: under })
     let placed
     try {
@@ -689,7 +725,7 @@ async function days(c, language, sessions, dir, files) {
     if (!best || score < best.score) best = { score, covered: covered.length, placed: { ...placed, from: where }, path: shown.path, tip: shown.tip }
     if (score === 0) break
   }
-  if (!best) throw new Error(`the day line's help "${day.help}" did not show left of the day line`)
+  if (!best) throw new Error(`the day line's help "${day.help}" did not show beside the day line`)
   files["days.png"] = await save(c, best.path, best.placed, join(dir, "days.png"))
   Object.assign(files["days.png"], { strip: describe(s), help: day.help, tip: best.tip.map(Math.round), coveredTexts: best.covered })
   if (best.covered) files["days.png"].cuts += best.covered
@@ -698,9 +734,9 @@ async function days(c, language, sessions, dir, files) {
 /** The pointer on the day line: a shot before and during the hover, and the help's box from what changed; undefined when it did not show. */
 async function showHelp(c, day) {
   const before = await snap(c, "days-before")
-  const [x, y, , h] = day.rect
-  // Where the help can be: left of the day line (which may change on hover too), a few lines high.
-  const around = [x - 400, y - 40, 400, h + 80]
+  const [x, y, w, h] = day.rect
+  // Where the help can be: right of the day line (which may change on hover too), a few lines high.
+  const around = [x + w, y - 40, 400, h + 80]
   const hovering = hover(c, day.rect, 7)
   try {
     for (const wait of [2500, 1500, 1500]) {
@@ -757,7 +793,7 @@ async function readLabels(c) {
 
 /**
  * One disposable profile: the demo and two-day sessions in `language`, the app in that language,
- * the heroes in a wide window and the feature pictures in a narrow one (two compositors, one
+ * the heroes in a high window and the feature pictures in lower ones (two compositors, one
  * after the other, both at scale 2); then, with `labels`, the app's words in every language. Each
  * language gets its own profile, so the app shows no tab of another language. The pictures go to
  * a folder next to <lang>/ that replaces it only once the whole language succeeded, the profile's
@@ -820,18 +856,25 @@ async function take(language, opts, report, labels, dir, files) {
                 report.labels[code] = await readLabels(c)
                 console.log(`labels ${code} (LANG=${lang}): ${JSON.stringify(report.labels[code])}`)
               }
-            // The narrow windows: another compositor each (the app keeps the dark scheme and the marks).
-            const narrow = async (spec) => {
+            // The lower windows: another compositor each (the app keeps the dark scheme and the marks).
+            const low = async (spec) => {
               await c.app.stop()
               await compositor.stop()
               use(await startCompositor(profile, spec))
               c.app = createApp(profile, compositor, helper, { plugins, tz })
               await c.app.launch({ LANG: LANGUAGES[language] })
+              await open(c, sessions.demo.id)
+              await beside(c)
             }
-            await narrow(SHORT)
-            await jump(c, sessions.demo.id, dir, files)
-            await toTheEnd(c, sessions.demo.id)
-            await narrow(TALL)
+            FRAME = FRAMES.jump
+            try {
+              await low(JUMP)
+              await jump(c, sessions.demo.id, dir, files)
+              await toTheEnd(c, sessions.demo.id)
+            } finally {
+              FRAME = FRAMES.usual
+            }
+            await low(TALL)
             await time(c, sessions.demo.id, dir, files)
             await reuse(c, sessions.demo.id, dir, files)
             await marks(c, sessions.demo.id, dir, files)

@@ -22,13 +22,13 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.7 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure, et OpenCode 2.6.6 ou une version ultérieure dans le terminal.** Avec OpenCode Desktop 2.5.1, [restez sur Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.8 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure, et OpenCode 2.6.6 ou une version ultérieure dans le terminal.** Avec OpenCode Desktop 2.5.1, [restez sur Waypoints 0.2.1](#desktop-2-5-1).
 
 Une extension non officielle pour OpenCode Desktop, et aussi pour OpenCode dans le terminal : un carré numéroté par message envoyé, et la question posée il y a une heure n’est plus qu’à un clic. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/fr/hero-dark.png">
-  <img width="100%" alt="Une session d’exemple dans OpenCode Desktop avec la bande de carrés numérotés sur le bord droit de la fenêtre : ↩ en haut, les carrés 5 et 7 marqués en vert et en violet, un trait après le 5 là où le contexte a été compacté, des points de suspension à la place du 8 et du 9, puis le 10 et ★. Sous chaque réponse, ↑ #4 · 10:42 indique le message auquel elle répond et l’heure de son envoi" src="docs/screenshots/fr/hero-light.png">
+  <img width="100%" alt="Une session d’exemple dans OpenCode Desktop avec la bande de carrés numérotés à gauche du texte de la conversation : ↩ en haut, les carrés 5 et 7 marqués en vert et en violet, un trait après le 5 là où le contexte a été compacté, des points de suspension à la place du 8 et du 9, puis le 10 et ★. Sous chaque réponse, ↑ #4 · 10:42 indique le message auquel elle répond et l’heure de son envoi" src="docs/screenshots/fr/hero-light.png">
 </picture>
 
 <table>
@@ -88,7 +88,7 @@ Un trait en pointillé pour un nouveau jour, un trait plein pour un compactage.
 </tr>
 </table>
 
-## Installation · v0.7.1
+## Installation · v0.8.0
 
 **Vous avez déjà Waypoints ?** S’il vient de npm, lancez plutôt `opencode plugin update opencode-waypoints`. S’il vient d’un tag GitHub ou d’une copie locale, retirez-le d’abord : la commande utilisée avec `remove` au lieu de `add`, ou son chemin dans `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Activez-le quand OpenCode Desktop le demande ; il ne requiert aucune autorisation particulière. Ou, pour épingler cette version :
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
 ```
 
 <details>
 <summary><strong>Dossier local, ZIP ou à la main</strong></summary>
 
-1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.7.1.zip) dans un dossier permanent ou clonez le dépôt. L’extension compilée est incluse ; aucune installation avec npm n’est nécessaire.
+1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.8.0.zip) dans un dossier permanent ou clonez le dépôt. L’extension compilée est incluse ; aucune installation avec npm n’est nécessaire.
 
    ```sh
-   git clone --branch v0.7.1 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.8.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Dans ce dossier, lancez l’installateur (Node.js 24 ou plus récent). Vérifiez l’aperçu et confirmez.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.7.1
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes, et Waypoints 0.7 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
+OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes, et Waypoints 0.8 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -177,7 +177,7 @@ Si vous utilisiez une copie locale, retirez d’abord son chemin de `opencode.js
 
 #### La bande
 
-Ouvrez une session où vous avez envoyé au moins deux messages. La bande est une colonne étroite sur le bord droit de la fenêtre, le message le plus ancien en haut. Elle a sa propre colonne : elle ne recouvre jamais la conversation, le panneau latéral ni les paramètres. Le carré du message que vous lisez est mis en évidence ; les carrés colorés sont des marques. Une longue session est abrégée comme la pagination d’un tableau : la bande montre le premier message, le dernier et ceux qui entourent celui que vous lisez, avec **…** à la place des autres. Cliquez sur un **…** pour voir les messages qu’il cache ; la molette de la souris ne fait pas défiler la bande. La bande suit de nouveau votre lecture quand vous faites défiler la conversation. Un **…** montre ce qu’il cache : ses points prennent les couleurs des marques, un trait plein signale un compactage et un trait en pointillé un changement de jour. Laissez le pointeur dessus pour voir combien de messages marqués et de compactages il contient et, dans une session de plusieurs jours, les dates qu’il couvre.
+Ouvrez une session où vous avez envoyé au moins deux messages. La bande est une étroite colonne de carrés juste à gauche du texte de la conversation, le message le plus ancien en haut. Elle reste à côté du texte quand le panneau latéral s’ouvre ou que les onglets sont à gauche, et elle monte quand la zone de saisie s’agrandit. Dans une fenêtre étroite, et dans OpenCode Desktop avant la version 2.6.4, elle a sa propre colonne sur le bord droit de la fenêtre. Le carré du message que vous lisez est mis en évidence ; les carrés colorés sont des marques. Une longue session est abrégée comme la pagination d’un tableau : la bande montre le premier message, le dernier et ceux qui entourent celui que vous lisez, avec **…** à la place des autres. Cliquez sur un **…** pour voir les messages qu’il cache ; la molette de la souris ne fait pas défiler la bande, ni la conversation tant que le pointeur est sur un carré. La bande suit de nouveau votre lecture quand vous faites défiler la conversation. Un **…** montre ce qu’il cache : ses points prennent les couleurs des marques, un trait plein signale un compactage et un trait en pointillé un changement de jour. Laissez le pointeur dessus pour voir combien de messages marqués et de compactages il contient et, dans une session de plusieurs jours, les dates qu’il couvre. Tant que l’agent attend votre réponse à une question, la bande se place juste au-dessus ; si la question a beaucoup d’options, le haut de la bande peut passer sur l’en-tête de la session.
 
 - **Aller à un message :** cliquez sur un carré. La conversation va à ce message, même s’il se trouve loin en arrière, dans une partie de l’historique pas encore chargée. Le carré clignote pendant que Waypoints cherche le message ; s’il ne peut pas l’atteindre en quelques secondes, un bref avis le signale.
 - **Revenir en arrière :** après un saut, un carré **↩** apparaît en haut de la bande. Il vous ramène au début du message que vous lisiez, pas à l’endroit exact de l’écran. Il retient les 20 derniers sauts de chaque session jusqu’à la fermeture de la fenêtre.
@@ -202,7 +202,7 @@ Les marques sont conservées par session et suivent le message, pas son numéro.
 
 Le menu d’un carré et celui de vos messages dans la conversation proposent aussi **Réutiliser**. Le texte de ce message est inséré à l’endroit du curseur dans la zone où vous écrivez, qui reçoit le focus : vous pouvez le modifier avant de l’envoyer. Si ce que vous aviez écrit ne se termine pas par une espace ou un saut de ligne, un saut de ligne est inséré avant le texte. Waypoints n’envoie jamais rien et ne remplace ni n’efface jamais ce que vous aviez écrit. Les pièces jointes ne sont pas copiées ; pour un message qui en avait, l’option devient **Réutiliser (sans pièces jointes)**. Pour une commande, vous retrouvez ce que vous aviez tapé. Si le message ne peut pas être lu, un bref avis le signale.
 
-Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, l’option est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser : son menu dans la conversation n’a pas cette option, et dans le menu de son carré elle est grisée. Quand les paramètres sont ouverts, l’option du menu d’un carré ne fait rien ; fermez d’abord les paramètres.
+Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, l’option est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser : son menu dans la conversation n’a pas cette option, et dans le menu de son carré elle est grisée. Quand les paramètres sont ouverts, la bande à côté de la conversation n’est pas affichée ; là où la bande est sur le bord de la fenêtre, l’option du menu d’un carré ne fait rien tant que les paramètres sont ouverts.
 
 #### Compactage
 
@@ -246,7 +246,7 @@ Aucune commande n’a de raccourci. Attribuez-en un dans **Paramètres › Racco
 <details>
 <summary><strong>Compatibilité, limites et vérifications</strong></summary>
 
-Vérifié sous Linux avec un profil jetable et des sessions d’exemple auxquelles répondait un faux modèle : une extension auxiliaire et l’interface d’inspection de l’application elle-même ont exécuté une série de vérifications dans la vraie application, d’abord avec OpenCode Desktop 2.6.1, puis de nouveau avec 2.6.4, 2.6.6 et 2.6.7 ; celles de cette version ont tourné avec 2.6.7. Elles couvrent la bande à côté du panneau latéral et des paramètres, le saut vers des messages chargés et non chargés, deux sauts vers le même message, le retour en arrière, le clavier, les marques depuis les deux menus et après un redémarrage, le marquage depuis une réponse, le nom d’une marque (saisi, collé, modifié, retiré et après un redémarrage), le filtre **★**, **↑ #7** sous les réponses avec l’heure du message auquel elles répondent (aujourd’hui, et la date un autre jour, en anglais et en espagnol), **Réutiliser** depuis les deux menus (ce que vous aviez écrit reste, le texte va sur une ligne à part, rien n’est envoyé, et l’option pour un message avec une pièce jointe), **Réutiliser** avec les paramètres ouverts, le compactage, l’annulation suivie d’un nouvel envoi, les messages en file d’attente, un message ne contenant qu’une pièce jointe, les sessions de sous-agents, deux jours dans une même session, les changements rapides de session, les deux interrupteurs, les quatre commandes, toutes présentes dans la palette de commandes, dont une choisie depuis celle-ci, les thèmes clair et sombre, la fluidité du défilement dans des sessions de 230 et 3 000 messages, l’installation du paquet depuis un registre npm local jetable avec sa fenêtre de consentement, et le chargement d’un dossier local indiqué dans `opencode.json`, ajouté à la main et avec l’installateur. En ligne de commande, `opencode plugin update` et `opencode plugin remove` ont aussi été essayés avec ce registre. La version 0.6.0 a aussi été installée depuis npm et depuis son tag GitHub dans un profil jetable, en vérifiant la fenêtre de consentement et la bande. Les gestes étaient simulés, et non faits par une personne. Des tests automatisés simulent l’application pour tout le reste.
+Vérifié sous Linux avec un profil jetable et des sessions d’exemple auxquelles répondait un faux modèle : une extension auxiliaire et l’interface d’inspection de l’application elle-même ont exécuté une série de vérifications dans la vraie application, d’abord avec OpenCode Desktop 2.6.1, puis de nouveau avec 2.6.4, 2.6.6 et 2.6.7 ; celles de cette version ont tourné avec 2.6.7, et celles de l’emplacement de la bande aussi avec 2.6.1, qui la place sur le bord de la fenêtre. Elles couvrent la bande à côté du texte de la conversation (avec le panneau latéral ouvert, avec les onglets à gauche, avec un long brouillon, pendant que l’agent pose une question et dans une fenêtre qui devient étroite puis de nouveau large), les paramètres sans rien par-dessus, le saut vers des messages chargés et non chargés, deux sauts vers le même message, le retour en arrière, le clavier, les marques depuis les deux menus et après un redémarrage, le marquage depuis une réponse, le nom d’une marque (saisi, collé, modifié, retiré et après un redémarrage), le filtre **★**, **↑ #7** sous les réponses avec l’heure du message auquel elles répondent (aujourd’hui, et la date un autre jour, en anglais et en espagnol), **Réutiliser** depuis les deux menus (ce que vous aviez écrit reste, le texte va sur une ligne à part, rien n’est envoyé, et l’option pour un message avec une pièce jointe), **Réutiliser** avec les paramètres ouverts, le compactage, l’annulation suivie d’un nouvel envoi, les messages en file d’attente, un message ne contenant qu’une pièce jointe, les sessions de sous-agents, deux jours dans une même session, les changements rapides de session, les deux interrupteurs, les quatre commandes, toutes présentes dans la palette de commandes, dont une choisie depuis celle-ci, les thèmes clair et sombre, la fluidité du défilement dans des sessions de 230 et 3 000 messages, l’installation du paquet depuis un registre npm local jetable avec sa fenêtre de consentement, et le chargement d’un dossier local indiqué dans `opencode.json`, ajouté à la main et avec l’installateur. En ligne de commande, `opencode plugin update` et `opencode plugin remove` ont aussi été essayés avec ce registre. La version 0.6.0 a aussi été installée depuis npm et depuis son tag GitHub dans un profil jetable, en vérifiant la fenêtre de consentement et la bande. Les gestes étaient simulés, et non faits par une personne. Des tests automatisés simulent l’application pour tout le reste.
 
 Non vérifié : l’usage quotidien dans un vrai profil, les sessions auxquelles répond un vrai modèle, Windows, macOS, plusieurs serveurs, les langues écrites de droite à gauche, un lecteur d’écran, les sessions créées par bifurcation, l’application exécutant une copie mise à jour, et les thèmes autres que le clair et le sombre de l’application. Sous Windows et macOS, seuls les tests automatisés s’exécutent.
 

@@ -568,7 +568,7 @@ function addCommands(ctx, deps) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.7.1" : "dev";
+var VERSION = true ? "0.8.0" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has2 = (name) => {
@@ -587,7 +587,8 @@ function diagnoseLines(ctx, deps, t) {
     ...state.status === "failed" ? [state.cause] : []
   ];
   const found = [...problems()].map(([part, error]) => `${part}: ${error}`);
-  const parts = deps.parts.names();
+  const place = guard("diagnose.place", () => deps.place?.(), void 0);
+  const parts = deps.parts.names().map((name) => name === "rail" && place ? `rail (${place})` : name);
   return [
     `${t("diagnose.services")}: ${SERVICES.map((name) => `${name} ${has2(name) ? "\u2713" : "\u2717"}`).join(", ")}`,
     `${t("diagnose.slots")}: ${parts.length > 0 ? parts.join(", ") : none}`,
@@ -1270,7 +1271,8 @@ function compactionHelp(x, item) {
 }
 
 // src/view/strip.ts
-var SQUARE = 22;
+var EDGE = { square: 22, opens: "left", digits: () => 10 };
+var INSIDE = { square: 16, opens: "right", digits: (n) => n < 100 ? 10 : n < 1e3 ? 7 : 5 };
 var SPACE = 4;
 var RADIUS = 5;
 var LINE = 12;
@@ -1280,7 +1282,11 @@ var LIST_KEYS = ["ArrowUp", "ArrowDown", "Home", "End", "Enter"];
 var SAFE = /^[A-Za-z0-9_-]+$/;
 var keyID = (id, index) => typeof id === "string" && SAFE.test(id) ? id : `-${index}`;
 var squareKey = (id, index) => `sq:${keyID(id, index)}`;
-function strip(ui2, x, m, a) {
+function tipKey(entry, index) {
+  const name = { gap: "gap", day: "day", compaction: "cmp", waypoint: void 0, pending: void 0 }[entry.kind];
+  return name && `${name}:${keyID(entry.id, index)}`;
+}
+function strip(ui2, x, m, a, look = EDGE) {
   const entries = Array.isArray(m.entries) ? m.entries : [];
   const stored = m.marks?.marks;
   const marks = typeof stored === "object" && stored !== null ? stored : {};
@@ -1300,11 +1306,11 @@ function strip(ui2, x, m, a) {
     if (typeof value !== "object" || value === null) return;
     const entry = value;
     const space = afterSquare ? SPACE : 0;
-    if (entry.kind === "waypoint") rows.push(square(ui2, x, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
-    else if (entry.kind === "gap") rows.push(gap(ui2, x, m, a, entry, keyID(entry.id, index), space, move));
-    else if (entry.kind === "pending") rows.push(pending(ui2, x, entry, keyID(entry.id, index), space, move));
-    else if (entry.kind === "day") rows.push(dayLine(ui2, x, entry, keyID(entry.id, index), move));
-    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, entry, keyID(entry.id, index), move));
+    if (entry.kind === "waypoint") rows.push(square(ui2, x, look, m, a, entry, markOf(entry.id), nameOf(entry.id), squareKey(entry.id, index), space, move, arriving.has(entry.id)));
+    else if (entry.kind === "gap") rows.push(gap(ui2, x, look, m, a, entry, tipKey(entry, index), space, move));
+    else if (entry.kind === "pending") rows.push(pending(ui2, x, look, entry, keyID(entry.id, index), space, move));
+    else if (entry.kind === "day") rows.push(dayLine(ui2, x, look, m, a, entry, tipKey(entry, index), move));
+    else if (entry.kind === "compaction") rows.push(compactionLine(ui2, x, look, m, a, entry, tipKey(entry, index), move));
     else return;
     afterSquare = entry.kind !== "day" && entry.kind !== "compaction";
   });
@@ -1324,18 +1330,18 @@ function strip(ui2, x, m, a) {
     },
     rows
   );
-  const back = m.canGoBack ? button(ui2, "back:on", "\u21A9", x.t("back"), false, () => a.back(), move) : ui2.box({ key: "back:off", w: SQUARE, h: SQUARE, ...move });
+  const back = m.canGoBack ? button(ui2, look, "back:on", "\u21A9", x.t("back"), false, () => a.back(), move) : ui2.box({ key: "back:off", w: look.square, h: look.square, ...move });
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on");
-  const star = m.hasMarks ? button(ui2, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter(), move) : ui2.box({ key: "star:off", w: SQUARE, h: SQUARE, ...move });
+  const star = m.hasMarks ? button(ui2, look, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter(), move) : ui2.box({ key: "star:off", w: look.square, h: look.square, ...move });
   return ui2.col({ key: "strip", align: "center", gap: SPACE, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
-function stripHeight(entries) {
-  let height = SQUARE + SPACE + SPACE + SQUARE;
+function stripHeight(entries, look = EDGE) {
+  let height = look.square + SPACE + SPACE + look.square;
   let afterSquare = false;
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? value.kind : void 0;
     if (kind === "waypoint" || kind === "gap" || kind === "pending") {
-      height += (afterSquare ? SPACE : 0) + SQUARE;
+      height += (afterSquare ? SPACE : 0) + look.square;
       afterSquare = true;
     } else if (kind === "day" || kind === "compaction") {
       height += LINE;
@@ -1374,20 +1380,33 @@ function nameRow(ui2, mark, name, width) {
     ui2.text(name, { w: width - 32, size: 13, lineHeight: 18, wrap: true, dir: "auto", weight: "semibold", color: "text-strong", maxLines: 2 })
   ]);
 }
-function square(ui2, x, m, a, item, mark, name, key, space, move, arriving) {
+function beside(ui2, look, height, key, content) {
+  if (!ui2.tooltip) return void 0;
+  return ui2.box({ pin: { top: height / 2, [look.opens]: 0 }, w: 0, h: 0 }, [
+    ui2.tooltip({ key, side: look.opens, gap: 10, open: content !== void 0 }, [ui2.box({ w: 0, h: 0 }), content ?? ui2.box({})])
+  ]);
+}
+function explain(ui2, look, height, m, a, key, help) {
+  const tip = beside(ui2, look, height, `tip:${key.replace(":", "-")}`, m.preview?.id === key ? ui2.text(help, { size: 12, weight: "medium", color: "text-strong" }) : void 0);
+  return {
+    props: tip ? { label: help, onHover: (event) => a.previewHover(key, event?.entered === true) } : { label: help, help, helpSide: look.opens },
+    children: tip ? [tip] : []
+  };
+}
+function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
-  const look = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
+  const paint = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
   const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) });
-  const number = ui2.text(String(item.number), { size: 10, weight: "semibold", tabular: true, color: ink });
-  const tooltip = !seeking && ui2.tooltip;
-  const tip = tooltip && m.preview?.id === item.id ? tooltip({ key: `tip:${key.slice(3)}`, side: "left", gap: 14, open: true }, [number, previewCard(ui2, x, item, m.preview.reply, mark && name ? { mark, name } : void 0)]) : void 0;
+  const number = ui2.text(String(item.number), { size: look.digits(item.number), weight: "semibold", tabular: true, color: ink });
+  const preview2 = m.preview?.id === item.id ? m.preview : void 0;
+  const tip = seeking ? void 0 : beside(ui2, look, look.square, `tip:${key.slice(3)}`, preview2 && previewCard(ui2, x, item, preview2.reply, mark && name ? { mark, name } : void 0));
   return ui2.frame(
     {
       key,
-      w: SQUARE,
-      h: SQUARE,
+      w: look.square,
+      h: look.square,
       ...space ? { mt: space } : {},
       radius: RADIUS,
       center: true,
@@ -1395,8 +1414,8 @@ function square(ui2, x, m, a, item, mark, name, key, space, move, arriving) {
       focusable: true,
       // The colour is only painted: the name says it to a screen reader.
       label: name ? x.t("square.named", { square: label, name }) : label,
-      ...tooltip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: "left" },
-      ...look,
+      ...tip ? { onHover: (event) => a.previewHover(item.id, event?.entered === true) } : { help: seeking ? x.t("jump.seeking", { number: x.number(item.number) }) : squareHelp(x, item, name), helpSide: look.opens },
+      ...paint,
       // The keyboard's own ring, in the app's focus colour, over any other.
       ...m.cursorID === item.id ? { outline: "border-focus", outlineWidth: 2 } : {},
       ...seeking ? { loop: "blink:0.9:0.4" } : {},
@@ -1405,64 +1424,65 @@ function square(ui2, x, m, a, item, mark, name, key, space, move, arriving) {
       onPress: () => a.jump(item.id),
       onContextMenu: (event) => a.menu(item.id, event?.x ?? 0, event?.y ?? 0)
     },
-    [tip ?? number]
+    tip ? [number, tip] : [number]
   );
 }
-function gap(ui2, x, m, a, item, id, space, move) {
+var ellipsis = (ui2, color) => ui2.row({ gap: 2 }, Array.from({ length: 3 }, () => ui2.box({ w: 2, h: 2, radius: 1, fill: color })));
+function gap(ui2, x, look, m, a, item, key, space, move) {
   const hides = item.hides;
   const colors = (Array.isArray(hides.colors) ? hides.colors : []).filter(isColor2).slice(0, DOTS);
-  const help = gapHelp(x, item, m.severalDays);
+  const text = explain(ui2, look, look.square, m, a, key, gapHelp(x, item, m.severalDays));
+  const bar = Math.max(8, look.square - 12);
   const content = colors.length > 0 ? (
     // They fill from the first dot and the last colour repeats, so there are always three.
     ui2.row({ gap: 2 }, Array.from({ length: DOTS }, (_, dot) => ui2.box({ w: 3, h: 3, radius: 1.5, fill: ui2.hex(MARK_HEX[colors[Math.min(dot, colors.length - 1)]].fill) })))
-  ) : ui2.text("\u2026", { size: 12 });
+  ) : ellipsis(ui2, "text-muted");
   return ui2.frame(
     {
-      key: `gap:${id}`,
-      w: SQUARE,
-      h: SQUARE,
+      key,
+      w: look.square,
+      h: look.square,
       ...space ? { mt: space } : {},
       radius: RADIUS,
       center: true,
       role: "button",
       color: "text-muted",
       hover: "surface-hover",
-      label: help,
-      help,
-      helpSide: "left",
+      ...text.props,
       ...move,
-      onPress: () => a.page(item.target)
+      onPress: () => a.page(item.target, item.id)
     },
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
-      ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, SQUARE - 10)])] : [],
-      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: 6 }, w: SQUARE - 12, h: 2, radius: 1, fill: "text-muted" })] : []
+      ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, look.square - 10)])] : [],
+      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : [],
+      ...text.children
     ]
   );
 }
-function pending(ui2, x, item, id, space, move) {
+function pending(ui2, x, look, item, id, space, move) {
   const help = x.t(item.delivery === "steer" ? "square.pending.steer" : "square.pending.queue");
   return ui2.box(
-    { key: `sq:${id}`, w: SQUARE, h: SQUARE, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: "left", ...move },
-    [ui2.text("\u2026", { size: 12, color: "text-weak" })]
+    { key: `sq:${id}`, w: look.square, h: look.square, ...space ? { mt: space } : {}, radius: RADIUS, center: true, border: "border-weak", opacity: 0.6, label: help, help, helpSide: look.opens, ...move },
+    [ellipsis(ui2, "text-weak")]
   );
 }
-function dayLine(ui2, x, item, id, move) {
-  const help = dayHelp(x, item);
-  return ui2.box({ key: `day:${id}`, w: SQUARE, h: LINE, center: true, label: help, help, helpSide: "left", ...move }, [dotted(ui2, SQUARE)]);
+function dayLine(ui2, x, look, m, a, item, key, move) {
+  const text = explain(ui2, look, LINE, m, a, key, dayHelp(x, item));
+  return ui2.box({ key, w: look.square, h: LINE, center: true, ...text.props, ...move }, [dotted(ui2, look.square), ...text.children]);
 }
-function compactionLine(ui2, x, item, id, move) {
-  const help = compactionHelp(x, item);
+function compactionLine(ui2, x, look, m, a, item, key, move) {
+  const text = explain(ui2, look, LINE, m, a, key, compactionHelp(x, item));
   return ui2.box(
-    { key: `cmp:${id}`, w: SQUARE, h: LINE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, label: help, help, helpSide: "left", ...move },
-    [ui2.box({ w: SQUARE - 4, h: 2, radius: 1, fill: "text-muted" })]
+    { key, w: look.square, h: LINE, center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, ...text.props, ...move },
+    [ui2.box({ w: look.square - 4, h: 2, radius: 1, fill: "text-muted" }), ...text.children]
   );
 }
-function button(ui2, key, glyph, help, pressed, press, move) {
+function button(ui2, look, key, glyph, help, pressed, press, move) {
   const ink = pressed ? "text-strong" : "text-muted";
   return ui2.frame(
-    { key, w: SQUARE, h: SQUARE, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: "left", ...move, onPress: press },
+    { key, w: look.square, h: look.square, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: look.opens, ...move, onPress: press },
     [ui2.text(glyph, { size: 12, color: ink })]
   );
 }
@@ -1545,10 +1565,33 @@ function createJumper(deps) {
   };
 }
 
+// src/app/place.ts
+var SINCE = [1, 22];
+function supportsInside(contract) {
+  const parts = typeof contract === "string" ? /^(\d+)\.(\d+)/.exec(contract) : null;
+  if (!parts) return false;
+  const [major, minor] = [Number(parts[1]), Number(parts[2])];
+  return major > SINCE[0] || major === SINCE[0] && minor >= SINCE[1];
+}
+var INSIDE_LEFT = -11;
+var HEADER = 48;
+var COMPOSER = 117;
+var COMPOSER_TALLEST = 252;
+var CARD = 340;
+var PANE = 288;
+function insideRoom(room, waiting) {
+  return { calm: Math.max(0, room - HEADER - COMPOSER), tall: Math.max(0, room - HEADER - (waiting ? CARD : COMPOSER_TALLEST)) };
+}
+function lift(room, used, waiting) {
+  if (waiting === "question") return 0;
+  const { calm, tall } = insideRoom(room, waiting);
+  return Math.max(0, Math.min((calm - used) / 2, tall - used, calm - PANE - used));
+}
+
 // src/app/rail.ts
 var WIDTH = 34;
-var PITCH = 26;
 var ARRIVAL_SECONDS = 1.5;
+var LATE_SECONDS = 1.5;
 function addRail(ctx, deps) {
   const { ui: ui2, feed, session, marks, store, replies, reuse } = deps;
   const timeline = ctx.GetService("Timeline");
@@ -1579,11 +1622,31 @@ function addRail(ctx, deps) {
   let activeUser;
   let hovering = false;
   let previewID;
+  let menuOpen = false;
   let pinned;
+  let page;
+  let late;
+  const settle = () => {
+    guard("rail.late", () => late?.timer?.cancel(), void 0);
+    late = void 0;
+  };
+  const expectLate = (id) => {
+    settle();
+    const timer = guard("rail.late", () => deps.delay(LATE_SECONDS, () => late = void 0), void 0);
+    if (timer) late = { id, timer };
+  };
+  const unpin = () => {
+    pinned = page = void 0;
+    settle();
+  };
   let cursor;
   let onlyMarked = false;
-  let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map() };
+  let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map(), bottom: 0, used: 0, card: void 0 };
   let visible = false;
+  let hangs = false;
+  let room = 0;
+  let last;
+  let moves = 0;
   const stacks = /* @__PURE__ */ new Map();
   let known;
   let arriving = [];
@@ -1631,7 +1694,7 @@ function addRail(ctx, deps) {
           if (brought.length > 0) {
             stopArrival();
             arriving = brought;
-            const newest = brought.reduce((last, id) => (state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last) ?? 0) ? id : last);
+            const newest = brought.reduce((last2, id) => (state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last2) ?? 0) ? id : last2);
             const number = state.model.numbers.get(newest);
             if (number !== void 0) sent = { id: newest, number, raw: rawActive };
             forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => (arriving = [], forget = void 0, fire()), void 0)), void 0);
@@ -1648,15 +1711,17 @@ function addRail(ctx, deps) {
     stopArrival();
     known = void 0;
     previewID = void 0;
+    menuOpen = false;
     sent = void 0;
-    lookup = activeUser = pinned = cursor = void 0;
+    lookup = activeUser = cursor = void 0;
+    unpin();
     onlyMarked = false;
     fire();
   });
   const follow = () => {
     const next = reading();
     if (next === activeUser) return;
-    if (!hovering) pinned = void 0;
+    if (!hovering) unpin();
     else if (pinned === void 0) pinned = drawn.focus;
     activeUser = next;
     fire();
@@ -1707,7 +1772,10 @@ function addRail(ctx, deps) {
     const index = name === "ArrowUp" ? start - 1 : name === "ArrowDown" ? start + 1 : name === "Home" ? 0 : name === "End" ? order.length - 1 : start;
     cursor = order[Math.max(0, Math.min(order.length - 1, index))];
     if (name === "Enter" && cursor !== void 0) return jumpTo(cursor);
-    if (cursor !== void 0 && !drawn.shown.has(cursor)) pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor));
+    if (cursor !== void 0 && !drawn.shown.has(cursor)) {
+      unpin();
+      pinned = clampFocus(order.length, drawn.slots, order.indexOf(cursor));
+    }
     fire();
   }
   async function askName(dialog, key2, id, number) {
@@ -1735,7 +1803,7 @@ function addRail(ctx, deps) {
       return typeof service.PromptAsync === "function" ? service : void 0;
     }, void 0);
     const again = reuse.state(shown.id, id);
-    const picked = await menu.OpenAsync({
+    const spec = {
       x,
       y,
       items: [
@@ -1747,42 +1815,64 @@ function addRail(ctx, deps) {
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
-    });
+    };
+    let picked;
+    menuOpen = true;
+    try {
+      picked = await menu.OpenAsync(spec);
+    } finally {
+      menuOpen = false;
+    }
     if (picked === "reuse") return reuse.run(shown.id, id);
     if (picked === "name") return dialog && askName(dialog, shown.key, id, number);
     if (picked === "unmark") marks.set(shown.key, id, void 0);
     else if (typeof picked === "string" && picked.startsWith("mark:") && isColor2(picked.slice(5))) marks.set(shown.key, id, picked.slice(5));
   }
   const actions = {
-    jump: (id) => guard("rail.jump", () => jumpTo(id), void 0),
+    jump: (id) => guard("rail.jump", () => late?.id === id ? expectLate(id) : jumpTo(id), void 0),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
-    page: (target) => guard("rail.page", () => {
-      pinned = clampFocus(drawn.order.length, drawn.slots, target);
+    page: (target, from) => guard("rail.page", () => {
+      previewID = void 0;
+      const { order, slots } = drawn;
+      pinned = clampFocus(order.length, slots, target);
+      const taken = pinned === clampFocus(order.length, slots, from === "head" ? 0 : order.length) ? order[from === "head" ? 1 : order.length - 2] : void 0;
+      if (taken !== void 0) expectLate(taken);
+      page = { from, slots: drawn.slots, bottom: drawn.bottom, used: drawn.used, room, card: drawn.card, active: activeUser };
       fire();
     }, void 0),
     back: () => guard("rail.back", back, void 0),
     filter: () => guard("rail.filter", () => {
       onlyMarked = !onlyMarked;
-      pinned = cursor = void 0;
+      cursor = void 0;
+      unpin();
       fire();
     }, void 0),
     hover: (inside) => guard("rail.hover", () => {
       hovering = inside;
       if (inside) return;
+      settle();
       previewID = void 0;
-      pinned = void 0;
+      if (!page || page.active !== activeUser) unpin();
       fire();
     }, void 0),
     // Redraw even when the reading position stays put: Desktop needs a fresh tree
     // to show the rich tooltip. A late leave must not close the next square's card.
     previewHover: (id, inside) => guard("rail.preview", () => {
-      if (!inside && previewID !== id) return;
+      if (late && inside !== (late.id === id)) settle();
+      if (inside ? menuOpen : previewID !== id) return;
       previewID = inside ? id : void 0;
       fire();
     }, void 0),
     key: (name) => guard("rail.key", () => key(name), void 0)
   };
-  function draw(shown, model, slots, height, motion) {
+  const place = () => hangs && room > 0 && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "conversation" : "edge";
+  const waiting = () => {
+    const status = guard("rail.waiting", () => ctx.GetService("Sessions").Routed()?.status, void 0);
+    return status === "waiting-question" ? "question" : status === "waiting-permission" ? "permission" : void 0;
+  };
+  function draw(shown, model, height, motion, look, card, rest) {
+    const held = page && page.room === room && page.card === card ? page : void 0;
+    const slots = held?.slots ?? slotsFor(height, look.square + SPACE);
     const book = marks.of(shown.key);
     const hasMarks = Object.keys(book.marks).length > 0;
     if (!hasMarks) onlyMarked = false;
@@ -1797,12 +1887,14 @@ function addRail(ctx, deps) {
       return { n, focus: at, entries: windowItems(rows, at, n, book.marks) };
     };
     let fitted = cut(slots);
-    while (fitted.n > MIN_SLOTS && stripHeight(fitted.entries) > height) fitted = cut(fitted.n - 1);
+    while (!held && fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > height) fitted = cut(fitted.n - 1);
     const { focus, entries } = fitted;
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
-    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys };
-    if (previewID && !keys.has(previewID)) previewID = void 0;
+    const used = stripHeight(entries, look);
+    const bottom = !held ? rest(used) : held.from === "tail" ? held.bottom : held.bottom + held.used - used;
+    drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, card };
+    if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = void 0;
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
@@ -1821,9 +1913,37 @@ function addRail(ctx, deps) {
         ...jumper.seeking() !== void 0 ? { seeking: jumper.seeking() } : {},
         ...motion && arriving.length > 0 ? { arriving } : {}
       },
-      actions
+      actions,
+      look
     );
-    return ui2.col({ key: "rail", w: WIDTH, h: "full", align: "center", justify: "center" }, [content]);
+    return { content, bottom };
+  }
+  function render(at, view, sessionId) {
+    if (place() !== at) return null;
+    visible = false;
+    if (last !== at) {
+      last = at;
+      moves++;
+      hovering = false;
+      previewID = void 0;
+      unpin();
+    }
+    if (!readSettings(store).strip) return null;
+    const shown = shownSession();
+    if (!shown || sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
+    const model = lookup.model;
+    const motion = view?.reducedMotion !== true;
+    const card = at === "conversation" ? waiting() : void 0;
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${card}:${moves}:${motion}:${shown.key}`, () => {
+      if (at === "edge") {
+        const { content: content2, bottom: bottom2 } = draw(shown, model, room, motion, EDGE, card, (used) => (room - used) / 2);
+        return ui2.box({ key: "rail", w: WIDTH, h: "full" }, [ui2.box({ w: EDGE.square, pin: { left: (WIDTH - EDGE.square) / 2, bottom: bottom2 } }, [content2])]);
+      }
+      const { content, bottom } = draw(shown, model, insideRoom(room, card).tall, motion, INSIDE, card, (used) => lift(room, used, card));
+      return ui2.box({ key: "hang", w: "full", h: 0 }, [ui2.box({ key: "rail", w: INSIDE.square, pin: { left: INSIDE_LEFT, bottom } }, [content])]);
+    });
+    visible = node !== null && node !== void 0;
+    return node;
   }
   ctx.AddSlot({
     id: "strip",
@@ -1831,22 +1951,27 @@ function addRail(ctx, deps) {
     render: (view, props) => guard(
       "rail.render",
       () => {
-        visible = false;
-        if (!readSettings(store).strip) return null;
-        const shown = shownSession();
-        if (!shown || props?.sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
-        const model = lookup.model;
-        const height = typeof props.height === "number" && Number.isFinite(props.height) ? props.height : 0;
-        const slots = slotsFor(height, PITCH);
-        const motion = view?.reducedMotion !== true;
-        const node = view.Memo("strip", `${redraw.Version()}:${height}:${motion}:${shown.key}`, () => draw(shown, model, slots, height, motion));
-        visible = node !== null && node !== void 0;
-        return node;
+        const height = typeof props?.height === "number" && Number.isFinite(props.height) ? props.height : 0;
+        if (height !== room) {
+          room = height;
+          if (hangs) deps.delay(0, fire);
+        }
+        return render("edge", view, props?.sessionId);
       },
       null
     )
   });
+  if (supportsInside(ctx.contract))
+    guard(
+      "rail.inside",
+      () => {
+        ctx.AddSlot({ id: "inside", at: "composer.before", render: (view, props) => guard("rail.render", () => render("conversation", view, props?.sessionId), null) });
+        hangs = true;
+      },
+      void 0
+    );
   return {
+    place,
     back,
     focus() {
       const shown = shownSession();
@@ -1859,6 +1984,7 @@ function addRail(ctx, deps) {
       layout.Focus(key2);
     },
     dispose: () => {
+      settle();
       jumper.cancel();
       stopArrival();
     }
@@ -2088,7 +2214,7 @@ function startWindow(ctx, host) {
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
       addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
-      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts }) }));
+      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts, place: () => rail?.place() }) }));
       guard(
         "dispose",
         () => ctx.Disposing.Connect(

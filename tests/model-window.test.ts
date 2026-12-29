@@ -196,3 +196,40 @@ test("the focus is clamped to the positions that give different windows", () => 
   expect(clampFocus(4, 9, 10)).toBe(3)
   expect(clampFocus(0, 9, 3)).toBe(0)
 })
+
+/** Presses the gap `id` again and again, as long as it is there: what shows after each press. */
+const pages = (count: number, slots: number, id: Gap["id"], from: number) => {
+  const items = session(count)
+  let entries = windowItems(items, from, slots)
+  const seen: string[] = []
+  for (let press = 0; press < count; press++) {
+    const gap = entries.find((entry): entry is Gap => entry.kind === "gap" && entry.id === id)
+    if (!gap) break
+    entries = windowItems(items, clampFocus(count, slots, gap.target), slots)
+    seen.push(show(entries))
+  }
+  return seen
+}
+
+test("pressing a gap again and again leads to the end, where the squares close up", () => {
+  expect(pages(30, 9, "head", 29)).toEqual(["1 … 19 20 21 22 23 … 30", "1 … 14 15 16 17 18 … 30", "1 … 9 10 11 12 13 … 30", "1 … 4 5 6 7 8 … 30", "1 2 3 4 5 6 7 … 30"])
+  expect(pages(30, 9, "tail", 0)).toEqual(["1 … 8 9 10 11 12 … 30", "1 … 13 14 15 16 17 … 30", "1 … 18 19 20 21 22 … 30", "1 … 23 24 25 26 27 … 30", "1 … 24 25 26 27 28 29 30"])
+})
+
+test("paging shows every message, and no gap moves on the way", () => {
+  for (const slots of [5, 6, 7, 8, 9])
+    for (let count = slots + 1; count <= slots + 25; count++)
+      for (const [id, from] of [["head", count - 1], ["tail", 0]] as const) {
+        const where = `${count} messages, ${slots} slots, ${id}`
+        const numbers = new Set<number>()
+        const seen = [show(windowItems(session(count), from, slots)), ...pages(count, slots, id, from)].map((page) => page.split(" "))
+        const place = id === "head" ? 1 : slots - 2
+        seen.forEach((row, index) => {
+          expect(row, where).toHaveLength(slots)
+          for (const each of row) if (Number(each)) numbers.add(Number(each))
+          if (index < seen.length - 1) expect(row[place], where).toBe("…")
+          else expect(Number(row[place]), where).toBe(id === "head" ? 2 : count - 1)
+        })
+        expect(numbers.size, where).toBe(count)
+      }
+})
