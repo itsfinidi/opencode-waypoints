@@ -17,7 +17,7 @@ try {
 
 **A numbered square for every message you sent. Click one to jump back to it.**
 
-![A sample session in OpenCode Desktop with the strip of numbered squares at the right edge of the window](${pictures}/hero-dark.png)
+![A sample session in OpenCode Desktop with the strip of numbered squares to the left of the conversation's text](${pictures}/hero-dark.png)
 
 An unofficial plugin for OpenCode Desktop 2.6.1 or later. It works in OpenCode 2.6.6 or later in the terminal too.
 
