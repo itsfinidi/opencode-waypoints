@@ -3,7 +3,7 @@ import type { MarkColor, Marks } from "../src/model/marks"
 import type { Item } from "../src/model/types"
 import { windowItems, type Entry, type Gap } from "../src/model/window"
 import { MARK_HEX } from "../src/view/colors"
-import { EDGE, INSIDE, strip, stripHeight, type StripActions, type StripModel } from "../src/view/strip"
+import { EDGE, HEADER, strip, stripHeight, type StripActions, type StripModel } from "../src/view/strip"
 import { byKey, fakeTexts, fakeUi, node, NOW, walk, type FakeNode } from "./fixtures/ui"
 
 type Waypoint = Extract<Item, { kind: "waypoint" }>
@@ -24,7 +24,7 @@ const model = (entries: readonly Entry[], extra: Partial<StripModel> = {}): Stri
   severalDays: false,
   ...extra,
 })
-const draw = (m: StripModel, a = actions(), look?: typeof INSIDE) => node(strip(ui, x, m, a, look))
+const draw = (m: StripModel, a = actions(), look?: typeof HEADER) => node(strip(ui, x, m, a, look))
 const keys = (root: FakeNode, prefix: string) => walk(root).map((each) => each.props.key as string | undefined).filter((key): key is string => key?.startsWith(prefix) === true)
 const textOf = (root: FakeNode) => walk(root).filter((each) => each.type === "text").map((each) => each.content).join("")
 
@@ -379,7 +379,7 @@ test("handlers given no event at all never throw", () => {
   expect(a.menu).toHaveBeenCalledWith("msg_2", 0, 0)
 })
 
-test("inside the conversation: 16 pt squares, cards and helps to the right", () => {
+test("in the session's header: a row, with cards and helps below", () => {
   const entries: Entry[] = [
     waypoint(1),
     gap({ days: 1, compactions: 1 }),
@@ -390,34 +390,41 @@ test("inside the conversation: 16 pt squares, cards and helps to the right", () 
     { kind: "pending", id: "inb_1", delivery: "queue", preview: "later" },
   ]
   const extra = { canGoBack: true, hasMarks: true, seeking: 10, preview: { id: "msg_1", reply: "Sample reply" } }
-  const root = draw(model(entries, extra), actions(), INSIDE)
-  for (const key of ["back:on", "sq:msg_1", "gap:head", "sq:msg_10", "sq:msg_11", "sq:inb_1", "star:on"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 16, h: 16 })
-  for (const key of ["day:msg_11", "cmp:cmp_1"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 16, h: 12 })
-  // The room ↩ and ★ keep when they are not there is as small.
-  for (const key of ["back:off", "star:off"]) expect(byKey(draw(model(waypoints(2)), actions(), INSIDE), key)!.props).toMatchObject({ w: 16, h: 16 })
+  const root = draw(model(entries, extra), actions(), HEADER)
+  expect(root.type).toBe("row")
+  expect(byKey(root, "list")!.props.direction).toBe("row")
+  expect(root.children.map((child) => child.props.key)).toEqual(["back:on", "list", "star:on"])
+  for (const key of ["back:on", "sq:msg_1", "gap:head", "sq:msg_10", "sq:msg_11", "sq:inb_1", "star:on"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 22, h: 22 })
   const sides = (each: FakeNode) => walk(each).flatMap((n) => [n.props.helpSide, n.props.side]).filter(Boolean)
-  expect(new Set(sides(root))).toEqual(new Set(["right"]))
-  expect(walk(root).filter((n) => n.type === "tooltip" && n.props.open === true)).toHaveLength(1)
+  expect(new Set(sides(root))).toEqual(new Set(["bottom"]))
   expect(new Set(sides(draw(model(entries, extra))))).toEqual(new Set(["left"]))
-  // Nothing a square draws is wider than the square.
-  for (const key of ["gap:head", "day:msg_11", "cmp:cmp_1"]) for (const each of walk(byKey(root, key)!)) expect(each.props.w ?? 0).toBeLessThanOrEqual(16)
-  expect(walk(byKey(root, "day:msg_11")!).find(isDotted)!.children).toHaveLength(8)
+  // The card hangs from the middle of the square's foot.
+  const anchor = byKey(root, "sq:msg_1")!.children.find((child) => child.children.some((each) => each.type === "tooltip"))!
+  expect(anchor.props).toMatchObject({ pin: { bottom: 0, left: 11 }, w: 0, h: 0 })
 })
 
-test("inside, longer numbers are written smaller so they stay in their square", () => {
-  const size = (number: number, look?: typeof INSIDE) => walk(byKey(draw(model([waypoint(number)]), actions(), look), `sq:msg_${number}`)!).find((n) => n.type === "text")!.props.size
-  expect([7, 99, 230, 1234].map((n) => size(n, INSIDE))).toEqual([10, 10, 7, 5])
-  expect([7, 99, 230, 1234].map((n) => size(n))).toEqual([10, 10, 10, 10])
+/** The points the list's entries take along the row. */
+const length = (root: FakeNode) => byKey(root, "list")!.children.reduce((sum, child) => sum + (child.props.w as number) + ((child.props.ml as number | undefined) ?? 0), 0)
+
+test("in the header a line goes in the space between two squares, upright, and moves none", () => {
+  const plain = draw(model([waypoint(1), waypoint(2), waypoint(3)]), actions(), HEADER)
+  const lined = draw(model([waypoint(1), { kind: "day", id: "msg_2", created: NOW }, waypoint(2), { kind: "compaction", id: "cmp_1", created: NOW, status: "completed", reason: "auto" }, waypoint(3)]), actions(), HEADER)
+  expect(length(lined)).toBe(length(plain))
+  expect(length(plain)).toBe(3 * 22 + 2 * 8)
+  for (const key of ["day:msg_2", "cmp:cmp_1"]) expect(byKey(lined, key)!.props, key).toMatchObject({ w: 8, h: 22 })
+  const dots = walk(byKey(lined, "day:msg_2")!).find((n) => n.type === "col")!
+  expect(dots.children.every((dot) => dot.props.w === 1 && dot.props.h === 1)).toBe(true)
+  expect(walk(byKey(lined, "cmp:cmp_1")!).some((n) => n.props.w === 2 && n.props.h === 18)).toBe(true)
+  expect(walk(lined).every((n) => n.props.mt === undefined || n.type === "text")).toBe(true)
 })
 
-test("stripHeight follows the size of the squares", () => {
-  const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
-  // ↩ 16 + 4 + (16 + 4+16 + 12 + 16 + 4+16) + 4 + ★ 16
-  expect(stripHeight(entries, INSIDE)).toBe(124)
+test("in the header the left and right arrows move too", () => {
+  const list = byKey(draw(model(waypoints(3)), actions(), HEADER), "list")!
+  expect(list.props.keys).toEqual(["ArrowUp", "ArrowDown", "Home", "End", "Enter", "ArrowLeft", "ArrowRight"])
 })
 
 test("every square keeps its card's place drawn closed, so the app forgets a card it dismissed", () => {
-  for (const look of [EDGE, INSIDE]) {
+  for (const look of [EDGE, HEADER]) {
     const root = node(strip(ui, x, model(waypoints(3), { preview: { id: "msg_2", reply: undefined } }), actions(), look))
     const tips = [1, 2, 3].map((n) => walk(byKey(root, `sq:msg_${n}`)!).filter((each) => each.type === "tooltip"))
     expect(tips.map((each) => each.map((tip) => tip.props.open))).toEqual([[false], [true], [false]])

@@ -203,7 +203,8 @@ export function fakeCtx(options: FakeOptions = {}) {
   const texts = fakeTexts(undefined, () => locale)
   let routed: ReturnType<typeof session> | null = null
   let active: string | null = null
-  let narrow = false
+  // Narrow until a test calls `resize("wide")`: the strip is then in its column at the window's edge.
+  let narrow = true
   const turns = new Map<string, { id: string; messageId: string; role: string; text: string; timestamp: number; steps: number; completed: boolean }[]>()
 
   const services: Record<string, unknown> = {
@@ -247,7 +248,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       },
     )
 
-  const slots: { id: string; at: string; render: (view: unknown, props: Record<string, unknown>) => unknown }[] = []
+  const slots: { id: string; at: string; order?: number; render: (view: unknown, props: Record<string, unknown>) => unknown }[] = []
   const added = { commands: [] as any[], menuItems: [] as any[], settings: [] as any[] }
   /** Keeps `spec` in `list` until it is withdrawn. */
   const contribution = (list: unknown[], spec: unknown) => {

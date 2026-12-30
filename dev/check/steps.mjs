@@ -34,7 +34,7 @@ const colorOf = (fill) => Object.keys(MARK).find((name) => MARK[name] === fill)
 // ---- Small tools over the context.
 
 const elements = (c) => c.app.ins.elements()
-const overlapping = (s) => s.entries.some((e, i) => i > 0 && e.rect[1] < s.entries[i - 1].rect[1] + s.entries[i - 1].rect[3] - 1)
+const overlapping = (s) => s.entries.some((e, i) => i > 0 && (s.place === "header" ? e.rect[0] < s.entries[i - 1].rect[0] + s.entries[i - 1].rect[2] - 1 : e.rect[1] < s.entries[i - 1].rect[1] + s.entries[i - 1].rect[3] - 1))
 /** The strip once it is still: while the window pages, the old and new entries are both in the tree. */
 export const strip = async (c) => {
   let s
@@ -73,24 +73,25 @@ async function checkPreview(c, before, entry, question, reply) {
     return headers(current).some((e) => e.text === `You · #${entry.number}`) ? current : null
   }, 3500, 100)
   expect(tree && headers(tree).length === 1, `expected one preview for #${entry.number}`)
-  // It opens away from the edge the strip is next to.
-  const left = headers(tree)[0].rect[0] < entry.rect[0]
-  expect(left === (readStrip(tree).place === "edge"), `the preview is to the ${left ? "left" : "right"} of the square`)
+  // It opens away from the edge the strip is next to: to the left of a column, below the header's row.
+  const at = headers(tree)[0].rect
+  const away = readStrip(tree).place === "edge" ? at[0] < entry.rect[0] : at[1] >= entry.rect[1] + entry.rect[3]
+  expect(away, `the preview, at ${at.map(Math.round)}, does not open away from the square, at ${entry.rect.map(Math.round)}`)
   for (const text of [question, "Assistant", reply]) {
     expect(count(tree, text) === count(before, text) + 1, `preview #${entry.number} is missing ${text}`)
   }
   const current = square(readStrip(tree), entry.number)
   expect(current?.rect.every((v, i) => v === entry.rect[i]), "the square moved on hover")
 }
-/** Where the strip goes in a wide window: OpenCode Desktop has the slot beside the conversation since contract 1.22. */
-const home = (c) => (Number(c.setup.contract.split(".")[1]) >= 22 ? "conversation" : "edge")
-const COLUMN = { conversation: 16, edge: 34 }
+/** Where the strip goes in a wide window. A narrow one has no session header: there it is at the edge. */
+const home = () => "header"
 /** Drawn once, where it should be, with every square and number whole and nothing of the app's text under it. */
 function checkPlace(all, place) {
   const s = readStrip(all)
   expect(s.drawn, "the strip is not drawn")
   expect(s.places.length === 1 && s.place === place, `the strip is in ${s.places.join(" and ")}, not in ${place}`)
-  expect(s.column[2] === COLUMN[place], `column ${s.column[2]} pt wide`)
+  if (place === "edge") expect(s.column[2] === 34, `column ${s.column[2]} pt wide`)
+  else expect(s.column[3] === 22, `row ${s.column[3]} pt high`)
   for (const entry of s.squares) {
     // The inspector of OpenCode Desktop 2.6.1 does not measure ink; there the squares are the larger ones.
     expect(entry.glyphs || place === "edge", `the number ${entry.number} gives no ink to measure`)
@@ -100,8 +101,15 @@ function checkPlace(all, place) {
   const under = textsUnder(all, s)
   expect(!under.length, `the strip covers ${under.slice(0, 3).map((each) => `"${each.text.slice(0, 30)}" ${each.rect.map(Math.round)}`).join("; ")}`)
   const header = all.find((each) => each.key === "session-header")
-  expect(place !== "conversation" || header, "no session header to compare with")
-  if (place === "conversation") expect(s.column[1] >= header.rect[1] + header.rect[3], `the strip starts at ${s.column[1]}, under the header (${header.rect.map(Math.round)})`)
+  expect(place !== "header" || header, "no session header around the strip")
+  if (place === "header") {
+    const [x, y, w, h] = header.rect
+    expect(s.column[0] >= x && s.column[1] >= y && s.column[0] + s.column[2] <= x + w && s.column[1] + s.column[3] <= y + h, `the strip ${s.column.map(Math.round)} is not whole in the header ${header.rect.map(Math.round)}`)
+    // The app's own things in the header (its title, usage ring and buttons) keep their place.
+    const own = all.filter((each) => each.path.includes("/session-header/") && !each.path.includes("js:opencode-waypoints:") && (each.text?.trim() || each.role === "button") && each.rect[2] > 0 && each.opacity > 0)
+    const hit = own.find((each) => overlap(s.column, each.rect))
+    expect(own.length && !hit, `the strip ${s.column.map(Math.round)} is over the header's ${hit?.key ?? hit?.text} ${hit?.rect.map(Math.round)}`)
+  }
   return s
 }
 const escape = (c) => c.app.ins.key("Escape")
@@ -678,28 +686,37 @@ export const STEPS = [
   },
   {
     id: "L1",
-    title: "the text beside the strip still takes the pointer",
+    title: "a long title and the side panel: fewer squares, nothing over the title",
     run: async (c) => {
-      if (home(c) !== "conversation") return skip("the strip is at the window's edge in this OpenCode: no text beside it")
-      const all = await elements(c)
-      const s = readStrip(all)
-      const beside = all.find((each) => /^Line \d+ of a long reply\.$/.test(each.text ?? "") && s.squares.some((entry) => overlap([entry.rect[0], entry.rect[1], 100, entry.rect[3]], each.rect)))
-      expect(beside, "no line of a reply beside a square")
-      const gap = beside.rect[0] - (s.column[0] + s.column[2])
-      expect(gap >= 6 && gap <= 8, `${gap} pt between the strip and the text`)
-      const before = await reading(c, c.sessions.long)
-      await pointer(c, "rclick", [beside.rect[0], beside.rect[1], 4, beside.rect[3]])
-      const menu = await until(async () => readMenu(await elements(c)), 5000)
-      await escape(c)
-      await sleep(400)
-      expect(menu && markRows(menu).length, `a right click on "${beside.text}" gave ${menu ? "another menu" : "no menu"}`)
-      expect((await reading(c, c.sessions.long)) === before, "the click jumped")
-      return pass(`${gap} pt between them; a right click 2 pt into "${beside.text}" opened the message's own menu`)
+      const id = (await c.api.post("/api/session", { title: "waypoints · a rather long title about the sample project, its tables and everything else that was asked", location: { directory: join(c.profile.root, "work", "sandbox") } })).id
+      for (let i = 1; i <= 12; i++) {
+        await c.api.post(`/api/session/${id}/prompt`, { text: `sample ${i}` })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      await open(c, id)
+      await sleep(1000)
+      const wide = checkPlace(await elements(c), home(c))
+      await c.app.ins.action("side-toggle", "click")
+      try {
+        const small = await until(async () => {
+          const now = await strip(c)
+          return now.drawn && now.entries.length < wide.entries.length ? now : null
+        }, 6000)
+        expect(small, `still ${wide.entries.length} places with the side panel open`)
+        await sleep(1000)
+        const s = checkPlace(await elements(c), home(c))
+        await shot(c, "l1-long-title")
+        expect(s.squares.some((entry) => entry.selected), `the message being read is not there: ${describeStrip(s)}`)
+        return pass(`${describeStrip(wide)}; with the panel ${describeStrip(s)}`)
+      } finally {
+        await c.app.ins.action("side-toggle", "click")
+        await sleep(1000)
+      }
     },
   },
   {
     id: "L2",
-    title: "a long draft, another plugin over the composer: the strip stays whole, beside the text",
+    title: "a long draft, another plugin over the composer: the strip stays whole in the header",
     run: async (c) => {
       await open(c, c.sessions.long)
       const notes = []
@@ -715,7 +732,7 @@ export const STEPS = [
       }
       await c.helper.order("above", { on: true })
       try {
-        await look("another-plugin", (all) => home(c) === "edge" || all.some((each) => each.text === "Another plugin"))
+        await look("another-plugin", (all) => all.some((each) => each.text === "Another plugin"))
       } finally {
         await c.helper.order("above", { on: false })
       }
@@ -733,7 +750,7 @@ export const STEPS = [
   },
   {
     id: "L3",
-    title: "the agent asks a question or a permission: the strip stays on screen over its card",
+    title: "the agent asks a question or a permission: the strip stays on screen",
     run: async (c) => {
       const sandbox = join(c.profile.root, "work", "sandbox")
       writeFileSync(join(sandbox, "sample.env"), "SAMPLE=1\n")
@@ -763,7 +780,7 @@ export const STEPS = [
   },
   {
     id: "L4",
-    title: "the window turns narrow and wide again: one strip, at the edge and back in the conversation",
+    title: "the window turns narrow and wide again: one strip, at the edge and back in the header",
     run: async (c) => {
       const seen = []
       // The headless window always fills its monitor: this one is turned while the app runs.
@@ -796,7 +813,7 @@ export const STEPS = [
   },
   {
     id: "L5",
-    title: "tabs down the left side, with and without the side panel: the strip moves with the text",
+    title: "tabs down the left side, with and without the side panel: the strip stays in the header",
     run: async (c) => {
       const seen = []
       await c.app.launch({}, { args: ["--tab-layout", "vertical"] })
@@ -823,7 +840,7 @@ export const STEPS = [
   },
   {
     id: "L6",
-    title: "a terminal in the pane at the bottom: the strip goes up with the conversation, not over the header",
+    title: "a terminal in the pane at the bottom: the strip stays whole in the header",
     run: async (c) => {
       const place = async (where) => {
         expect(await openSettings(c), "Settings did not open")
@@ -868,6 +885,7 @@ export const STEPS = [
         const read = await reading(c, sid)
         let over = false
         const pages = new Map()
+        const axis = s.place === "header" ? 0 : 1
         const clicking = c.tool("input.py", "clicks", ...center(gap), 7, 1.1).finally(() => (over = true))
         while (!over) {
           const now = await strip(c)
@@ -881,20 +899,20 @@ export const STEPS = [
         for (const [text, now] of pages) {
           // On the last page a message has the gap's place.
           const place = now.entries.find((entry) => entry.key === `gap:${id}`) ?? square(now, from)
-          expect(place && Math.abs(place.rect[1] - gap.rect[1]) < 1, `the ${id} gap was at y ${gap.rect[1]} and is at ${place?.rect[1]}: ${text}`)
+          expect(place && Math.abs(place.rect[axis] - gap.rect[axis]) < 1, `the ${id} gap was at ${gap.rect[axis]} and is at ${place?.rect[axis]}: ${text}`)
         }
         // The pointer went away with the clicks: the page stays, with every click over and nothing jumped to.
         expect(square(last, from), `the last page does not reach ${from}: ${describeStrip(last)}`)
         last.entries.forEach((entry, index) => {
           const before = last.entries[index - 1]
-          expect(!before || entry.rect[1] - before.rect[1] - before.rect[3] < 5, `a hole before ${entry.number ?? entry.kind}: ${describeStrip(last)}`)
+          expect(!before || entry.rect[axis] - before.rect[axis] - before.rect[axis + 2] < (axis ? 5 : 9), `a hole before ${entry.number ?? entry.kind}: ${describeStrip(last)}`)
         })
         expect((await reading(c, sid)) === read, `the clicks moved the conversation from ${read} to ${await reading(c, sid)}`)
         await shot(c, `l7-${id}`)
         // A click after a pause is for the message there. (29 cannot come to the top: it is near the end.)
         if (id === "head") await c.tool("input.py", "click", ...center(square(last, from)))
         expect(id === "tail" || await until(async () => (await reading(c, sid)) === from, 8000), `a click on ${from} did not go there: the app reads ${await reading(c, sid)}`)
-        report.push(`${id}: ${pages.size} pages at y ${Math.round(gap.rect[1])}`)
+        report.push(`${id}: ${pages.size} pages at ${Math.round(gap.rect[axis])}`)
       }
       await c.tool("input.py", "scroll", 700, 400, -10)
       const back = await until(async () => {
@@ -1042,7 +1060,8 @@ export const STEPS = [
       const six = square(settled, 6)
       const seven = square(settled, 7)
       expect(six && seven, `6 and 7 not both shown: ${describeStrip(settled)}`)
-      const line = settled.entries.find((entry) => entry.kind === "compaction" && entry.rect[1] > six.rect[1] && entry.rect[1] < seven.rect[1])
+      // The entries are in the strip's own order, down or along.
+      const line = settled.entries.slice(settled.entries.indexOf(six), settled.entries.indexOf(seven)).find((entry) => entry.kind === "compaction")
       expect(line, `no compaction line between 6 and 7: ${describeStrip(settled)}`)
       expect(/compacted/i.test(line.help ?? ""), `its help: ${line.help}`)
       void s
@@ -1459,7 +1478,7 @@ export const STEPS = [
       const a = square(s, 15)
       const b = square(s, 16)
       expect(a && b, `15 and 16 not both shown: ${describeStrip(s)}`)
-      const day = s.entries.find((e) => e.kind === "day" && e.rect[1] > a.rect[1] && e.rect[1] < b.rect[1])
+      const day = s.entries.slice(s.entries.indexOf(a), s.entries.indexOf(b)).find((e) => e.kind === "day")
       expect(day, `no day line between 15 and 16: ${describeStrip(s)}`)
       const others = s.entries.filter((e) => e.kind === "day" && e !== day)
       await shot(c, "d1-day-line-light")
@@ -1613,7 +1632,7 @@ export const STEPS = [
       let offered
       let inside
       try {
-        if (home(c) === "conversation") {
+        if (home(c) === "header") {
           // The conversation is not drawn under Settings, nor the strip with it: there is no menu to open.
           await sleep(800)
           expect(!(await strip(c)).drawn, "the strip is still drawn with Settings open")
@@ -1634,7 +1653,7 @@ export const STEPS = [
       const noisy = problems.filter((line) => line.level !== "log" && line.level !== "info" && line.level !== "debug")
       const probed = (p) => `same task ${visible(p.same)}, a frame later ${visible(p.frame)}`
       const settingsNote = `in Settings (composer active ${inSettings.active}, routed ${inSettings.routed === id ? "this session" : inSettings.routed}) ${offered ? `the row is "${offered.label}" ${offered.disabled ? "disabled" : "enabled"}` : "there is no strip"}${inside ? `; picked, the composer reads ${visible(inside.text)}` : ""}; after Settings closed it reads ${visible(closed.text)}; InsertText then Text(): conversation ${probed(c.u2.probe)}, Settings ${probed(c.u2.settingsProbe)}`
-      expect(home(c) === "conversation" || offered?.label === "Use again", `no Use again row in Settings: ${JSON.stringify(offered)}`)
+      expect(home(c) === "header" || offered?.label === "Use again", `no Use again row in Settings: ${JSON.stringify(offered)}`)
       expect((await until(async () => (await strip(c)).drawn, 5000)) === true, "the strip did not come back after Settings")
       expect(closed.text === "" && (!inside || inside.text === ""), `something was inserted from Settings: ${settingsNote}`)
       expect(!noisy.length, `console: ${noisy.map((line) => `${line.level}: ${line.message}`).join(" | ")}`)

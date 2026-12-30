@@ -97,8 +97,8 @@ export async function connectInspector(path, { timeout = 60_000 } = {}) {
 // ---- Reading what Waypoints drew, from the element tree. The app names a plugin's slot node
 // `js:<plugin>:slot:<slot>:<id>`; Waypoints' own keys are those of src/view/strip.ts.
 
-/** The two slots the strip can be in: at the window's edge, or hung from the composer beside the conversation. */
-export const STRIPS = { edge: "js:opencode-waypoints:slot:window.right:strip", conversation: "js:opencode-waypoints:slot:composer.before:inside" }
+/** The two slots the strip can be in: at the window's edge, or in the session's header. */
+export const STRIPS = { edge: "js:opencode-waypoints:slot:window.right:strip", header: "js:opencode-waypoints:slot:session.header:header" }
 export const FOOTER = "js:opencode-waypoints:slot:session.message.footer:answer:"
 export const MENU_NUMBER = "js:opencode-waypoints:slot:session.message.menu:number:"
 
@@ -107,15 +107,15 @@ const below = (elements, element) => elements.filter((each) => each.path.startsW
 /** The rects of two elements overlap (by more than half a point). */
 export const overlap = (a, b) => a[0] < b[0] + b[2] - 0.5 && b[0] < a[0] + a[2] - 0.5 && a[1] < b[1] + b[3] - 0.5 && b[1] < a[1] + a[3] - 0.5
 
-/** The app's own texts that some entry of the strip `s` covers. */
+/** The app's own texts that some entry of the strip `s` covers. The header is opaque: what scrolls behind it is not seen. */
 export function textsUnder(elements, s) {
   const ink = (each) => each.inkBounds ?? each.rect
-  return elements.filter((each) => typeof each.text === "string" && each.text.trim() && !each.path.includes("js:opencode-waypoints:") && (each.opacity ?? 1) > 0 && s.entries.some((entry) => overlap(ink(each), entry.rect)))
+  return elements.filter((each) => typeof each.text === "string" && each.text.trim() && !each.path.includes("js:opencode-waypoints:") && (s.place !== "header" || each.path.includes("/session-header/")) && (each.opacity ?? 1) > 0 && s.entries.some((entry) => overlap(ink(each), entry.rect)))
 }
 
 /**
  * The strip as drawn: where it is (`place`; `places` when it is drawn more than once), its column
- * (as high as its squares in the conversation, as the window at its edge), `↩`, `★` and the list's entries top to bottom. A square's
+ * (as long as its squares in the header, as high as the window at its edge), `↩`, `★` and the list's entries in order. A square's
  * number is its own text; a gap's range comes from its label ("Show messages 2 to 220").
  */
 export function readStrip(elements) {
@@ -123,7 +123,7 @@ export function readStrip(elements) {
   const places = Object.keys(STRIPS).filter((place) => lists.some((each) => each.path.includes(STRIPS[place])))
   const place = places[0]
   const mine = place ? elements.filter((each) => each.path.includes(STRIPS[place])) : []
-  const column = mine.find((each) => each.key === (place === "edge" ? STRIPS.edge : "rail"))
+  const column = mine.find((each) => (each.key ?? "").startsWith(STRIPS[place]))
   const list = mine.find((each) => each.key === "list" && each.role === "list")
   if (!column || !list) return { drawn: false, places, column: column?.rect, entries: [], squares: [] }
   const entries = mine
@@ -154,13 +154,13 @@ export function readStrip(elements) {
         focused: each.focused === true,
         loopPhase: each.loopPhase,
         opacity: each.opacity,
-        // What a gap or a line draws inside: mark dots (3 pt), dotted day lines (1 pt dots), compaction bars (2 pt high).
+        // What a gap or a line draws inside: mark dots (3 pt), dotted day lines (1 pt dots), compaction bars (2 pt thick).
         dots: inside.filter((child) => child.rect[2] === 3 && child.rect[3] === 3).map((child) => child.fill),
         dotted: inside.filter((child) => child.rect[2] === 1 && child.rect[3] === 1).length,
-        bars: inside.filter((child) => below(inside, child).length === 0 && child.rect[3] === 2 && child.rect[2] > 3).length,
+        bars: inside.filter((child) => below(inside, child).length === 0 && ((child.rect[3] === 2 && child.rect[2] > 3) || (child.rect[2] === 2 && child.rect[3] > 3))).length,
       }
     })
-    .sort((a, b) => a.rect[1] - b.rect[1])
+    .sort((a, b) => (place === "header" ? a.rect[0] - b.rect[0] : a.rect[1] - b.rect[1]))
   const button = (name) => {
     const on = mine.find((each) => each.key === `${name}:on`)
     return on ? { on: true, rect: on.rect, help: on.help, border: on.borderColor } : { on: false }
