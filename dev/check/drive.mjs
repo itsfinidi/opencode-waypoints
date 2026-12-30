@@ -98,7 +98,7 @@ export async function connectInspector(path, { timeout = 60_000 } = {}) {
 // `js:<plugin>:slot:<slot>:<id>`; Waypoints' own keys are those of src/view/strip.ts.
 
 /** The two slots the strip can be in: at the window's edge, or in the session's header. */
-export const STRIPS = { edge: "js:opencode-waypoints:slot:window.right:strip", header: "js:opencode-waypoints:slot:session.header:header" }
+export const STRIPS = { edge: "js:opencode-waypoints:slot:window.right:strip", header: "js:opencode-waypoints:slot:session.header:" }
 export const FOOTER = "js:opencode-waypoints:slot:session.message.footer:answer:"
 export const MENU_NUMBER = "js:opencode-waypoints:slot:session.message.menu:number:"
 
@@ -123,7 +123,9 @@ export function readStrip(elements) {
   const places = Object.keys(STRIPS).filter((place) => lists.some((each) => each.path.includes(STRIPS[place])))
   const place = places[0]
   const mine = place ? elements.filter((each) => each.path.includes(STRIPS[place])) : []
-  const column = mine.find((each) => (each.key ?? "").startsWith(STRIPS[place]))
+  const drawnIn = lists.find((each) => place && each.path.includes(STRIPS[place]))
+  // In the header the strip is what holds its list: beside the controls, or hung in the middle.
+  const column = place === "header" ? mine.find((each) => each.path === parentOf(drawnIn.path)) : mine.find((each) => (each.key ?? "").startsWith(STRIPS[place]))
   const list = mine.find((each) => each.key === "list" && each.role === "list")
   if (!column || !list) return { drawn: false, places, column: column?.rect, entries: [], squares: [] }
   const entries = mine
@@ -154,9 +156,9 @@ export function readStrip(elements) {
         focused: each.focused === true,
         loopPhase: each.loopPhase,
         opacity: each.opacity,
-        // What a gap or a line draws inside: mark dots (3 pt), dotted day lines (1 pt dots), compaction bars (2 pt thick).
+        // What a gap or a line draws inside: mark dots (3 pt), day lines (1 pt dots across a column, two of 2 pt in the header), compaction bars (2 pt thick).
         dots: inside.filter((child) => child.rect[2] === 3 && child.rect[3] === 3).map((child) => child.fill),
-        dotted: inside.filter((child) => child.rect[2] === 1 && child.rect[3] === 1).length,
+        dotted: inside.filter((child) => (child.rect[2] === 1 && child.rect[3] === 1) || (kind === "day" && child.rect[2] === 2 && child.rect[3] === 2)).length,
         bars: inside.filter((child) => below(inside, child).length === 0 && ((child.rect[3] === 2 && child.rect[2] > 3) || (child.rect[2] === 2 && child.rect[3] > 3))).length,
       }
     })

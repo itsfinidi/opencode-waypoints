@@ -91,7 +91,7 @@ function checkPlace(all, place) {
   expect(s.drawn, "the strip is not drawn")
   expect(s.places.length === 1 && s.place === place, `the strip is in ${s.places.join(" and ")}, not in ${place}`)
   if (place === "edge") expect(s.column[2] === 34, `column ${s.column[2]} pt wide`)
-  else expect(s.column[3] === 22, `row ${s.column[3]} pt high`)
+  else expect(s.column[3] === 28, `row ${s.column[3]} pt high`)
   for (const entry of s.squares) {
     // The inspector of OpenCode Desktop 2.6.1 does not measure ink; there the squares are the larger ones.
     expect(entry.glyphs || place === "edge", `the number ${entry.number} gives no ink to measure`)
@@ -105,8 +105,8 @@ function checkPlace(all, place) {
   if (place === "header") {
     const [x, y, w, h] = header.rect
     expect(s.column[0] >= x && s.column[1] >= y && s.column[0] + s.column[2] <= x + w && s.column[1] + s.column[3] <= y + h, `the strip ${s.column.map(Math.round)} is not whole in the header ${header.rect.map(Math.round)}`)
-    // The app's own things in the header (its title, usage ring and buttons) keep their place.
-    const own = all.filter((each) => each.path.includes("/session-header/") && !each.path.includes("js:opencode-waypoints:") && (each.text?.trim() || each.role === "button") && each.rect[2] > 0 && each.opacity > 0)
+    // The app's own things in the header (its title, usage ring and buttons) keep their place. A title 1 pt high is for screen readers only.
+    const own = all.filter((each) => each.path.includes("/session-header/") && !each.path.includes("js:opencode-waypoints:") && (each.text?.trim() || each.role === "button") && each.rect[2] > 1 && each.rect[3] > 1 && each.opacity > 0)
     const hit = own.find((each) => overlap(s.column, each.rect))
     expect(own.length && !hit, `the strip ${s.column.map(Math.round)} is over the header's ${hit?.key ?? hit?.text} ${hit?.rect.map(Math.round)}`)
   }
@@ -780,7 +780,7 @@ export const STEPS = [
   },
   {
     id: "L4",
-    title: "the window turns narrow and wide again: one strip, at the edge and back in the header",
+    title: "the window turns narrow and wide again: one strip, at the edge and back in the middle of the header",
     run: async (c) => {
       const seen = []
       // The headless window always fills its monitor: this one is turned while the app runs.
@@ -802,6 +802,11 @@ export const STEPS = [
           const s = checkPlace(all, place)
           const [, , w, h] = all.find((each) => each.key === "zoom").rect
           expect(w > 1000 === wide, `the window is ${w} pt wide`)
+          if (wide) {
+            const [x, , width] = all.find((each) => each.key === "session-header").rect
+            const off = s.column[0] + s.column[2] / 2 - (x + width / 2)
+            expect(Math.abs(off) <= 1, `the strip is ${off} pt from the middle of the header`)
+          }
           seen.push(`${Math.round(w)}×${Math.round(h)}: ${s.squares.length} squares, ${place}`)
         }
       } finally {
@@ -905,7 +910,7 @@ export const STEPS = [
         expect(square(last, from), `the last page does not reach ${from}: ${describeStrip(last)}`)
         last.entries.forEach((entry, index) => {
           const before = last.entries[index - 1]
-          expect(!before || entry.rect[axis] - before.rect[axis] - before.rect[axis + 2] < (axis ? 5 : 9), `a hole before ${entry.number ?? entry.kind}: ${describeStrip(last)}`)
+          expect(!before || entry.rect[axis] - before.rect[axis] - before.rect[axis + 2] < (axis ? 5 : 11), `a hole before ${entry.number ?? entry.kind}: ${describeStrip(last)}`)
         })
         expect((await reading(c, sid)) === read, `the clicks moved the conversation from ${read} to ${await reading(c, sid)}`)
         await shot(c, `l7-${id}`)
@@ -1482,7 +1487,7 @@ export const STEPS = [
       expect(day, `no day line between 15 and 16: ${describeStrip(s)}`)
       const others = s.entries.filter((e) => e.kind === "day" && e !== day)
       await shot(c, "d1-day-line-light")
-      return pass(`${describeStrip(s)} · day line help "${day.help}", ${day.dotted} dots of 1 pt; other day lines: ${others.length} (TZ ${c.tz})`)
+      return pass(`${describeStrip(s)} · day line help "${day.help}", ${day.dotted} dots; other day lines: ${others.length} (TZ ${c.tz})`)
     },
   },
   {
@@ -1662,7 +1667,7 @@ export const STEPS = [
   },
   {
     id: "R19",
-    title: "the look, light and dark: active, marked, marked+active, gap dots and lines, day line, ↩, ★",
+    title: "the look, light and dark: active, marked, marked+active, gap dots, day line, ↩, ★",
     run: async (c) => {
       const sid = c.sessions.days
       const seen = {}
@@ -1678,14 +1683,13 @@ export const STEPS = [
         note("marked + active", readSquare && colorOf(readSquare.fill) && !s.squares.some((e) => e.selected) && `${read} ${colorOf(readSquare.fill)} while the app reads it, no square selected: the outline is in the shots`)
         for (const gap of s.entries.filter((e) => e.kind === "gap")) {
           note("gap with dots", gap.dots.length && `[${gap.from}–${gap.to}] dots ${gap.dots.map(colorOf).join(",")}`)
-          note("gap compaction line", gap.bars && `[${gap.from}–${gap.to}] ${gap.bars} bar`)
-          note("gap day line (1 pt dots)", gap.dotted && `[${gap.from}–${gap.to}] ${gap.dotted} dots`)
         }
         note("day line", s.entries.some((e) => e.kind === "day") && `help "${s.entries.find((e) => e.kind === "day").help}"`)
         note("compaction line", s.entries.some((e) => e.kind === "compaction") && "seen")
         note("↩", s.back.on && "seen")
         note("★", s.star.on && "seen")
-        note("mt (space between squares)", spacing > 0 && `${Math.round(s.entries[spacing].rect[1] - s.entries[spacing - 1].rect[1] - s.entries[spacing - 1].rect[3])} pt`)
+        const axis = s.place === "header" ? 0 : 1
+        note("space between squares", spacing > 0 && `${Math.round(s.entries[spacing].rect[axis] - s.entries[spacing - 1].rect[axis] - s.entries[spacing - 1].rect[axis + 2])} pt`)
       }
       await open(c, c.sessions.short)
       let s = await open(c, sid)
@@ -1741,7 +1745,7 @@ export const STEPS = [
       shots.push(await shot(c, "r19-day-line-light"))
       note("blink while seeking (loopPhase)", c.r2?.blinking && `R2: phase ${c.r2.blinking.phase}, help "${c.r2.blinking.help}"`)
       const inks = darkStrip.squares.filter((e) => colorOf(e.fill)).map((e) => `${colorOf(e.fill)} ink ${e.ink === INK[colorOf(e.fill)] ? "ok" : e.ink}`)
-      for (const name of ["active square (selected + border)", "marked square", "marked + active", "gap with dots", "gap compaction line", "gap day line (1 pt dots)", "day line", "↩", "★", "mt (space between squares)", "blink while seeking (loopPhase)"]) seen[name] ??= false
+      for (const name of ["active square (selected + border)", "marked square", "marked + active", "gap with dots", "day line", "↩", "★", "space between squares", "blink while seeking (loopPhase)"]) seen[name] ??= false
       const missing = Object.entries(seen).filter(([, v]) => !v).map(([k]) => k)
       const detail = `background light ${lightBackground}, dark ${darkBackground}; ${Object.entries(seen).map(([k, v]) => `${k}: ${v || "NOT seen"}`).join("; ")}; dark: ${inks.join(", ")}; shots: ${shots.map((path) => path.split("/").at(-1)).join(", ")}`
       return missing.length ? fail(detail) : pass(detail)

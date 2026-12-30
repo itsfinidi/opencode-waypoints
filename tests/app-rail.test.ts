@@ -491,9 +491,9 @@ test("a message just sent is the one selected, until the reader scrolls back pas
 // ---- In the session's header, or at the edge of a narrow window, which has no such header.
 
 const HEADER_PROPS = { sessionId: SESSION, directory: "/sample/project", active: true, compact: false }
-/** What each of the two slots shows. */
+/** What each of the two slots shows, in an app that does not give its width. */
 const both = (fake: ReturnType<typeof fakeCtx>, props: Record<string, unknown> = {}) => ({
-  edge: fake.render("strip", PROPS) as FakeNode | null,
+  edge: fake.render("strip", { ...PROPS, width: undefined }) as FakeNode | null,
   header: fake.render("header", { ...HEADER_PROPS, ...props }) as FakeNode | null,
 })
 const wide = async (count: number, options: FakeOptions = {}) => {
@@ -571,6 +571,94 @@ test("without Layout, with a Narrow that fails or with the slot refused, the str
   const refused = await wide(3, { refused: ["session.header"] })
   expect(both(refused).edge!.props.w).toBe(34)
   expect(problems().has("rail.header")).toBe(true)
+})
+
+// ---- In the middle of the header, when the app gives what it takes to know where that is.
+
+/** The app draws the window's edge first, which gives the window's width, then the header's slots in order. */
+const middle = (fake: ReturnType<typeof fakeCtx>, width: number | undefined, compact = false) => {
+  fake.render("strip", { ...PROPS, width })
+  return { room: fake.render("header", { ...HEADER_PROPS, compact }) as FakeNode | null, center: fake.render("center", { ...HEADER_PROPS, compact }) as FakeNode | null }
+}
+/** ↩ and ★, the piece's ends, nine squares and eight spaces. */
+const NINE = 60 + 10 + 9 * 22 + 8 * 10
+/** The middle of the strip, from the end of a header `header` points wide whose own slot ends `end` points before it. */
+const middleOf = (center: FakeNode, end: number, wide: number) => end + (center.children[0]!.props.pin as { right: number }).right + wide / 2
+
+test("the strip goes in the middle of the header, whatever the side panel takes", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  expect(fake.slots.find((slot) => slot.id === "center")).toMatchObject({ at: "session.header", order: 30 })
+  const open = middle(fake, 1400)
+  // Its own place takes nothing, and the room it needs is kept before the app's buttons.
+  expect(open.center!.props).toMatchObject({ w: 0, ml: -8 })
+  expect(shownKeys(open.center)).toHaveLength(9)
+  expect(middleOf(open.center!, 56, NINE)).toBe(1384 / 2)
+  expect(byKey(open.room!, "list")).toBeUndefined()
+  expect(open.room!.props.w).toBe(1384 / 2 - 56 - 64 + NINE / 2)
+  // 1920 wide with a panel of 800: the header is 1096.
+  fake.panel(800)
+  expect(middleOf(middle(fake, 1920).center!, 28, NINE)).toBe((1920 - 16 - 808) / 2)
+})
+
+test("a short session is in the middle too", async () => {
+  const fake = await wide(3)
+  expect(middleOf(middle(fake, 1400).center!, 56, 60 + 10 + 3 * 22 + 2 * 10)).toBe(692)
+})
+
+test("with no room in the middle the strip goes beside the app's buttons, with what fits", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  // The title is long: it needs the middle.
+  const long = middle(fake, 1400, true)
+  expect(long.center).toBeNull()
+  expect(shownKeys(long.room)).toHaveLength(9)
+  // The panel leaves a header of 600.
+  fake.panel(1296)
+  const small = middle(fake, 1920)
+  expect(small.center).toBeNull()
+  expect(shownKeys(small.room)).toHaveLength(9)
+  const both = middle(fake, 1920, true)
+  expect(both.center).toBeNull()
+  expect(shownKeys(both.room)).toHaveLength(5)
+})
+
+test("tabs down the left side, of a width the app does not tell, leave the strip beside the buttons", async () => {
+  const fake = await wide(5)
+  expect(middle(fake, 1400).center).not.toBeNull()
+  expect(fake.render("tabs", {})).toBeNull()
+  const after = middle(fake, 1400)
+  expect(after.center).toBeNull()
+  expect(shownKeys(after.room)).toHaveLength(5)
+})
+
+test("an app that does not give the window's width, or the panel's, keeps the strip beside its buttons", async () => {
+  const none = middle(await wide(5), undefined)
+  expect(none.center).toBeNull()
+  expect(shownKeys(none.room)).toHaveLength(5)
+  const old = await wide(5)
+  old.services.Layout.SideWidth = undefined as never
+  old.panel(600)
+  expect(middle(old, 1400).center).toBeNull()
+  const refused = await wide(5, { refused: ["sidebar.footer"] })
+  expect(middle(refused, 1400).center).toBeNull()
+})
+
+test("nothing keeps room in the header when there is no strip to draw", async () => {
+  expect(middle(await wide(1), 1400)).toEqual({ room: null, center: null })
+  const fake = await wide(5)
+  fake.store.Value("settings", {}).Set({ strip: false, numbers: true })
+  expect(middle(fake, 1400)).toEqual({ room: null, center: null })
+})
+
+test("the header draws again when the window's width changes", async () => {
+  const fake = await wide(5)
+  middle(fake, 1400)
+  const before = fake.signalOf("center")!.Version()
+  middle(fake, 1400)
+  expect(fake.signalOf("center")!.Version()).toBe(before)
+  middle(fake, 1500)
+  expect(fake.signalOf("center")!.Version()).toBeGreaterThan(before)
 })
 
 test("the focus command finds the square in the header, and the side arrows move from it", async () => {

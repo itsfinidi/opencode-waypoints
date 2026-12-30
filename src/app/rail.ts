@@ -9,7 +9,7 @@ import type { MessageID, Model } from "../model/types"
 import { clampFocus, MAX_SLOTS, MIN_SLOTS, slotsFor, windowItems, type Gap } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
-import { EDGE, HEADER, squareKey, strip, stripHeight, tipKey, type StripActions } from "../view/strip"
+import { EDGE, HEADER, PIECE, squareKey, strip, stripLength, tipKey, type StripActions } from "../view/strip"
 import type { Texts } from "../view/texts"
 import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "../guard"
@@ -24,6 +24,21 @@ import type { Routed, SessionTracker } from "./session"
 const WIDTH = 34
 /** Where the strip goes among the header's own controls: before the usage ring (10) and the details (20). */
 const ORDER = 5
+/** The place the strip hangs from to be in the middle: after those controls, whose width changes. */
+const HANG = 30
+/** What OpenCode Desktop has around the header, in points: the window's margins, and the space before the side panel. */
+const MARGINS = 16
+const PANEL_SPACE = 8
+/** From that place to the end of the header: with the panel's button, or without it while the panel is open. */
+const TAIL = 56
+const TAIL_PANEL = 28
+/** The ring and the details at their smallest, and what they may take with the ring's figure and a space. */
+const CONTROLS = 64
+const CONTROLS_MAX = 136
+/** What a long title keeps when the strip is beside the controls. */
+const TITLE = 260
+/** The space the app leaves between two of the header's controls. */
+const CONTROL_SPACE = 8
 /** How long the square of a message just sent keeps its entrance, in seconds. */
 const ARRIVAL_SECONDS = 1.5
 /** How long a click on the square that took a gap's place still counts as one more click on the gap, in seconds. */
@@ -50,6 +65,8 @@ interface Lookup {
 }
 
 export type Place = "header" | "edge"
+/** The slot that draws it: in the header, beside the app's controls or in the middle. */
+type Slot = Place | "center"
 
 /** What the commands and the window ask of the strip. */
 export interface Rail {
@@ -133,8 +150,14 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let visible = false
   /** The app took the slot in the header. */
   let heads = false
+  /** The app took the place the strip hangs from to be in the middle, and would say if it had tabs down the left side. */
+  let hangs = false
+  /** It has them: they take part of the window, and the app does not tell how much. */
+  let tabs = false
+  /** The window's width as `window.right` last had it, in points. */
+  let wide = 0
   /** Where the strip was drawn last. */
-  let last: Place | undefined
+  let last: Slot | undefined
   /** How many times it changed place: a drawing from before a change is never shown again. */
   let moves = 0
   const stacks = new Map<string, readonly ReadingPoint[]>()
@@ -401,15 +424,45 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
    */
   const place = (): Place => (heads && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "header" : "edge")
 
+  /** The header's width and how far its last slot is from its end, when the app gives what it takes to know them. */
+  const measure = () =>
+    guard(
+      "rail.measure",
+      () => {
+        if (!hangs || tabs || !layout || !(wide > 0)) return undefined
+        const open = layout.RegionOpen()
+        const panel = open ? layout.SideWidth() + PANEL_SPACE : 0
+        const width = wide - MARGINS - panel
+        return Number.isFinite(width) ? { width, tail: open ? TAIL_PANEL : TAIL } : undefined
+      },
+      undefined,
+    )
+  /** The longest the strip gets in the header with `slots` squares and gaps. */
+  const longest = (slots: number) => 2 * (HEADER.end + HEADER.apart + (HEADER.piece ?? 0)) + slots * (HEADER.square + HEADER.space) - HEADER.space
+  /**
+   * How the strip goes in the header. In the middle, `room` is what it keeps free there, so the title ends
+   * before it; `compact` says the title needs that room, and then the strip goes beside the controls.
+   */
+  function arrange(compact: boolean): { at: "header" | "center"; slots: number; room: number; middle: number } {
+    const header = measure()
+    const beside = { at: "header" as const, slots: compact ? MIN_SLOTS : MAX_SLOTS, room: 0, middle: 0 }
+    if (!header) return beside
+    const middle = header.width / 2 - header.tail
+    const half = longest(MAX_SLOTS) / 2
+    if (!compact && middle - half >= CONTROLS_MAX) return { at: "center", slots: MAX_SLOTS, room: middle + half - CONTROLS, middle }
+    if (compact) beside.slots = slotsFor(header.width - header.tail - CONTROLS - TITLE - longest(0), HEADER.square + HEADER.space)
+    return beside
+  }
+
   /**
    * The strip's nodes and how far above the bottom of its column they go. `room` is the height of that
    * column or, in the header, how many squares it has place for.
    */
-  function draw(shown: Routed & { key: string }, model: Model, at: Place, room: number, motion: boolean) {
-    const look = at === "header" ? HEADER : EDGE
+  function draw(shown: Routed & { key: string }, model: Model, at: Slot, room: number, motion: boolean) {
+    const look = at === "edge" ? EDGE : HEADER
     // Another height, or a header with more or less place: the strip is placed anew.
     const held = page && page.room === room ? page : undefined
-    const slots = held?.slots ?? (at === "header" ? room : slotsFor(room, look.square + look.space))
+    const slots = held?.slots ?? (at !== "edge" ? room : slotsFor(room, look.square + look.space))
     const book = marks.of(shown.key)
     const hasMarks = Object.keys(book.marks).length > 0
     if (!hasMarks) onlyMarked = false
@@ -426,11 +479,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     // Lines take room of their own: fewer slots until ↩, the list and ★ fit the column. Not while
     // paging, which would move the gaps: the column has room to spare for them.
     let fitted = cut(slots)
-    while (at === "edge" && !held && fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > room) fitted = cut(fitted.n - 1)
+    while (at === "edge" && !held && fitted.n > MIN_SLOTS && stripLength(fitted.entries, look) > room) fitted = cut(fitted.n - 1)
     const { focus, entries } = fitted
     const keys = new Map<MessageID, string>()
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))))
-    const used = stripHeight(entries, look)
+    const used = stripLength(entries, look)
     // Paging up holds the top of the strip, where that gap is, and paging down its foot.
     const bottom = !held ? (room - used) / 2 : held.from === "tail" ? held.bottom : held.bottom + held.used - used
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, room }
@@ -456,12 +509,21 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       actions,
       look,
     )
-    return { content, bottom }
+    return { content, bottom, used }
   }
 
-  /** What the slot at `at` shows; nothing, so it takes no room, when the strip goes in the other one. */
-  function render(at: Place, view: View, sessionId: unknown, room: number): UiNode | null {
-    if (place() !== at) return null
+  /** The session to draw: not with the setting off, no routed session or another one, a list not complete or fewer than two messages. */
+  const ready = (sessionId: unknown) => {
+    if (!readSettings(store).strip) return undefined
+    const shown = shownSession()
+    return shown && sessionId === shown.id && lookup && lookup.model.count >= 2 ? { shown, model: lookup.model } : undefined
+  }
+
+  /**
+   * What the slot at `at` shows, when the strip goes there. `room` is the column's height or how many squares
+   * fit, and `middle` how far the middle of the header is from the place the strip hangs from.
+   */
+  function render(at: Slot, view: View, sessionId: unknown, room: number, middle = 0): UiNode | null {
     visible = false
     if (last !== at) {
       // The squares under the pointer went with the other slot: their leave may never come.
@@ -471,16 +533,16 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
       previewID = undefined
       unpin()
     }
-    // Setting off, no routed session or another one, list not complete, fewer than two.
-    if (!readSettings(store).strip) return null
-    const shown = shownSession()
-    if (!shown || sessionId !== shown.id || !lookup || lookup.model.count < 2) return null
-    const model = lookup.model
+    const now = ready(sessionId)
+    if (!now) return null
+    const { shown, model } = now
     // Reduced motion, from the system, the app or a flag: no entrance and nothing slides.
     const motion = view?.reducedMotion !== true
-    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${moves}:${motion}:${shown.key}`, () => {
-      const { content, bottom } = draw(shown, model, at, room, motion)
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${middle}:${moves}:${motion}:${shown.key}`, () => {
+      const { content, bottom, used } = draw(shown, model, at, room, motion)
       if (at === "header") return content
+      // Nothing in the row of controls, not even the space after the one before.
+      if (at === "center") return ui.box({ key: "middle", w: 0, h: PIECE, ml: -CONTROL_SPACE }, [ui.box({ w: used, h: PIECE, pin: { top: 0, right: middle - used / 2 } }, [content])])
       return ui.box({ key: "rail", w: WIDTH, h: "full" }, [ui.box({ w: EDGE.square, pin: { left: (WIDTH - EDGE.square) / 2, bottom } }, [content])])
     })
     visible = node !== null && node !== undefined
@@ -490,7 +552,20 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   ctx.AddSlot({
     id: "strip",
     at: "window.right",
-    render: (view, props) => guard("rail.render", () => render("edge", view, props?.sessionId, typeof props?.height === "number" && Number.isFinite(props.height) ? props.height : 0), null),
+    render: (view, props) =>
+      guard(
+        "rail.render",
+        () => {
+          const { width, height } = props ?? {}
+          const next = typeof width === "number" && Number.isFinite(width) ? width : 0
+          if (next !== wide) {
+            wide = next
+            fire()
+          }
+          return place() === "edge" ? render("edge", view, props?.sessionId, typeof height === "number" && Number.isFinite(height) ? height : 0) : null
+        },
+        null,
+      ),
   })
   guard(
     "rail.header",
@@ -500,9 +575,61 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         at: "session.header",
         order: ORDER,
         // `compact`: the session's title does not fit beside what the header has.
-        render: (view, props) => guard("rail.render", () => render("header", view, props?.sessionId, props?.compact === true ? MIN_SLOTS : MAX_SLOTS), null),
+        render: (view, props) =>
+          guard(
+            "rail.render",
+            () => {
+              if (place() !== "header") return null
+              redraw.Version()
+              const { at, slots, room } = arrange(props?.compact === true)
+              if (at === "header") return render("header", view, props?.sessionId, slots)
+              return ready(props?.sessionId) ? ui.box({ key: "room", w: room, h: PIECE }) : null
+            },
+            null,
+          ),
       })
       heads = true
+    },
+    undefined,
+  )
+  guard(
+    "rail.center",
+    () => {
+      if (!heads) return
+      // Drawn only with the tabs down the left side.
+      ctx.AddSlot({
+        id: "tabs",
+        at: "sidebar.footer",
+        render: () =>
+          guard(
+            "rail.tabs",
+            () => {
+              if (!tabs) {
+                tabs = true
+                fire()
+              }
+              return null
+            },
+            null,
+          ),
+      })
+      ctx.AddSlot({
+        id: "center",
+        at: "session.header",
+        order: HANG,
+        render: (view, props) =>
+          guard(
+            "rail.render",
+            () => {
+              if (place() !== "header") return null
+              redraw.Version()
+              const { at, slots, middle } = arrange(props?.compact === true)
+              return at === "center" ? render("center", view, props?.sessionId, slots, middle) : null
+            },
+            null,
+          ),
+      })
+      hangs = true
     },
     undefined,
   )

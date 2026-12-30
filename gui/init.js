@@ -1271,9 +1271,9 @@ function compactionHelp(x, item) {
 }
 
 // src/view/strip.ts
-var EDGE = { square: 22, direction: "col", opens: "left", space: 4, line: 12 };
-var HEADER = { square: 22, direction: "row", opens: "bottom", space: 8, line: 8 };
-var DIGITS = 10;
+var EDGE = { square: 22, direction: "col", opens: "left", space: 4, line: 12, end: 22, apart: 4, digits: () => 10 };
+var HEADER = { square: 22, direction: "row", opens: "bottom", space: 10, line: 10, end: 24, apart: 6, piece: 5, digits: (n) => n < 100 ? 11 : n < 1e3 ? 10 : 8 };
+var PIECE = 28;
 var RADIUS = 5;
 var ENTER = "fade slide-up spring:0.4";
 var DOTS = 3;
@@ -1322,6 +1322,7 @@ function strip(ui2, x, m, a, look = EDGE) {
       label: x.t("rail.label"),
       align: "center",
       focusGroup: true,
+      ...look.piece === void 0 ? {} : { h: PIECE, px: look.piece - 1, radius: 8, fill: "surface-1", border: "border-base" },
       keys: look.direction === "row" ? ROW_KEYS : LIST_KEYS,
       onKey: (event) => {
         if (typeof event?.keyName === "string") a.key(event.keyName);
@@ -1331,25 +1332,25 @@ function strip(ui2, x, m, a, look = EDGE) {
     },
     rows
   );
-  const back = m.canGoBack ? button(ui2, look, "back:on", "\u21A9", x.t("back"), false, () => a.back(), move) : ui2.box({ key: "back:off", w: look.square, h: look.square, ...move });
+  const back = m.canGoBack ? button(ui2, look, "back:on", "\u21A9", x.t("back"), false, () => a.back(), move) : ui2.box({ key: "back:off", w: look.end, h: look.end, ...move });
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on");
-  const star = m.hasMarks ? button(ui2, look, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter(), move) : ui2.box({ key: "star:off", w: look.square, h: look.square, ...move });
-  return ui2[look.direction]({ key: "strip", align: "center", gap: look.space, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
+  const star = m.hasMarks ? button(ui2, look, "star:on", "\u2605", filter, m.onlyMarked, () => a.filter(), move) : ui2.box({ key: "star:off", w: look.end, h: look.end, ...move });
+  return ui2[look.direction]({ key: "strip", align: "center", gap: look.apart, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star]);
 }
-function stripHeight(entries, look = EDGE) {
-  let height = look.square + look.space + look.space + look.square;
+function stripLength(entries, look = EDGE) {
+  let length = 2 * (look.end + look.apart + (look.piece ?? 0));
   let afterSquare = false;
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? value.kind : void 0;
     if (kind === "waypoint" || kind === "gap" || kind === "pending") {
-      height += (afterSquare ? look.space : 0) + look.square;
+      length += (afterSquare ? look.space : 0) + look.square;
       afterSquare = true;
     } else if (kind === "day" || kind === "compaction") {
-      height += look.line;
+      length += look.line;
       afterSquare = false;
     }
   }
-  return height;
+  return length;
 }
 function previewCard(ui2, x, item, reply, named) {
   const width = 320;
@@ -1399,10 +1400,10 @@ var lineBox = (look) => look.direction === "row" ? { w: look.line, h: look.squar
 function square(ui2, x, look, m, a, item, mark, name, key, space, move, arriving) {
   const active = m.activeID === item.id;
   const seeking = m.seeking === item.number;
-  const paint = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { fill: "surface-1", border: "border-base", hover: "surface-hover" };
+  const paint = mark ? { fill: ui2.hex(MARK_HEX[mark].fill), border: ui2.hex(MARK_HEX[mark].fill), hover: ui2.hex(MARK_HEX[mark].fill), ...active ? { outline: "text-strong", outlineWidth: 1.5 } : {} } : active ? { selected: true, border: "border-strong", hover: "surface-selected" } : { ...look.piece === void 0 ? { fill: "surface-1", border: "border-base" } : {}, hover: "surface-hover" };
   const ink = mark ? ui2.hex(MARK_HEX[mark].text) : active ? "text-strong" : "text-muted";
   const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) });
-  const number = ui2.text(String(item.number), { size: DIGITS, weight: "semibold", tabular: true, color: ink });
+  const number = ui2.text(String(item.number), { size: look.digits(item.number), weight: "semibold", tabular: true, color: ink });
   const preview2 = m.preview?.id === item.id ? m.preview : void 0;
   const tip = seeking ? void 0 : beside(ui2, look, look.square, `tip:${key.slice(3)}`, preview2 && previewCard(ui2, x, item, preview2.reply, mark && name ? { mark, name } : void 0));
   return ui2.frame(
@@ -1458,8 +1459,9 @@ function gap(ui2, x, look, m, a, item, key, space, move) {
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
-      ...hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, look.square - 10)])] : [],
-      ...hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : [],
+      // In a piece they would look like a fault: there only the gap's text says what it hides.
+      ...look.piece === void 0 && hides.days > 0 ? [ui2.box({ pin: { top: 2, left: 5 } }, [dotted(ui2, look.square - 10)])] : [],
+      ...look.piece === void 0 && hides.compactions > 0 ? [ui2.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : [],
       ...text.children
     ]
   );
@@ -1473,24 +1475,28 @@ function pending(ui2, x, look, item, id, space, move) {
 }
 function dayLine(ui2, x, look, m, a, item, key, move) {
   const text = explain(ui2, look, look.line, m, a, key, dayHelp(x, item));
-  return ui2.box({ key, ...lineBox(look), center: true, ...text.props, ...move }, [dotted(ui2, look.square, look.direction === "row"), ...text.children]);
+  return ui2.box({ key, ...lineBox(look), center: true, ...text.props, ...move }, [look.piece === void 0 ? dotted(ui2, look.square) : colon(ui2), ...text.children]);
 }
 function compactionLine(ui2, x, look, m, a, item, key, move) {
   const text = explain(ui2, look, look.line, m, a, key, compactionHelp(x, item));
   return ui2.box(
     { key, ...lineBox(look), center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, ...text.props, ...move },
-    [ui2.box({ ...look.direction === "row" ? { w: 2, h: look.square - 4 } : { w: look.square - 4, h: 2 }, radius: 1, fill: "text-muted" }), ...text.children]
+    [ui2.box({ ...look.piece === void 0 ? { w: look.square - 4, h: 2, fill: "text-muted" } : { w: 2, h: 12, fill: "text-weak" }, radius: 1 }), ...text.children]
   );
 }
 function button(ui2, look, key, glyph, help, pressed, press, move) {
   const ink = pressed ? "text-strong" : "text-muted";
+  const paint = look.piece === void 0 ? { fill: "surface-1", border: pressed ? "text-strong" : "border-base" } : pressed ? { fill: "surface-selected" } : {};
   return ui2.frame(
-    { key, w: look.square, h: look.square, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: look.opens, ...move, onPress: press },
-    [ui2.text(glyph, { size: 12, color: ink })]
+    { key, w: look.end, h: look.end, radius: RADIUS, center: true, role: "button", focusable: true, ...paint, hover: "surface-hover", label: help, help, helpSide: look.opens, ...move, onPress: press },
+    [ui2.text(glyph, { size: look.piece === void 0 ? 12 : 14, color: ink })]
   );
 }
-function dotted(ui2, size, upright = false) {
-  return ui2[upright ? "col" : "row"]({ gap: 1 }, Array.from({ length: Math.ceil(size / 2) }, () => ui2.box({ w: 1, h: 1, fill: "text-muted" })));
+function dotted(ui2, size) {
+  return ui2.row({ gap: 1 }, Array.from({ length: Math.ceil(size / 2) }, () => ui2.box({ w: 1, h: 1, fill: "text-muted" })));
+}
+function colon(ui2) {
+  return ui2.col({ gap: 4 }, Array.from({ length: 2 }, () => ui2.box({ w: 2, h: 2, radius: 1, fill: "text-weak" })));
 }
 
 // src/app/jump.ts
@@ -1571,6 +1577,15 @@ function createJumper(deps) {
 // src/app/rail.ts
 var WIDTH = 34;
 var ORDER = 5;
+var HANG = 30;
+var MARGINS = 16;
+var PANEL_SPACE = 8;
+var TAIL = 56;
+var TAIL_PANEL = 28;
+var CONTROLS = 64;
+var CONTROLS_MAX = 136;
+var TITLE = 260;
+var CONTROL_SPACE = 8;
 var ARRIVAL_SECONDS = 1.5;
 var LATE_SECONDS = 1.5;
 function addRail(ctx, deps) {
@@ -1625,6 +1640,9 @@ function addRail(ctx, deps) {
   let drawn = { key: "", focus: 0, slots: 9, order: [], shown: /* @__PURE__ */ new Map(), bottom: 0, used: 0, room: 0 };
   let visible = false;
   let heads = false;
+  let hangs = false;
+  let tabs = false;
+  let wide = 0;
   let last;
   let moves = 0;
   const stacks = /* @__PURE__ */ new Map();
@@ -1846,10 +1864,32 @@ function addRail(ctx, deps) {
     key: (name) => guard("rail.key", () => key(name), void 0)
   };
   const place = () => heads && guard("rail.narrow", () => layout?.Narrow() === false, false) ? "header" : "edge";
+  const measure = () => guard(
+    "rail.measure",
+    () => {
+      if (!hangs || tabs || !layout || !(wide > 0)) return void 0;
+      const open = layout.RegionOpen();
+      const panel = open ? layout.SideWidth() + PANEL_SPACE : 0;
+      const width = wide - MARGINS - panel;
+      return Number.isFinite(width) ? { width, tail: open ? TAIL_PANEL : TAIL } : void 0;
+    },
+    void 0
+  );
+  const longest = (slots) => 2 * (HEADER.end + HEADER.apart + (HEADER.piece ?? 0)) + slots * (HEADER.square + HEADER.space) - HEADER.space;
+  function arrange(compact) {
+    const header = measure();
+    const beside2 = { at: "header", slots: compact ? MIN_SLOTS : MAX_SLOTS, room: 0, middle: 0 };
+    if (!header) return beside2;
+    const middle = header.width / 2 - header.tail;
+    const half = longest(MAX_SLOTS) / 2;
+    if (!compact && middle - half >= CONTROLS_MAX) return { at: "center", slots: MAX_SLOTS, room: middle + half - CONTROLS, middle };
+    if (compact) beside2.slots = slotsFor(header.width - header.tail - CONTROLS - TITLE - longest(0), HEADER.square + HEADER.space);
+    return beside2;
+  }
   function draw(shown, model, at, room, motion) {
-    const look = at === "header" ? HEADER : EDGE;
+    const look = at === "edge" ? EDGE : HEADER;
     const held = page && page.room === room ? page : void 0;
-    const slots = held?.slots ?? (at === "header" ? room : slotsFor(room, look.square + look.space));
+    const slots = held?.slots ?? (at !== "edge" ? room : slotsFor(room, look.square + look.space));
     const book = marks.of(shown.key);
     const hasMarks = Object.keys(book.marks).length > 0;
     if (!hasMarks) onlyMarked = false;
@@ -1864,11 +1904,11 @@ function addRail(ctx, deps) {
       return { n, focus: at2, entries: windowItems(rows, at2, n, book.marks) };
     };
     let fitted = cut(slots);
-    while (at === "edge" && !held && fitted.n > MIN_SLOTS && stripHeight(fitted.entries, look) > room) fitted = cut(fitted.n - 1);
+    while (at === "edge" && !held && fitted.n > MIN_SLOTS && stripLength(fitted.entries, look) > room) fitted = cut(fitted.n - 1);
     const { focus, entries } = fitted;
     const keys = /* @__PURE__ */ new Map();
     entries.forEach((entry, index) => void (entry.kind === "waypoint" && keys.set(entry.id, squareKey(entry.id, index))));
-    const used = stripHeight(entries, look);
+    const used = stripLength(entries, look);
     const bottom = !held ? (room - used) / 2 : held.from === "tail" ? held.bottom : held.bottom + held.used - used;
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, room };
     if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = void 0;
@@ -1893,10 +1933,14 @@ function addRail(ctx, deps) {
       actions,
       look
     );
-    return { content, bottom };
+    return { content, bottom, used };
   }
-  function render(at, view, sessionId, room) {
-    if (place() !== at) return null;
+  const ready = (sessionId) => {
+    if (!readSettings(store).strip) return void 0;
+    const shown = shownSession();
+    return shown && sessionId === shown.id && lookup && lookup.model.count >= 2 ? { shown, model: lookup.model } : void 0;
+  };
+  function render(at, view, sessionId, room, middle = 0) {
     visible = false;
     if (last !== at) {
       last = at;
@@ -1905,14 +1949,14 @@ function addRail(ctx, deps) {
       previewID = void 0;
       unpin();
     }
-    if (!readSettings(store).strip) return null;
-    const shown = shownSession();
-    if (!shown || sessionId !== shown.id || !lookup || lookup.model.count < 2) return null;
-    const model = lookup.model;
+    const now = ready(sessionId);
+    if (!now) return null;
+    const { shown, model } = now;
     const motion = view?.reducedMotion !== true;
-    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${moves}:${motion}:${shown.key}`, () => {
-      const { content, bottom } = draw(shown, model, at, room, motion);
+    const node = view.Memo("strip", `${redraw.Version()}:${at}:${room}:${middle}:${moves}:${motion}:${shown.key}`, () => {
+      const { content, bottom, used } = draw(shown, model, at, room, motion);
       if (at === "header") return content;
+      if (at === "center") return ui2.box({ key: "middle", w: 0, h: PIECE, ml: -CONTROL_SPACE }, [ui2.box({ w: used, h: PIECE, pin: { top: 0, right: middle - used / 2 } }, [content])]);
       return ui2.box({ key: "rail", w: WIDTH, h: "full" }, [ui2.box({ w: EDGE.square, pin: { left: (WIDTH - EDGE.square) / 2, bottom } }, [content])]);
     });
     visible = node !== null && node !== void 0;
@@ -1921,7 +1965,19 @@ function addRail(ctx, deps) {
   ctx.AddSlot({
     id: "strip",
     at: "window.right",
-    render: (view, props) => guard("rail.render", () => render("edge", view, props?.sessionId, typeof props?.height === "number" && Number.isFinite(props.height) ? props.height : 0), null)
+    render: (view, props) => guard(
+      "rail.render",
+      () => {
+        const { width, height } = props ?? {};
+        const next = typeof width === "number" && Number.isFinite(width) ? width : 0;
+        if (next !== wide) {
+          wide = next;
+          fire();
+        }
+        return place() === "edge" ? render("edge", view, props?.sessionId, typeof height === "number" && Number.isFinite(height) ? height : 0) : null;
+      },
+      null
+    )
   });
   guard(
     "rail.header",
@@ -1931,9 +1987,57 @@ function addRail(ctx, deps) {
         at: "session.header",
         order: ORDER,
         // `compact`: the session's title does not fit beside what the header has.
-        render: (view, props) => guard("rail.render", () => render("header", view, props?.sessionId, props?.compact === true ? MIN_SLOTS : MAX_SLOTS), null)
+        render: (view, props) => guard(
+          "rail.render",
+          () => {
+            if (place() !== "header") return null;
+            redraw.Version();
+            const { at, slots, room } = arrange(props?.compact === true);
+            if (at === "header") return render("header", view, props?.sessionId, slots);
+            return ready(props?.sessionId) ? ui2.box({ key: "room", w: room, h: PIECE }) : null;
+          },
+          null
+        )
       });
       heads = true;
+    },
+    void 0
+  );
+  guard(
+    "rail.center",
+    () => {
+      if (!heads) return;
+      ctx.AddSlot({
+        id: "tabs",
+        at: "sidebar.footer",
+        render: () => guard(
+          "rail.tabs",
+          () => {
+            if (!tabs) {
+              tabs = true;
+              fire();
+            }
+            return null;
+          },
+          null
+        )
+      });
+      ctx.AddSlot({
+        id: "center",
+        at: "session.header",
+        order: HANG,
+        render: (view, props) => guard(
+          "rail.render",
+          () => {
+            if (place() !== "header") return null;
+            redraw.Version();
+            const { at, slots, middle } = arrange(props?.compact === true);
+            return at === "center" ? render("center", view, props?.sessionId, slots, middle) : null;
+          },
+          null
+        )
+      });
+      hangs = true;
     },
     void 0
   );

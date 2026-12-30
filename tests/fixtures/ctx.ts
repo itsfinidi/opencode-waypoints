@@ -205,6 +205,8 @@ export function fakeCtx(options: FakeOptions = {}) {
   let active: string | null = null
   // Narrow until a test calls `resize("wide")`: the strip is then in its column at the window's edge.
   let narrow = true
+  /** The side panel: open or not, and its width when it is. */
+  let side = { open: false, width: 600 }
   const turns = new Map<string, { id: string; messageId: string; role: string; text: string; timestamp: number; steps: number; completed: boolean }[]>()
 
   const services: Record<string, unknown> = {
@@ -227,7 +229,7 @@ export function fakeCtx(options: FakeOptions = {}) {
     },
     Menu: { OpenAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Toast: { Show: vi.fn(), Info: vi.fn(), Success: vi.fn(), Error: vi.fn() },
-    Layout: { Focus: vi.fn(), Narrow: vi.fn(() => narrow) },
+    Layout: { Focus: vi.fn(), Narrow: vi.fn(() => narrow), RegionOpen: vi.fn(() => side.open), SideWidth: vi.fn(() => side.width) },
     Dialog: { AlertAsync: vi.fn(async (_spec: unknown) => {}), PromptAsync: vi.fn(async (_spec: unknown): Promise<string | null> => null) },
     Composer: { Active: vi.fn(() => true), Text: vi.fn(() => ""), InsertText: vi.fn((_text: string) => {}), SetText: vi.fn((_text: string) => {}), Focus: vi.fn() },
   }
@@ -320,7 +322,7 @@ export function fakeCtx(options: FakeOptions = {}) {
       Menu: { OpenAsync: ReturnType<typeof vi.fn> }
       Toast: { Show: ReturnType<typeof vi.fn> }
       I18n: { Changed: ReturnType<typeof fakeSignal> }
-      Layout: { Focus: ReturnType<typeof vi.fn>; Narrow: ReturnType<typeof vi.fn> }
+      Layout: { Focus: ReturnType<typeof vi.fn>; Narrow: ReturnType<typeof vi.fn>; RegionOpen: ReturnType<typeof vi.fn>; SideWidth: ReturnType<typeof vi.fn> }
       Dialog: { AlertAsync: ReturnType<typeof vi.fn>; PromptAsync: ReturnType<typeof vi.fn> }
       Composer: {
         Active: ReturnType<typeof vi.fn>
@@ -333,6 +335,10 @@ export function fakeCtx(options: FakeOptions = {}) {
     /** The window becomes narrow-screen sized, or wide again. */
     resize(next: "narrow" | "wide") {
       narrow = next === "narrow"
+    },
+    /** The side panel opens at this width, or closes. */
+    panel(width: number | undefined) {
+      side = width === undefined ? { ...side, open: false } : { open: true, width }
     },
     /** The app switches to another language. */
     speak(next: keyof typeof messages) {

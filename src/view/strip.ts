@@ -22,13 +22,23 @@ export interface Look {
   space: number
   /** What a day or compaction line takes, in place of that space. */
   line: number
+  /** Side of `↩` and `★`, and the space between them and the list. */
+  end: number
+  apart: number
+  /**
+   * The messages are one piece, with this room at both ends, its border and all: only a square that says something has a
+   * box of its own, and `↩` and `★` are bare icons. Without it every square and button has its box.
+   */
+  piece?: number
+  /** Size of the number `n` in its square. */
+  digits(n: number): number
 }
 /** In its own column at the window's edge. */
-export const EDGE: Look = { square: 22, direction: "col", opens: "left", space: 4, line: 12 }
+export const EDGE: Look = { square: 22, direction: "col", opens: "left", space: 4, line: 12, end: 22, apart: 4, digits: () => 10 }
 /** In the session's header. A line fits in the space between two squares, so the row is as long with it. */
-export const HEADER: Look = { square: 22, direction: "row", opens: "bottom", space: 8, line: 8 }
-/** The size of a square's number. */
-const DIGITS = 10
+export const HEADER: Look = { square: 22, direction: "row", opens: "bottom", space: 10, line: 10, end: 24, apart: 6, piece: 5, digits: (n) => (n < 100 ? 11 : n < 1000 ? 10 : 8) }
+/** Height of the piece: that of the header's own buttons. */
+export const PIECE = 28
 const RADIUS = 5
 /** How the square of a message just sent comes in. */
 const ENTER = "fade slide-up spring:0.4"
@@ -141,6 +151,7 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
       label: x.t("rail.label"),
       align: "center",
       focusGroup: true,
+      ...(look.piece === undefined ? {} : { h: PIECE, px: look.piece - 1, radius: 8, fill: "surface-1" as const, border: "border-base" as const }),
       keys: look.direction === "row" ? ROW_KEYS : LIST_KEYS,
       onKey: (event) => {
         if (typeof event?.keyName === "string") a.key(event.keyName)
@@ -150,30 +161,30 @@ export function strip(ui: Ui, x: Texts, m: StripModel, a: StripActions, look: Lo
     },
     rows,
   )
-  const back = m.canGoBack ? button(ui, look, "back:on", "↩", x.t("back"), false, () => a.back(), move) : ui.box({ key: "back:off", w: look.square, h: look.square, ...move })
+  const back = m.canGoBack ? button(ui, look, "back:on", "↩", x.t("back"), false, () => a.back(), move) : ui.box({ key: "back:off", w: look.end, h: look.end, ...move })
   const filter = x.t(m.onlyMarked ? "filter.off" : "filter.on")
-  const star = m.hasMarks ? button(ui, look, "star:on", "★", filter, m.onlyMarked, () => a.filter(), move) : ui.box({ key: "star:off", w: look.square, h: look.square, ...move })
-  return ui[look.direction]({ key: "strip", align: "center", gap: look.space, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star])
+  const star = m.hasMarks ? button(ui, look, "star:on", "★", filter, m.onlyMarked, () => a.filter(), move) : ui.box({ key: "star:off", w: look.end, h: look.end, ...move })
+  return ui[look.direction]({ key: "strip", align: "center", gap: look.apart, onHover: (event) => a.hover(event?.entered === true) }, [back, list, star])
 }
 
 /**
- * The points a column takes from top to bottom for these entries: `↩` and `★` with the space around the
+ * The points the strip takes along its direction for these entries: `↩` and `★` with the space around the
  * list, each square, gap or pending prompt with the space after the one before it, and each line.
  */
-export function stripHeight(entries: readonly unknown[], look: Look = EDGE): number {
-  let height = look.square + look.space + look.space + look.square
+export function stripLength(entries: readonly unknown[], look: Look = EDGE): number {
+  let length = 2 * (look.end + look.apart + (look.piece ?? 0))
   let afterSquare = false
   for (const value of Array.isArray(entries) ? entries : []) {
     const kind = typeof value === "object" && value !== null ? (value as { kind?: unknown }).kind : undefined
     if (kind === "waypoint" || kind === "gap" || kind === "pending") {
-      height += (afterSquare ? look.space : 0) + look.square
+      length += (afterSquare ? look.space : 0) + look.square
       afterSquare = true
     } else if (kind === "day" || kind === "compaction") {
-      height += look.line
+      length += look.line
       afterSquare = false
     }
   }
-  return height
+  return length
 }
 
 /** The app positions and dismisses the card. Only the text nodes see message content. */
@@ -249,10 +260,10 @@ function square(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, it
     ? { fill: ui.hex(MARK_HEX[mark].fill), border: ui.hex(MARK_HEX[mark].fill), hover: ui.hex(MARK_HEX[mark].fill), ...(active ? { outline: "text-strong" as const, outlineWidth: 1.5 } : {}) }
     : active
       ? { selected: true, border: "border-strong" as const, hover: "surface-selected" as const }
-      : { fill: "surface-1" as const, border: "border-base" as const, hover: "surface-hover" as const }
+      : { ...(look.piece === undefined ? { fill: "surface-1" as const, border: "border-base" as const } : {}), hover: "surface-hover" as const }
   const ink = mark ? ui.hex(MARK_HEX[mark].text) : active ? ("text-strong" as const) : ("text-muted" as const)
   const label = x.t(mark ? `square.label.${mark}` : "square.label", { number: x.number(item.number) })
-  const number = ui.text(String(item.number), { size: DIGITS, weight: "semibold", tabular: true, color: ink })
+  const number = ui.text(String(item.number), { size: look.digits(item.number), weight: "semibold", tabular: true, color: ink })
   // Scrolling redraws the strip frequently: only the card under the pointer is built.
   const preview = m.preview?.id === item.id ? m.preview : undefined
   const tip = seeking ? undefined : beside(ui, look, look.square, `tip:${key.slice(3)}`, preview && previewCard(ui, x, item, preview.reply, mark && name ? { mark, name } : undefined))
@@ -317,8 +328,9 @@ function gap(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item:
     [
       content,
       // Drawn inside the gap so it keeps its size: the day line above the dots, the compaction line below.
-      ...(hides.days > 0 ? [ui.box({ pin: { top: 2, left: 5 } }, [dotted(ui, look.square - 10)])] : []),
-      ...(hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : []),
+      // In a piece they would look like a fault: there only the gap's text says what it hides.
+      ...(look.piece === undefined && hides.days > 0 ? [ui.box({ pin: { top: 2, left: 5 } }, [dotted(ui, look.square - 10)])] : []),
+      ...(look.piece === undefined && hides.compactions > 0 ? [ui.box({ pin: { bottom: 2, left: (look.square - bar) / 2 }, w: bar, h: 2, radius: 1, fill: "text-muted" })] : []),
       ...text.children,
     ],
   )
@@ -336,7 +348,7 @@ function pending(ui: Ui, x: Texts, look: Look, item: Pending, id: string, space:
 /** The start of a new day, in the space between two squares, with its date in the help. */
 function dayLine(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Day, key: string, move: Move): Node {
   const text = explain(ui, look, look.line, m, a, key, dayHelp(x, item))
-  return ui.box({ key, ...lineBox(look), center: true, ...text.props, ...move }, [dotted(ui, look.square, look.direction === "row"), ...text.children])
+  return ui.box({ key, ...lineBox(look), center: true, ...text.props, ...move }, [look.piece === undefined ? dotted(ui, look.square) : colon(ui), ...text.children])
 }
 
 /** A compaction between the two squares where it happened; dimmed while it runs. */
@@ -344,20 +356,26 @@ function compactionLine(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripAct
   const text = explain(ui, look, look.line, m, a, key, compactionHelp(x, item))
   return ui.box(
     { key, ...lineBox(look), center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), ...text.props, ...move },
-    [ui.box({ ...(look.direction === "row" ? { w: 2, h: look.square - 4 } : { w: look.square - 4, h: 2 }), radius: 1, fill: "text-muted" }), ...text.children],
+    [ui.box({ ...(look.piece === undefined ? { w: look.square - 4, h: 2, fill: "text-muted" as const } : { w: 2, h: 12, fill: "text-weak" as const }), radius: 1 }), ...text.children],
   )
 }
 
 /** `↩` or `★`: a square of its own that is not a message. */
 function button(ui: Ui, look: Look, key: string, glyph: string, help: string, pressed: boolean, press: () => void, move: Move): Node {
   const ink = pressed ? ("text-strong" as const) : ("text-muted" as const)
+  const paint = look.piece === undefined ? { fill: "surface-1" as const, border: pressed ? ("text-strong" as const) : ("border-base" as const) } : pressed ? { fill: "surface-selected" as const } : {}
   return ui.frame(
-    { key, w: look.square, h: look.square, radius: RADIUS, center: true, role: "button", focusable: true, fill: "surface-1", border: pressed ? "text-strong" : "border-base", hover: "surface-hover", label: help, help, helpSide: look.opens, ...move, onPress: press },
-    [ui.text(glyph, { size: 12, color: ink })],
+    { key, w: look.end, h: look.end, radius: RADIUS, center: true, role: "button", focusable: true, ...paint, hover: "surface-hover", label: help, help, helpSide: look.opens, ...move, onPress: press },
+    [ui.text(glyph, { size: look.piece === undefined ? 12 : 14, color: ink })],
   )
 }
 
-/** A dotted line `size` points long, across a column or upright: 1 pt dots 1 pt apart. The app has no dotted border. */
-function dotted(ui: Ui, size: number, upright = false): Node {
-  return ui[upright ? "col" : "row"]({ gap: 1 }, Array.from({ length: Math.ceil(size / 2) }, () => ui.box({ w: 1, h: 1, fill: "text-muted" })))
+/** A dotted line `size` points long, across a column: 1 pt dots 1 pt apart. The app has no dotted border. */
+function dotted(ui: Ui, size: number): Node {
+  return ui.row({ gap: 1 }, Array.from({ length: Math.ceil(size / 2) }, () => ui.box({ w: 1, h: 1, fill: "text-muted" })))
+}
+
+/** Two dots, one over the other, as in an hour: the new day in a row of squares. */
+function colon(ui: Ui): Node {
+  return ui.col({ gap: 4 }, Array.from({ length: 2 }, () => ui.box({ w: 2, h: 2, radius: 1, fill: "text-weak" })))
 }
