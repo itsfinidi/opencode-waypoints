@@ -7,7 +7,7 @@ import { guard } from "../guard"
 import { withDays } from "../model/days"
 import { visibleItems, type MarkColor, type Marks } from "../model/marks"
 import type { MessageID, Model } from "../model/types"
-import { MIN_SLOTS, windowItems } from "../model/window"
+import { MIN_SLOTS, windowItems, type Gap } from "../model/window"
 
 /** A compaction, drawn in the column after the message before it. */
 export type Compacted = { id: string; status: "running" | "completed"; reason: "auto" | "manual"; created: number }
@@ -15,7 +15,7 @@ export type Compacted = { id: string; status: "running" | "completed"; reason: "
 export type GridCell = (
   | { kind: "waypoint"; id: MessageID; number: number; label: string; color?: MarkColor; dim: boolean }
   | { kind: "pending"; id: MessageID; label: string }
-  | { kind: "gap"; from: number; to: number; target: number; label: string }
+  | { kind: "gap"; id: Gap["id"]; from: number; to: number; target: number; hides: Gap["hides"]; label: string }
 ) & { after?: Compacted }
 
 export type GridLine = { kind: "cells"; cells: GridCell[] } | { kind: "day"; created: number }
@@ -59,9 +59,10 @@ const symbol = (mark: string, width: number) => mark.padStart(Math.ceil((width -
  * The lines of the grid: `visibleItems`, then the window around `focus` (an index among the visible
  * waypoints) with `layout.slots`. Cells fill rows of `layout.perRow`. In a session of several days
  * each day's name goes over its messages, and again after a gap that hides a change of day. A
- * compaction moves nothing: it goes after the cell before it. A gap is one cell `…`, a pending prompt
- * one cell `·` without a number. A waypoint is `dim` when `emptyText` says it has no text. The names
- * of the days take rows, so with `layout.rows` the window has fewer slots until everything fits.
+ * compaction moves nothing: it goes after the cell before it. A gap is one cell, an arrow to the page
+ * it hides: `‹` for the messages before, `›` for those after. A pending prompt is one cell `·` without
+ * a number. A waypoint is `dim` when `emptyText` says it has no text. The names of the days take rows,
+ * so with `layout.rows` the window has fewer slots until everything fits.
  */
 export function gridRows(
   model: Model,
@@ -102,7 +103,7 @@ export function gridRows(
         if (color !== undefined) cell.color = color
         add(cell)
       } else if (entry.kind === "pending") add({ kind: "pending", id: entry.id, label: symbol("·", width) })
-      else if (entry.kind === "gap") add({ kind: "gap", from: entry.from, to: entry.to, target: entry.target, label: symbol("…", width) })
+      else if (entry.kind === "gap") add({ ...entry, label: symbol(entry.id === "head" ? "‹" : "›", width) })
       else if (entry.kind === "compaction" && last !== undefined) last.after = { id: entry.id, status: entry.status, reason: entry.reason, created: entry.created }
     }
     close()
@@ -118,11 +119,38 @@ export function gridRows(
   return lines
 }
 
-/** The compaction `id`, when the grid shows it. */
-export function compactionAt(lines: readonly GridLine[], id: string | undefined): Compacted | undefined {
+/** What the grid has a text for, a compaction or a gap, with the line and the column it is on. */
+export interface Found {
+  item: Compacted | Extract<GridCell, { kind: "gap" }>
+  line: number
+  column: number
+}
+
+/** The compaction or the gap `id`, when the grid shows it. */
+export function itemAt(lines: readonly GridLine[], id: string | undefined): Found | undefined {
   if (id === undefined) return undefined
-  for (const line of lines) if (line.kind === "cells") for (const cell of line.cells) if (cell.after?.id === id) return cell.after
+  for (const [index, line] of lines.entries()) {
+    if (line.kind !== "cells") continue
+    let column = 0
+    for (const cell of line.cells) {
+      if (cell.kind === "gap" && cell.id === id) return { item: cell, line: index, column }
+      column += cell.label.length
+      if (cell.after?.id === id) return { item: cell.after, line: index, column }
+      column += 1
+    }
+  }
   return undefined
+}
+
+/**
+ * Where the text of what the mouse is on goes, over the grid so that nothing moves: the row under it,
+ * or over it at the last of the `count` lines, because a taller grid would make the sidebar scroll.
+ * `top` counts the header's row. It stays in `width` columns.
+ */
+export function placeTip(text: string, at: { line: number; column: number }, count: number, width: number): { text: string; top: number; left: number } {
+  const short = cut(text, width)
+  const shown = widthOf(short) + 2 <= width ? ` ${short} ` : short
+  return { text: shown, top: at.line + 1 < count ? at.line + 2 : at.line, left: Math.max(0, Math.min(at.column, whole(width) - widthOf(shown))) }
 }
 
 /**

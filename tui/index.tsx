@@ -267,6 +267,18 @@ function formatDay(text, created2, now) {
     return text.date(created2, sameYear(created2, now) ? "monthDay" : "monthDayYear");
   });
 }
+function formatSpan(text, from, to, now) {
+  return attempt(() => {
+    if (!isDate(from) || !isDate(to)) return "";
+    const start2 = Math.min(from, to);
+    const end = Math.max(from, to);
+    const style = sameYear(start2, now) && sameYear(end, now) ? "monthDay" : "monthDayYear";
+    const first = text.date(start2, style);
+    if (dayOf(start2) === dayOf(end)) return first;
+    const last = text.date(end, style);
+    return typeof first === "string" && typeof last === "string" ? `${first} – ${last}` : "";
+  });
+}
 var isDate = (time) => typeof time === "number" && !Number.isNaN(new Date(time).getTime());
 var midnight = (time) => {
   const date = new Date(time);
@@ -290,6 +302,15 @@ function squareHelp(x, item, name) {
   const head = [`#${x.number(item.number)}`, formatTime(x.date, item.created, x.now())].filter((part) => part !== "").join(" · ");
   const line = item.preview ? `${head} — ${item.preview}` : head;
   return [...name ? [name] : [], line, ...item.files > 0 ? [x.t("preview.attachments", { count: item.files })] : []].join("\n");
+}
+function gapHelp(x, gap, severalDays) {
+  const hides = gap.hides;
+  return [
+    x.t("gap.label", { from: x.number(gap.from), to: x.number(gap.to) }),
+    severalDays ? formatSpan(x.date, hides.first, hides.last, x.now()) : "",
+    hides.marked > 0 ? x.t("gap.marked", { count: hides.marked }) : "",
+    hides.compactions > 0 ? x.t("gap.compactions", { count: hides.compactions }) : ""
+  ].filter((part) => part.trim() !== "").join(" · ");
 }
 function dayHelp(x, day) {
   return formatDay(x.date, day.created, x.now());
@@ -474,7 +495,7 @@ function gridRows(model, marks, onlyMarked, focus, layout, emptyText) {
         if (color !== void 0) cell.color = color;
         add(cell);
       } else if (entry.kind === "pending") add({ kind: "pending", id: entry.id, label: symbol("·", width) });
-      else if (entry.kind === "gap") add({ kind: "gap", from: entry.from, to: entry.to, target: entry.target, label: symbol("…", width) });
+      else if (entry.kind === "gap") add({ ...entry, label: symbol(entry.id === "head" ? "‹" : "›", width) });
       else if (entry.kind === "compaction" && last !== void 0) last.after = { id: entry.id, status: entry.status, reason: entry.reason, created: entry.created };
     }
     close();
@@ -488,12 +509,24 @@ function gridRows(model, marks, onlyMarked, focus, layout, emptyText) {
   }
   return lines;
 }
-function compactionAt(lines, id) {
+function itemAt(lines, id) {
   if (id === void 0) return void 0;
-  for (const line of lines) if (line.kind === "cells") {
-    for (const cell of line.cells) if (cell.after?.id === id) return cell.after;
+  for (const [index, line] of lines.entries()) {
+    if (line.kind !== "cells") continue;
+    let column = 0;
+    for (const cell of line.cells) {
+      if (cell.kind === "gap" && cell.id === id) return { item: cell, line: index, column };
+      column += cell.label.length;
+      if (cell.after?.id === id) return { item: cell.after, line: index, column };
+      column += 1;
+    }
   }
   return void 0;
+}
+function placeTip(text, at, count, width) {
+  const short = cut(text, width);
+  const shown = widthOf(short) + 2 <= width ? ` ${short} ` : short;
+  return { text: shown, top: at.line + 1 < count ? at.line + 2 : at.line, left: Math.max(0, Math.min(at.column, whole2(width) - widthOf(shown))) };
 }
 function focusOf(model, marks, onlyMarked, focus) {
   let count = 0;
@@ -672,25 +705,33 @@ function Grid(props) {
   const [over, setOver] = createSignal(void 0);
   const enter = (id) => () => guard("tui.hover", () => setOver(id), void 0);
   const leave = (id) => () => guard("tui.hover", () => setOver((now) => now === id ? void 0 : now), void 0);
-  const cellID = (cell) => cell.kind === "gap" ? `gap:${cell.from}` : cell.id;
   const base = () => themeColor(theme, (t) => t.text.base, "base");
   const faint = () => themeColor(theme, (t) => t.text.faint, "faint");
+  const raised = () => guard("tui.grid.color", () => theme().background.raised.max, void 0);
   const markOf = (cell) => cell.kind === "waypoint" && cell.color !== void 0 ? MARK_HEX[cell.color] : void 0;
-  const lit = (cell) => cell.kind !== "pending" && over() === cellID(cell);
+  const lit = (cell) => cell.kind !== "pending" && over() === cell.id;
   const ink = (cell) => {
     const mark = markOf(cell);
     if (mark !== void 0) return mark.text;
     if (lit(cell)) return base();
-    return cell.kind === "pending" || cell.kind === "waypoint" && cell.dim ? faint() : cell.kind === "gap" ? muted() : base();
+    return cell.kind === "pending" || cell.kind === "waypoint" && cell.dim ? faint() : base();
   };
   const lead = (label2) => Math.max(0, label2.search(/\S/) - 1);
-  const paper = (cell) => markOf(cell)?.fill ?? (lit(cell) ? guard("tui.grid.color", () => theme().background.raised.max, void 0) : void 0);
+  const paper = (cell) => markOf(cell)?.fill ?? (lit(cell) ? raised() : void 0);
   const dayText = (created2) => guard("tui.grid.line", () => cut(dayHelp(app.texts, { kind: "day", id: "", created: created2 }), size().width), "");
-  const compactionText = (item) => guard("tui.grid.line", () => cut(compactionHelp(app.texts, { kind: "compaction", ...item }), size().width), "");
-  const hint = () => {
-    const item = compactionAt(lines(), over());
-    return item === void 0 ? void 0 : compactionText(item);
-  };
+  const tip = createMemo(
+    () => guard(
+      "tui.grid.line",
+      () => {
+        const found = itemAt(lines(), over());
+        if (found === void 0) return void 0;
+        const { item } = found;
+        const text = "kind" in item ? gapHelp(app.texts, item, false) : compactionHelp(app.texts, { kind: "compaction", ...item });
+        return placeTip(text, found, lines().length, size().width);
+      },
+      void 0
+    )
+  );
   const title = () => {
     const text = header();
     const end = text.indexOf(" ");
@@ -751,11 +792,11 @@ function Grid(props) {
     flexDirection="row"
     flexShrink={0}
     paddingLeft={lead(cell.label)}
-    onMouseOver={enter(cellID(cell))}
-    onMouseOut={leave(cellID(cell))}
+    onMouseOver={enter(cell.id)}
+    onMouseOut={leave(cell.id)}
     onMouseUp={onCell(cell)}
   >
-                        <text flexShrink={0} fg={ink(cell)} bg={paper(cell)} attributes={markOf(cell) === void 0 ? PLAIN : BOLD} wrapMode="none" selectable={false}>
+                        <text flexShrink={0} fg={ink(cell)} bg={paper(cell)} attributes={markOf(cell) !== void 0 || cell.kind === "gap" ? BOLD : PLAIN} wrapMode="none" selectable={false}>
                           {cell.label.slice(lead(cell.label))}
                         </text>
                       </box>
@@ -777,10 +818,12 @@ function Grid(props) {
                 {dayText(line.created)}
               </text>}
         </For>
-        <Show when={hint()}>
-          {(text) => <text fg={muted()} wrapMode="none" truncate selectable={false}>
-              {text()}
-            </text>}
+        <Show when={tip()}>
+          {(tip2) => <box position="absolute" top={tip2().top} left={tip2().left} zIndex={1}>
+              <text fg={base()} bg={raised()} wrapMode="none" selectable={false}>
+                {tip2().text}
+              </text>
+            </box>}
         </Show>
       </box>
     </Show>;

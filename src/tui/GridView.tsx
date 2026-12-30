@@ -1,7 +1,7 @@
 // The grid in the terminal's sidebar: a header (`Waypoints · 230`, ★ and ↩ at its end), then the
 // lines of `gridRows`: the names of the days and the rows of numbers. A marked number is filled with
-// its colour, a compaction is a `│` between two of them, and its text shows under the grid while the
-// mouse is on it. Thin on purpose: what it draws comes from src/tui/grid.ts, and every callback the
+// its colour, a compaction is a `│` between two of them, and `‹` and `›` go to the messages that do not
+// fit; what these say shows over the grid while the mouse is on them. Thin on purpose: what it draws comes from src/tui/grid.ts, and every callback the
 // terminal makes goes through `guard`.
 import type { Plugin } from "@opencode/plugin/tui"
 
@@ -11,9 +11,9 @@ import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "so
 import { guard, guardAsync } from "../guard"
 import type { MessageID } from "../model/types"
 import type { FeedState } from "../source/feed"
-import { compactionHelp, dayHelp, type Texts } from "../view/texts"
+import { compactionHelp, dayHelp, gapHelp, type Texts } from "../view/texts"
 import { MARK_HEX } from "../view/colors"
-import { cellWidth, compactionAt, cut, focusOf, gridLayout, themeColor, gridRows, gridSize, watchBox, type Compacted, type GridCell, type GridLine } from "./grid"
+import { cellWidth, cut, focusOf, gridLayout, themeColor, gridRows, gridSize, itemAt, placeTip, watchBox, type Compacted, type GridCell, type GridLine } from "./grid"
 import type { Jumper } from "./jump"
 import type { TuiState } from "./state"
 
@@ -141,22 +141,22 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
       else if (event.button === RIGHT) app.openMark(props.sessionID, cell.id)
     })
 
-  /** What the mouse is on: a cell, or a compaction, by its id (a gap by the side it is on). */
+  /** What the mouse is on: a cell, or a compaction, by its id (a gap by its side). */
   const [over, setOver] = createSignal<string | undefined>(undefined)
   const enter = (id: string) => () => guard("tui.hover", () => setOver(id), undefined)
   const leave = (id: string) => () => guard("tui.hover", () => setOver((now) => (now === id ? undefined : now)), undefined)
-  const cellID = (cell: GridCell) => (cell.kind === "gap" ? `gap:${cell.from}` : cell.id)
 
   const base = () => themeColor(theme, (t) => t.text.base, "base")
   const faint = () => themeColor(theme, (t) => t.text.faint, "faint")
+  const raised = () => guard("tui.grid.color", () => theme().background.raised.max, undefined)
   const markOf = (cell: GridCell) => (cell.kind === "waypoint" && cell.color !== undefined ? MARK_HEX[cell.color] : undefined)
   /** A cell that does something when it is clicked, under the mouse. */
-  const lit = (cell: GridCell) => cell.kind !== "pending" && over() === cellID(cell)
+  const lit = (cell: GridCell) => cell.kind !== "pending" && over() === cell.id
   const ink = (cell: GridCell) => {
     const mark = markOf(cell)
     if (mark !== undefined) return mark.text
     if (lit(cell)) return base()
-    return cell.kind === "pending" || (cell.kind === "waypoint" && cell.dim) ? faint() : cell.kind === "gap" ? muted() : base()
+    return cell.kind === "pending" || (cell.kind === "waypoint" && cell.dim) ? faint() : base()
   }
   /**
    * The columns of a cell its colour leaves out: a short number stays in the middle of its colour.
@@ -164,14 +164,23 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
    */
   const lead = (label: string) => Math.max(0, label.search(/\S/) - 1)
   /** Behind a cell: its mark's colour, or the theme's own for what the mouse is on; nothing without one. */
-  const paper = (cell: GridCell) => markOf(cell)?.fill ?? (lit(cell) ? guard("tui.grid.color", () => theme().background.raised.max, undefined) : undefined)
+  const paper = (cell: GridCell) => markOf(cell)?.fill ?? (lit(cell) ? raised() : undefined)
 
   const dayText = (created: number) => guard("tui.grid.line", () => cut(dayHelp(app.texts, { kind: "day", id: "", created }), size().width), "")
-  const compactionText = (item: Compacted) => guard("tui.grid.line", () => cut(compactionHelp(app.texts, { kind: "compaction", ...item }), size().width), "")
-  const hint = () => {
-    const item = compactionAt(lines(), over())
-    return item === undefined ? undefined : compactionText(item)
-  }
+  /** The text of what the mouse is on, when it has one: a compaction, or the messages an arrow shows. */
+  const tip = createMemo(() =>
+    guard(
+      "tui.grid.line",
+      () => {
+        const found = itemAt(lines(), over())
+        if (found === undefined) return undefined
+        const { item } = found
+        const text = "kind" in item ? gapHelp(app.texts, item, false) : compactionHelp(app.texts, { kind: "compaction", ...item })
+        return placeTip(text, found, lines().length, size().width)
+      },
+      undefined,
+    ),
+  )
   /** The header's name and what follows it: the name stands out as those of the sidebar's own sections. */
   const title = () => {
     const text = header()
@@ -238,11 +247,11 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
                         flexDirection="row"
                         flexShrink={0}
                         paddingLeft={lead(cell.label)}
-                        onMouseOver={enter(cellID(cell))}
-                        onMouseOut={leave(cellID(cell))}
+                        onMouseOver={enter(cell.id)}
+                        onMouseOut={leave(cell.id)}
                         onMouseUp={onCell(cell)}
                       >
-                        <text flexShrink={0} fg={ink(cell)} bg={paper(cell)} attributes={markOf(cell) === undefined ? PLAIN : BOLD} wrapMode="none" selectable={false}>
+                        <text flexShrink={0} fg={ink(cell)} bg={paper(cell)} attributes={markOf(cell) !== undefined || cell.kind === "gap" ? BOLD : PLAIN} wrapMode="none" selectable={false}>
                           {cell.label.slice(lead(cell.label))}
                         </text>
                       </box>
@@ -271,11 +280,13 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
             )
           }
         </For>
-        <Show when={hint()}>
-          {(text: () => string) => (
-            <text fg={muted()} wrapMode="none" truncate selectable={false}>
-              {text()}
-            </text>
+        <Show when={tip()}>
+          {(tip: () => ReturnType<typeof placeTip>) => (
+            <box position="absolute" top={tip().top} left={tip().left} zIndex={1}>
+              <text fg={base()} bg={raised()} wrapMode="none" selectable={false}>
+                {tip().text}
+              </text>
+            </box>
           )}
         </Show>
       </box>

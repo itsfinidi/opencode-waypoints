@@ -4,7 +4,7 @@ import { buildModel } from "../src/model/build"
 import type { Marks } from "../src/model/marks"
 import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
 import { MIN_SLOTS } from "../src/model/window"
-import { cellWidth, compactionAt, cut, focusOf, FALLBACK_COLOR, gridLayout, gridRows, gridSize, themeColor, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
+import { cellWidth, cut, focusOf, FALLBACK_COLOR, gridLayout, gridRows, gridSize, itemAt, placeTip, themeColor, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
 
 const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
 /** Noon of a local day of December 2026: a day line falls where `day` changes. */
@@ -81,7 +81,7 @@ describe("gridRows", () => {
     // 1 is on the 20th; the change of day is among the messages the gap hides.
     const m = model(users(60, (n) => (n <= 10 ? 20 : 21)))
     const lines = gridRows(m, NO_MARKS, false, 59, { perRow: 7, slots: 7 }, never)
-    expect(show(lines)).toEqual(["-day-", "  1    …  ", "-day-", " 56   57   58   59   60  "])
+    expect(show(lines)).toEqual(["-day-", "  1    ‹  ", "-day-", " 56   57   58   59   60  "])
     expect(lines[2]).toEqual({ kind: "day", created: at(21, 55) })
   })
 
@@ -95,9 +95,9 @@ describe("gridRows", () => {
     const lines = gridRows(model(list, [split(list, 4)]), NO_MARKS, false, 0, roomy, never)
     expect(show(lines)).toEqual(["  1    2    3 │  4    5  "])
     expect(cells(lines)[2]!.after).toEqual({ id: "msg_c", status: "completed", reason: "auto", created: list[3]!.created - 1 })
-    expect(compactionAt(lines, "msg_c")).toBe(cells(lines)[2]!.after)
-    expect(compactionAt(lines, "msg_other")).toBeUndefined()
-    expect(compactionAt(lines, undefined)).toBeUndefined()
+    expect(itemAt(lines, "msg_c")).toEqual({ item: cells(lines)[2]!.after, line: 0, column: 2 * 5 + 4 })
+    expect(itemAt(lines, "msg_other")).toBeUndefined()
+    expect(itemAt(lines, undefined)).toBeUndefined()
   })
 
   test("a compaction at a row's end, before a new day or after the last message stays with the message before it", () => {
@@ -137,13 +137,34 @@ describe("gridRows", () => {
 
   test("gap cell keeps the cell width", () => {
     const lines = gridRows(model(users(230)), NO_MARKS, false, 229, { perRow: 7, slots: 14 }, never)
-    expect(show(lines)).toEqual(["   1    …    219   220   221   222   223  ", " 224   225   226   227   228   229   230  "])
+    expect(show(lines)).toEqual(["   1    ‹    219   220   221   222   223  ", " 224   225   226   227   228   229   230  "])
     const gap = cells(lines)[1]!
-    expect(gap).toEqual({ kind: "gap", from: 2, to: 218, target: expect.any(Number), label: "  …  " })
+    expect(gap).toEqual({ kind: "gap", id: "head", from: 2, to: 218, target: expect.any(Number), hides: expect.objectContaining({ marked: 0, compactions: 0 }), label: "  ‹  " })
     for (const cell of cells(lines)) expect(cell.label).toHaveLength(cellWidth(230))
     // Two-digit and four-digit cells.
-    expect(cells(gridRows(model(users(50)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("  … ")
-    expect(cells(gridRows(model(users(1200)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("   …  ")
+    expect(cells(gridRows(model(users(50)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("  › ")
+    expect(cells(gridRows(model(users(1200)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("   ›  ")
+  })
+
+  test("the arrows go page by page, back and forth, and say what they hide", () => {
+    const list = users(230)
+    const m = model(list, [split(list, 4)])
+    const layout = { perRow: 7, slots: 63 }
+    const page = (focus: number) => gridRows(m, { version: 1, marks: { [id(3)]: "red", [id(100)]: "blue" } }, false, focus, layout, never)
+    const gap = (lines: readonly GridLine[], side: string) => cells(lines).find((cell) => cell.kind === "gap" && cell.id === side) as Extract<GridCell, { kind: "gap" }> | undefined
+    const numbers = (lines: readonly GridLine[]) => cells(lines).flatMap((cell) => (cell.kind === "waypoint" ? [cell.number] : [])).slice(1, -1)
+    const latest = page(229)
+    expect(gap(latest, "tail")).toBeUndefined()
+    const back = gap(latest, "head")!
+    expect(back.label.trim()).toBe("‹")
+    expect(back.hides).toMatchObject({ marked: 2, compactions: 1 })
+    expect(itemAt(latest, "head")).toEqual({ item: back, line: 0, column: 6 })
+    // The page before ends where this one starts, and its › comes back to it.
+    const before = page(back.target)
+    expect(numbers(before).at(-1)).toBe(back.to)
+    const forth = gap(before, "tail")!
+    expect(forth.label.trim()).toBe("›")
+    expect(numbers(page(forth.target))[0]).toBe(forth.from)
   })
 
   test("gap target moves the window", () => {
@@ -198,6 +219,22 @@ describe("focusOf", () => {
     expect(focusOf(m, marks, true, 5)).toBe(1)
     expect(focusOf(m, NO_MARKS, false, -2)).toBe(0)
     expect(focusOf(m, NO_MARKS, false, Number.NaN)).toBe(9)
+  })
+})
+
+describe("placeTip", () => {
+  const under = { line: 0, column: 6 }
+  test("goes on the row under what it is about, from its column, and over it at the last row", () => {
+    // Row 0 is the header, and line n is on row n + 1.
+    expect(placeTip("Today", under, 33, 37)).toEqual({ text: " Today ", top: 2, left: 6 })
+    expect(placeTip("Today", { line: 32, column: 6 }, 33, 37)).toEqual({ text: " Today ", top: 32, left: 6 })
+    expect(placeTip("Today", under, 1, 37)).toEqual({ text: " Today ", top: 0, left: 6 })
+  })
+  test("never leaves the grid's width: it moves left, then loses its margins, then its last words", () => {
+    expect(placeTip("Show messages 2 to 34", { line: 0, column: 30 }, 33, 37)).toEqual({ text: " Show messages 2 to 34 ", top: 2, left: 14 })
+    const whole = "Context compacted manually · 10:32 AM"
+    expect(placeTip(whole, under, 33, 37)).toEqual({ text: whole, top: 2, left: 0 })
+    expect(placeTip(whole, under, 33, 36)).toEqual({ text: "Context compacted manually · 10:32 …", top: 2, left: 0 })
   })
 })
 

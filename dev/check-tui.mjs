@@ -201,7 +201,7 @@ class Screen {
   }
   /**
    * The grid under the header: each line is cells or a text (the name of a day, or what a compaction
-   * says under the mouse), up to an empty one. Cells carry their label, number (none for a gap or a
+   * or an arrow says under the mouse), up to an empty one. Cells carry their label, number (none for a gap or a
    * pending prompt), place, colours and whether a compaction (`│`) comes after them.
    */
   grid() {
@@ -212,14 +212,14 @@ class Screen {
       const start = this.place(y, head.x - 1)
       const rest = this.lines[y].slice(start).trimEnd()
       if (rest === "") break
-      if (!/^(?:\s+(?:\d+|…|·)\s*│?)+$/.test(rest)) {
+      if (!/^(?:\s+(?:\d+|‹|›|·)\s*│?)+$/.test(rest)) {
         lines.push({ kind: "text", y: y + 1, text: rest })
         continue
       }
-      const cells = [...rest.matchAll(/(\d+|…|·)(\s*│)?/g)].map((match) => {
+      const cells = [...rest.matchAll(/(\d+|‹|›|·)(\s*│)?/g)].map((match) => {
         const x = this.column(y, start + match.index) + 1
         const label = match[1]
-        return { label, number: /^\d+$/.test(label) ? Number(label) : undefined, x, y: y + 1, width: label.length, compaction: match[2] === undefined ? undefined : x + match[2].length + label.length - 1, fg: this.fg?.[y]?.[x - 1] ?? null, bg: this.bg?.[y]?.[x - 1] ?? null }
+        return { label, kind: /[‹›]/.test(label) ? "gap" : undefined, number: /^\d+$/.test(label) ? Number(label) : undefined, x, y: y + 1, width: label.length, compaction: match[2] === undefined ? undefined : x + match[2].length + label.length - 1, fg: this.fg?.[y]?.[x - 1] ?? null, bg: this.bg?.[y]?.[x - 1] ?? null }
       })
       lines.push({ kind: "cells", y: y + 1, cells })
     }
@@ -488,12 +488,13 @@ const STEPS = [
       expect(grid, "no Waypoints header on screen")
       expect(grid.header.text === "Waypoints · 230", `header is "${grid.header.text}"`)
       expect(screen.cell(1) && screen.cell(230), `squares on screen: ${grid.cells.map((cell) => cell.label).join(",").slice(0, 120)}`)
-      const gaps = grid.cells.filter((cell) => cell.label === "…").length
+      const gaps = grid.cells.filter((cell) => cell.kind === "gap").length
+      const pages = await turnPages(c, screen)
       const diag = await c.term.diagnose()
       expect(diag.problems === "None", `diagnostics: ${diag.lines.join(" | ")}`)
       // M28: a sidebar that overflows (a short screen), scrolled with the wheel: the grid must stay bounded.
       const m28 = await sidebarScroll(c)
-      return { status: "PASS", detail: `"${grid.header.text}", ${grid.cells.length} squares (${gaps} gaps), 1 and 230 on screen, ${grid.lines.length} rows; diagnostics: ${diag.lines.find((line) => line.startsWith("Parts added")) ?? "?"}; M28: ${m28}` }
+      return { status: "PASS", detail: `"${grid.header.text}", ${grid.cells.length} squares (${gaps} gaps), 1 and 230 on screen, ${grid.lines.length} rows; diagnostics: ${diag.lines.find((line) => line.startsWith("Parts added")) ?? "?"}; pages: ${pages}; M28: ${m28}` }
     },
   },
   {
@@ -664,13 +665,13 @@ const STEPS = [
       const next = screen.cell(16)
       expect(at?.compaction && next, `no compaction after 15: ${JSON.stringify(screen.grid()?.lines.map((line) => line.text ?? line.cells.map((cell) => cell.label).join(" ")))}`)
       expect(screen.grid().cells.filter((cell) => cell.compaction).length === 1, "another compaction is drawn")
-      // Its text shows under the grid while the mouse is on it, and nothing moves.
+      // Its text shows on the row under it while the mouse is on it, and nothing moves.
       await c.term.move(at.compaction, at.y)
       const over = await c.term.screen()
       await c.term.dump("t7-compaction-hover", "T7: the mouse on the compaction")
-      const text = over.grid().lines.at(-1)
       const says = c.texts.en["compaction.manual"].split(" · ")[0]
-      expect(text.kind === "text" && text.text.startsWith(says), `under the mouse the grid ends in ${JSON.stringify(text.text ?? "cells")}`)
+      const text = over.find(new RegExp(`${escape(says)}.*(?= *$)`), { minX: at.x - 2 })
+      expect(text?.y === at.y + 1, `no "${says}" on the row under the compaction`)
       expect(over.cell(16).x === next.x && over.cell(16).y === next.y, "the numbers moved under the mouse")
       await c.term.move(at.compaction, at.y + 12)
       const away = await c.term.screen()
@@ -1048,24 +1049,58 @@ async function narrow(c, cli) {
 }
 
 /**
- * A click on a gap `…` moves the window: squares hidden before show. The window's focus is
+ * The 230 session does not fit: `‹` says under the mouse what it shows, a click turns the page and
+ * `›` turns it back. The arrow stays under the mouse, and its text moves nothing.
+ */
+async function turnPages(c, first) {
+  const says = (from, to) => c.texts.en["gap.label"].replace("{{from}}", from).replace("{{to}}", to)
+  const arrow = (screen, label) => screen.grid().cells.find((cell) => cell.label === label)
+  const plain = (screen) => screen.grid().cells.map((cell) => `${cell.label}@${cell.x},${cell.y}`).join(" ")
+  const range = (screen) => screen.grid().cells.flatMap((cell) => cell.number ?? []).slice(1, -1)
+  const back = arrow(first, "‹")
+  expect(back && !arrow(first, "›"), "the latest page has no ‹, or has a ›")
+  await c.term.move(back.x, back.y)
+  const over = await c.term.screen()
+  await c.term.dump("t1-arrow-hover", "T1: the mouse on ‹")
+  const text = says(2, range(first)[0] - 1)
+  const tip = over.find(text)
+  expect(tip?.y === back.y + 1, `no "${text}" on the row under ‹`)
+  expect(over.cell(230)?.y === first.cell(230).y && !over.has("█"), "the grid moved, or the sidebar got a scroll bar, under the mouse")
+  await c.term.click(back.x, back.y)
+  const before = await c.term.screen()
+  await c.term.dump("t1-page-before", "T1: a click on ‹")
+  const forth = arrow(before, "›")
+  expect(before.cell(2) && forth && !arrow(before, "‹"), `after ‹ the grid shows ${plain(before).slice(0, 80)}`)
+  const seen = range(before).at(-1)
+  await c.term.move(forth.x, forth.y)
+  const next = says(seen + 1, 229)
+  expect((await c.term.screen()).find(next)?.y === forth.y - 1, `no "${next}" on the row over ›`)
+  await c.term.click(forth.x, forth.y)
+  await c.term.move(forth.x, first.header().y - 3)
+  const again = await c.term.screen()
+  expect(plain(again) === plain(first), "› did not come back to the latest page")
+  return `‹ "${text}" → 2–${seen}, › "${next}" → back`
+}
+
+/**
+ * A click on an arrow, `‹` or `›`, moves the window: squares hidden before show. The window's focus is
  * kept in memory: sidebarScroll stops the terminal at its end, so the next step starts without it.
  */
 async function gapClick(c) {
   const labels = (grid) => grid.cells.map((cell) => cell.label)
   const before = (await c.term.screen()).grid()
   expect(before, "M28 at 160×16: no grid")
-  const gap = before.cells.find((cell) => cell.label === "…")
-  expect(gap, `M28 at 160×16: no … to click among ${labels(before).join(" ")}`)
+  const gap = before.cells.find((cell) => cell.kind === "gap")
+  expect(gap, `M28 at 160×16: no arrow to click among ${labels(before).join(" ")}`)
   await c.term.click(gap.x + Math.floor(gap.width / 2), gap.y)
   await c.term.settle()
   const screen = await c.term.screen()
-  await c.term.dump("t1-gap-click", "T1: 160×16, a click on the first …")
+  await c.term.dump("t1-gap-click", "T1: 160×16, a click on the first arrow")
   const after = screen.grid()
-  expect(after, "no grid after a click on …")
-  const shown = labels(after).filter((label) => label !== "…" && !labels(before).includes(label))
-  expect(shown.length > 0, `a click on … did not move the window: ${labels(before).join(" ")} → ${labels(after).join(" ")}`)
-  return `… click: ${labels(before).join(" ")} → ${labels(after).join(" ")}`
+  expect(after, "no grid after a click on the arrow")
+  const shown = labels(after).filter((label) => !/[‹›]/.test(label) && !labels(before).includes(label))
+  expect(shown.length > 0, `a click on the arrow did not move the window: ${labels(before).join(" ")} → ${labels(after).join(" ")}`)
+  return `arrow click: ${labels(before).join(" ")} → ${labels(after).join(" ")}`
 }
 
 /**
@@ -1110,7 +1145,7 @@ async function sidebarScroll(c) {
   }
   await c.term.resize(SIZE.cols, SIZE.rows)
   await c.term.settle(0.5, 10)
-  // The … click moved the window: the next step opens a fresh terminal (gapClick).
+  // The click on an arrow moved the window: the next step opens a fresh terminal (gapClick).
   await c.term.stop()
   return out.join("; ")
 }
