@@ -5,7 +5,7 @@
 #   {"id": 1, "cmd": "start", "argv": [...], "cwd": "...", "env": {...}, "cols": 160, "rows": 45}
 #   {"id": 1, "ok": true, ...}   or   {"id": 1, "ok": false, "error": "..."}
 #
-# Commands: start, stop, alive, write, type, click, wheel, settle, wait, screen, resize, dump,
+# Commands: start, stop, alive, write, type, click, move, wheel, settle, wait, screen, resize, dump,
 # shot, raw. Coordinates are 1-based columns and rows, as the terminal's mouse reports them.
 # Between requests the terminal's output keeps being read, so it never blocks on a full pty.
 #
@@ -18,9 +18,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pyte  # noqa: E402
 import shot  # noqa: E402
 
-# What the terminal is told the default colours are, when it asks (OSC 10 / OSC 11).
-FOREGROUND = "dddd/dddd/dddd"
-BACKGROUND = "1e1e/1e1e/1e1e"
+# What the terminal is told the default colours are, when it asks (OSC 10 / OSC 11). OpenCode
+# chooses its light or dark theme by them: TUI_LIGHT=1 in the environment makes them light.
+LIGHT = os.environ.get("TUI_LIGHT") == "1"
+FOREGROUND = "2222/2222/2222" if LIGHT else "dddd/dddd/dddd"
+BACKGROUND = "fafa/fafa/fafa" if LIGHT else "1e1e/1e1e/1e1e"
 
 
 class Terminal:
@@ -166,12 +168,12 @@ def settle(term, quiet, timeout):
     return {"settled": False, "elapsed": round(time.time() - start, 3)}
 
 
-def colors(term):
-    """The foreground of every cell, row by row: a pyte colour name or a hex string."""
+def colors(term, front=True):
+    """The foreground of every cell, or its background, row by row: a pyte colour name or a hex string."""
     out = []
     for y in range(term.rows):
         row = term.screen.buffer[y]
-        out.append([(row[x].bg if row[x].reverse else row[x].fg) for x in range(term.cols)])
+        out.append([(row[x].fg if row[x].reverse != front else row[x].bg) for x in range(term.cols)])
     return out
 
 
@@ -225,6 +227,10 @@ def handle(term, request):
         pump(term, 0.05)
         term.write(f"\x1b[<{button};{x};{y}m")
         pump(term, 0.02)
+    elif cmd == "move":
+        # The mouse goes there with no button down (button 3 + 32, motion).
+        term.write(f"\x1b[<35;{int(request['x'])};{int(request['y'])}M")
+        pump(term, 0.05)
     elif cmd == "wheel":
         x, y = int(request["x"]), int(request["y"])
         button = 64 if request.get("direction", "down") == "up" else 65
@@ -250,6 +256,7 @@ def handle(term, request):
         answer = {"lines": [line for line in term.screen.display], "wide": wide(term), "cols": term.cols, "rows": term.rows, "alive": term.alive()}
         if request.get("colors"):
             answer["fg"] = colors(term)
+            answer["bg"] = colors(term, front=False)
         return term, answer
     elif cmd == "resize":
         term.resize(int(request["cols"]), int(request["rows"]))

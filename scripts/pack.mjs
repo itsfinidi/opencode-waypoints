@@ -17,7 +17,7 @@ try {
 
 **A numbered square for every message you sent. Click one to jump back to it.**
 
-![A sample session in OpenCode Desktop with the strip of numbered squares to the left of the conversation's text](${pictures}/hero-dark.png)
+![A sample session in OpenCode Desktop with the strip of numbered squares in the middle of the session's header](${pictures}/hero-dark.png)
 
 An unofficial plugin for OpenCode Desktop 2.6.1 or later. It works in OpenCode 2.6.6 or later in the terminal too.
 
@@ -35,13 +35,13 @@ Already have it? \`opencode plugin update ${name}\`
 - **Mark from a reply.** Right-click a reply to mark the message it answers.
 - **Use again.** Your message goes back into the box where you type. Nothing is sent.
 - **Number and time.** Under each reply, "↑ #7 · 4:37 PM" gives the number of the message it answers and when you sent it.
-- **Days and compactions.** A dotted line for a new day, a solid one where the context was compacted.
+- **Days and compactions.** Two dots for a new day, a short line where the context was compacted.
 
 ![The preview card of a sample message, with the name of its mark first](${pictures}/preview.png)
 
 ## In the terminal
 
-A grid of the same numbers in the sidebar. Click a square or type \`/wp 7\` to jump to a message; right-click it or type \`/wp-mark 7\` to mark it. Marks have no names there, and there is no preview and no **Use again**.
+A grid of the same numbers in the sidebar, with ‹ and › to turn its pages. Click a number or type \`/wp 7\` to jump to a message; right-click it or type \`/wp-mark 7\` to mark it. Marks have no names there, and there is no preview and no **Use again**.
 
 ![A sample session in OpenCode's terminal, with the Waypoints grid in the sidebar](${pictures}/terminal.png)
 

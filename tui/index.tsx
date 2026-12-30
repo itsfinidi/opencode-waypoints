@@ -267,6 +267,18 @@ function formatDay(text, created2, now) {
     return text.date(created2, sameYear(created2, now) ? "monthDay" : "monthDayYear");
   });
 }
+function formatSpan(text, from, to, now) {
+  return attempt(() => {
+    if (!isDate(from) || !isDate(to)) return "";
+    const start2 = Math.min(from, to);
+    const end = Math.max(from, to);
+    const style = sameYear(start2, now) && sameYear(end, now) ? "monthDay" : "monthDayYear";
+    const first = text.date(start2, style);
+    if (dayOf(start2) === dayOf(end)) return first;
+    const last = text.date(end, style);
+    return typeof first === "string" && typeof last === "string" ? `${first} – ${last}` : "";
+  });
+}
 var isDate = (time) => typeof time === "number" && !Number.isNaN(new Date(time).getTime());
 var midnight = (time) => {
   const date = new Date(time);
@@ -290,6 +302,15 @@ function squareHelp(x, item, name) {
   const head = [`#${x.number(item.number)}`, formatTime(x.date, item.created, x.now())].filter((part) => part !== "").join(" · ");
   const line = item.preview ? `${head} — ${item.preview}` : head;
   return [...name ? [name] : [], line, ...item.files > 0 ? [x.t("preview.attachments", { count: item.files })] : []].join("\n");
+}
+function gapHelp(x, gap, severalDays) {
+  const hides = gap.hides;
+  return [
+    x.t("gap.label", { from: x.number(gap.from), to: x.number(gap.to) }),
+    severalDays ? formatSpan(x.date, hides.first, hides.last, x.now()) : "",
+    hides.marked > 0 ? x.t("gap.marked", { count: hides.marked }) : "",
+    hides.compactions > 0 ? x.t("gap.compactions", { count: hides.compactions }) : ""
+  ].filter((part) => part.trim() !== "").join(" · ");
 }
 function dayHelp(x, day) {
   return formatDay(x.date, day.created, x.now());
@@ -437,49 +458,75 @@ function cellWidth(count) {
   return digits(count) + 2;
 }
 function gridLayout(width, height, count) {
-  const perRow = Math.max(1, Math.floor(whole2(width) / cellWidth(count)));
+  const perRow = Math.max(1, Math.floor(whole2(width) / (cellWidth(count) + 1)));
   const rows = Math.max(0, whole2(height) - 2);
-  return { perRow, slots: Math.max(MIN_SLOTS, perRow * rows) };
+  return { perRow, slots: Math.max(MIN_SLOTS, perRow * rows), rows };
 }
-var label = (text, width) => `[${text.padStart(width - 2)}]`;
-var symbol = (mark, width) => {
-  const inner = width - 2;
-  const left = Math.ceil((inner - 1) / 2);
-  return `[${" ".repeat(left)}${mark}${" ".repeat(inner - 1 - left)}]`;
-};
+var label = (text, width) => ` ${text.padStart(width - 2)} `;
+var symbol = (mark, width) => mark.padStart(Math.ceil((width - 3) / 2) + 2).padEnd(width);
 function gridRows(model, marks, onlyMarked, focus, layout, emptyText) {
   const width = cellWidth(model.count);
   const perRow = Math.max(1, whole2(layout.perRow));
-  const rows = withDays(visibleItems(model, marks, onlyMarked), dayOf);
-  const entries = windowItems(rows, focus, layout.slots, marks.marks);
-  const lines = [];
-  let row = [];
-  const close = () => {
-    if (row.length > 0) lines.push({ kind: "cells", cells: row });
-    row = [];
+  const items = visibleItems(model, marks, onlyMarked);
+  const several = withDays(items, dayOf) !== items;
+  const draw = (slots2) => {
+    const lines2 = [];
+    let row = [];
+    let last;
+    let day;
+    const close = () => {
+      if (row.length > 0) lines2.push({ kind: "cells", cells: row });
+      row = [];
+    };
+    const add = (cell) => {
+      row.push(cell);
+      last = cell;
+      if (row.length >= perRow) close();
+    };
+    for (const entry of windowItems(items, focus, slots2, marks.marks)) {
+      if (entry.kind === "waypoint") {
+        if (several && dayOf(entry.created) !== day) {
+          close();
+          day = dayOf(entry.created);
+          lines2.push({ kind: "day", created: entry.created });
+        }
+        const color = marks.marks[entry.id];
+        const cell = { kind: "waypoint", id: entry.id, number: entry.number, label: label(String(entry.number), width), dim: emptyText(entry.id) };
+        if (color !== void 0) cell.color = color;
+        add(cell);
+      } else if (entry.kind === "pending") add({ kind: "pending", id: entry.id, label: symbol("·", width) });
+      else if (entry.kind === "gap") add({ ...entry, label: symbol(entry.id === "head" ? "‹" : "›", width) });
+      else if (entry.kind === "compaction" && last !== void 0) last.after = { id: entry.id, status: entry.status, reason: entry.reason, created: entry.created };
+    }
+    close();
+    return lines2;
   };
-  const add = (cell) => {
-    row.push(cell);
-    if (row.length >= perRow) close();
-  };
-  for (const entry of entries) {
-    if (entry.kind === "waypoint") {
-      const color = marks.marks[entry.id];
-      const cell = { kind: "waypoint", id: entry.id, number: entry.number, label: label(String(entry.number), width), dim: emptyText(entry.id) };
-      if (color !== void 0) cell.color = color;
-      add(cell);
-    } else if (entry.kind === "pending") add({ kind: "pending", id: entry.id, label: symbol("·", width) });
-    else if (entry.kind === "gap") add({ kind: "gap", from: entry.from, to: entry.to, target: entry.target, label: symbol("…", width) });
-    else if (entry.kind === "day") {
-      close();
-      lines.push({ kind: "day", created: entry.created });
-    } else {
-      close();
-      lines.push({ kind: "compaction", status: entry.status, reason: entry.reason, created: entry.created });
+  let slots = layout.slots;
+  let lines = draw(slots);
+  while (layout.rows !== void 0 && lines.length > layout.rows && slots > MIN_SLOTS) {
+    slots = Math.max(MIN_SLOTS, slots - perRow);
+    lines = draw(slots);
+  }
+  return lines;
+}
+function itemAt(lines, id) {
+  if (id === void 0) return void 0;
+  for (const [index, line] of lines.entries()) {
+    if (line.kind !== "cells") continue;
+    let column = 0;
+    for (const cell of line.cells) {
+      if (cell.kind === "gap" && cell.id === id) return { item: cell, line: index, column };
+      column += cell.label.length;
+      if (cell.after?.id === id) return { item: cell.after, line: index, column };
+      column += 1;
     }
   }
-  close();
-  return lines;
+  return void 0;
+}
+function placeTip(text, at, count, width) {
+  const short = cut(text, width);
+  const shown = widthOf(short) + 2 <= width ? ` ${short} ` : short;
+  return { text: shown, top: at.line + 1 < count ? at.line + 2 : at.line, left: Math.max(0, Math.min(at.column, whole2(width) - widthOf(shown))) };
 }
 function focusOf(model, marks, onlyMarked, focus) {
   let count = 0;
@@ -501,18 +548,14 @@ function fitting(text, columns) {
   }
   return out;
 }
-function rule(label2, width, fill) {
+function cut(text, width) {
   const columns = whole2(width);
+  if (widthOf(text) <= columns) return text;
   if (columns === 0) return "";
-  if (label2 === "") return fill.repeat(columns);
-  const head = `${fill}${fill} `;
-  const room = columns - head.length;
-  if (room <= 0) return head.slice(0, columns);
-  const kept = fitting(label2, Math.max(0, room - 2));
-  const words = kept.length < label2.length && !/\s/.test(label2[kept.length]) ? kept.replace(/\S+$/, "") : kept;
-  const cut = (/\S/.test(words) ? words : kept).replace(/[\s·]+$/, "").trimEnd() || kept.trimEnd();
-  const text = widthOf(label2) + 1 <= room ? `${label2} ` : cut === "" ? "…" : `${cut} …`;
-  return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`;
+  const kept = fitting(text, Math.max(0, columns - 2));
+  const words = kept.length < text.length && !/\s/.test(text[kept.length]) ? kept.replace(/\S+$/, "") : kept;
+  const start2 = (/\S/.test(words) ? words : kept).replace(/[\s·]+$/, "").trimEnd() || kept.trimEnd();
+  return start2 === "" ? "…" : `${start2} …`;
 }
 var FALLBACK_COLOR = { base: "#a8a8a8", muted: "#8a8a8a", faint: "#6e6e6e", warning: "#d7a000" };
 function themeColor(theme, read, fallback) {
@@ -579,6 +622,8 @@ function watchBox(measure, later) {
 // src/tui/GridView.tsx
 var LEFT = 0;
 var RIGHT = 2;
+var PLAIN = 0;
+var BOLD = 1;
 function Grid(props) {
   const app = props.app;
   const theme = () => app.context.theme;
@@ -657,20 +702,42 @@ function Grid(props) {
     if (event.button === LEFT) guardAsync("tui.click", () => app.jumper.jump(props.sessionID, cell.id, cell.number));
     else if (event.button === RIGHT) app.openMark(props.sessionID, cell.id);
   });
-  const cellColor = (cell) => {
-    if (cell.kind === "waypoint" && cell.color !== void 0) return MARK_HEX[cell.color].fill;
-    if (cell.kind === "pending" || cell.kind === "waypoint" && cell.dim) return themeColor(theme, (t) => t.text.faint, "faint");
-    return cell.kind === "gap" ? muted() : themeColor(theme, (t) => t.text.base, "base");
+  const [over, setOver] = createSignal(void 0);
+  const enter = (id) => () => guard("tui.hover", () => setOver(id), void 0);
+  const leave = (id) => () => guard("tui.hover", () => setOver((now) => now === id ? void 0 : now), void 0);
+  const base = () => themeColor(theme, (t) => t.text.base, "base");
+  const faint = () => themeColor(theme, (t) => t.text.faint, "faint");
+  const raised = () => guard("tui.grid.color", () => theme().background.raised.max, void 0);
+  const markOf = (cell) => cell.kind === "waypoint" && cell.color !== void 0 ? MARK_HEX[cell.color] : void 0;
+  const lit = (cell) => cell.kind !== "pending" && over() === cell.id;
+  const ink = (cell) => {
+    const mark = markOf(cell);
+    if (mark !== void 0) return mark.text;
+    if (lit(cell)) return base();
+    return cell.kind === "pending" || cell.kind === "waypoint" && cell.dim ? faint() : base();
   };
-  const lineText = (line) => guard(
-    "tui.grid.line",
-    () => {
-      if (line.kind === "day") return rule(dayHelp(app.texts, { kind: "day", id: "", created: line.created }), size().width, "╌");
-      const label2 = compactionHelp(app.texts, { kind: "compaction", id: "", created: line.created, status: line.status, reason: line.reason });
-      return rule(label2, size().width, "─");
-    },
-    ""
+  const lead = (label2) => Math.max(0, label2.search(/\S/) - 1);
+  const paper = (cell) => markOf(cell)?.fill ?? (lit(cell) ? raised() : void 0);
+  const dayText = (created2) => guard("tui.grid.line", () => cut(dayHelp(app.texts, { kind: "day", id: "", created: created2 }), size().width), "");
+  const tip = createMemo(
+    () => guard(
+      "tui.grid.line",
+      () => {
+        const found = itemAt(lines(), over());
+        if (found === void 0) return void 0;
+        const { item } = found;
+        const text = "kind" in item ? gapHelp(app.texts, item, false) : compactionHelp(app.texts, { kind: "compaction", ...item });
+        return placeTip(text, found, lines().length, size().width);
+      },
+      void 0
+    )
   );
+  const title = () => {
+    const text = header();
+    const end = text.indexOf(" ");
+    return end < 0 ? [text, ""] : [text.slice(0, end), text.slice(end)];
+  };
+  const starred = () => onlyMarked() || Object.keys(marks().marks).length > 0;
   return <Show when={guard("tui.grid", () => shown(), false)}>
       <box
     flexDirection="column"
@@ -681,43 +748,83 @@ function Grid(props) {
     }}
   >
         <box flexDirection="row" flexShrink={0}>
-          <text fg={muted()} wrapMode="none" selectable={false}>
-            {header()}
+          <text fg={base()} attributes={BOLD} wrapMode="none" selectable={false}>
+            {title()[0]}
           </text>
+          <text fg={muted()} wrapMode="none" selectable={false}>
+            {title()[1]}
+          </text>
+          <box flexGrow={1} />
           <Show when={ready() !== void 0}>
-            <text
-    fg={onlyMarked() ? themeColor(theme, (t) => t.text.feedback.warning.base, "warning") : muted()}
+            <Show when={starred()}>
+              <text
+    fg={onlyMarked() ? themeColor(theme, (t) => t.text.feedback.warning.base, "warning") : over() === "star" ? base() : muted()}
     wrapMode="none"
     selectable={false}
+    onMouseOver={enter("star")}
+    onMouseOut={leave("star")}
     onMouseUp={click("tui.filter", (event) => {
       if (event.button === LEFT) app.state.toggleOnlyMarked();
     })}
   >
-              {" ★"}
-            </text>
+                {" ★"}
+              </text>
+            </Show>
             <text
-    fg={muted()}
+    fg={over() === "back" ? base() : muted()}
     wrapMode="none"
     selectable={false}
+    onMouseOver={enter("back")}
+    onMouseOut={leave("back")}
     onMouseUp={click("tui.back", (event) => {
       if (event.button === LEFT) guardAsync("tui.back", () => app.jumper.back(props.sessionID));
     })}
   >
-              {" ↩"}
+              {"  ↩"}
             </text>
           </Show>
         </box>
         <For each={lines()}>
           {(line) => line.kind === "cells" ? <box flexDirection="row" flexShrink={0}>
                 <For each={line.cells}>
-                  {(cell) => <text fg={cellColor(cell)} wrapMode="none" selectable={false} onMouseUp={onCell(cell)}>
-                      {cell.label}
-                    </text>}
+                  {(cell) => <>
+                      <box
+    flexDirection="row"
+    flexShrink={0}
+    paddingLeft={lead(cell.label)}
+    onMouseOver={enter(cell.id)}
+    onMouseOut={leave(cell.id)}
+    onMouseUp={onCell(cell)}
+  >
+                        <text flexShrink={0} fg={ink(cell)} bg={paper(cell)} attributes={markOf(cell) !== void 0 || cell.kind === "gap" ? BOLD : PLAIN} wrapMode="none" selectable={false}>
+                          {cell.label.slice(lead(cell.label))}
+                        </text>
+                      </box>
+                      <Show when={cell.after} fallback={<text flexShrink={0} selectable={false}>{" "}</text>}>
+                        {(after) => <text
+    flexShrink={0}
+    fg={over() === after().id ? base() : after().status === "running" ? faint() : muted()}
+    wrapMode="none"
+    selectable={false}
+    onMouseOver={enter(after().id)}
+    onMouseOut={leave(after().id)}
+  >
+                            {"│"}
+                          </text>}
+                      </Show>
+                    </>}
                 </For>
               </box> : <text fg={muted()} wrapMode="none" truncate selectable={false}>
-                {lineText(line)}
+                {dayText(line.created)}
               </text>}
         </For>
+        <Show when={tip()}>
+          {(tip2) => <box position="absolute" top={tip2().top} left={tip2().left} zIndex={1}>
+              <text fg={base()} bg={raised()} wrapMode="none" selectable={false}>
+                {tip2().text}
+              </text>
+            </box>}
+        </Show>
       </box>
     </Show>;
 }
@@ -1699,21 +1806,21 @@ function preview(text, limit = PREVIEW_MAX) {
     if (points.length > limit) break;
   }
   if (points.length <= limit) return points.join("");
-  let cut = limit;
-  while (cut > 0 && !cutsCleanly(points, cut)) cut--;
-  return `${points.slice(0, cut || limit).join("").trimEnd()}…`;
+  let cut2 = limit;
+  while (cut2 > 0 && !cutsCleanly(points, cut2)) cut2--;
+  return `${points.slice(0, cut2 || limit).join("").trimEnd()}…`;
 }
 var ZWJ = "‍";
 var regional = (point) => {
   const code = point?.codePointAt(0) ?? 0;
   return code >= 127462 && code <= 127487;
 };
-function cutsCleanly(points, cut) {
-  if (joins(points[cut]) || points[cut - 1] === ZWJ) return false;
-  if (!regional(points[cut])) return true;
-  let start2 = cut;
+function cutsCleanly(points, cut2) {
+  if (joins(points[cut2]) || points[cut2 - 1] === ZWJ) return false;
+  if (!regional(points[cut2])) return true;
+  let start2 = cut2;
   while (regional(points[start2 - 1])) start2--;
-  return (cut - start2) % 2 === 0;
+  return (cut2 - start2) % 2 === 0;
 }
 var joins = (point) => {
   const code = point?.codePointAt(0) ?? 0;
@@ -2193,7 +2300,7 @@ function has2(object, key) {
 }
 
 // src/tui/index.tsx
-var VERSION = true ? "0.8.0" : "dev";
+var VERSION = true ? "0.9.0" : "dev";
 var GROUP = "Waypoints";
 var timers = { now: () => Date.now(), setTimeout: (fn, ms) => void setTimeout(fn, ms) };
 var index_default = Plugin.define({

@@ -1,7 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest"
 import { problems } from "../src/guard"
 import { startWindow } from "../src/app/window"
-import { insideRoom, lift, supportsInside } from "../src/app/place"
 import * as build from "../src/model/build"
 import * as window from "../src/model/window"
 import * as messages from "../src/source/messages"
@@ -489,164 +488,205 @@ test("a message just sent is the one selected, until the reader scrolls back pas
   expect(selected()).toEqual([3])
 })
 
-// ---- Inside the conversation (`composer.before`, contract 1.22) or at the window's edge.
+// ---- In the session's header, or at the edge of a narrow window, which has no such header.
 
-const NEW = { contract: "1.23" }
-const INSIDE_PROPS = { sessionId: SESSION, directory: "/sample/project", draft: false }
-/** Draws both slots as the app does, `window.right` first, and says what each shows. */
-async function both(fake: ReturnType<typeof fakeCtx>, props: Record<string, unknown> = PROPS) {
-  fake.render("strip", props)
-  await fake.clock.advance(0)
-  return { edge: fake.render("strip", props) as FakeNode | null, inside: fake.render("inside", INSIDE_PROPS) as FakeNode | null }
+const HEADER_PROPS = { sessionId: SESSION, directory: "/sample/project", active: true, compact: false }
+/** What each of the two slots shows, in an app that does not give its width. */
+const both = (fake: ReturnType<typeof fakeCtx>, props: Record<string, unknown> = {}) => ({
+  edge: fake.render("strip", { ...PROPS, width: undefined }) as FakeNode | null,
+  header: fake.render("header", { ...HEADER_PROPS, ...props }) as FakeNode | null,
+})
+const wide = async (count: number, options: FakeOptions = {}) => {
+  const fake = await shown(count, rootSession(SESSION), true, options)
+  fake.resize("wide")
+  return fake
 }
-const wide = (count: number, options: FakeOptions = NEW) => shown(count, rootSession(SESSION), true, options)
 
-test("composer.before is there since contract 1.22", () => {
-  expect(["1.22", "1.23", "1.100", "2.0"].map(supportsInside)).toEqual([true, true, true, true])
-  expect(["1.21", "1.3", "0.99", "", "new", undefined, null, 1.22].map(supportsInside)).toEqual([false, false, false, false, false, false, false, false])
-})
-
-test("the strip is centred beside the conversation, and lower when a long draft would push it under the header", () => {
-  expect(insideRoom(823)).toEqual({ calm: 658, tall: 523 })
-  // Centred in a high window: as much above as below while the composer has one line.
-  expect(lift(1000, 216)).toBe(309.5)
-  // Lower in this one, which leaves the pane at the bottom (288) its room.
-  expect(lift(823, 216)).toBe(154)
-  expect(lift(500, 190)).toBe(0)
-  expect(lift(500, 260)).toBe(0)
-  expect(insideRoom(100)).toEqual({ calm: 0, tall: 0 })
-})
-
-test("an app before contract 1.22 has the strip at the window's edge, as before", async () => {
-  const fake = await wide(3, {})
-  expect(fake.slots.map((slot) => slot.at).filter((at) => /^window|^composer/.test(at))).toEqual(["window.right"])
-  const { edge } = await both(fake)
-  expect(edge!.props.w).toBe(34)
-  expect(byKey(edge!, square(1))!.props.w).toBe(22)
-})
-
-test("with composer.before the strip hangs in the conversation's margin and the edge is empty", async () => {
+test("a wide window has the strip in the session's header, and its edge is empty", async () => {
   const fake = await wide(30)
+  // Before the app's own ring and button, which are 10 and 20.
+  expect(fake.slots.find((slot) => slot.at === "session.header")).toMatchObject({ id: "header", order: 5 })
   fake.read(msgID(15))
-  const { edge, inside } = await both(fake)
+  const { edge, header } = both(fake)
   expect(edge).toBeNull()
-  // No height of its own: the conversation keeps its room, and only the squares take clicks.
-  expect(inside!.props.h).toBe(0)
-  const rail = byKey(inside!, "rail")!
-  expect(rail.props).toMatchObject({ w: 16, pin: { left: -11 } })
-  expect(rail.props.h).toBeUndefined()
-  expect(shownKeys(inside)).toEqual([square(1), "gap:head", square(13), square(14), square(15), square(16), square(17), "gap:tail", square(30)])
-  // ↩ 16 + 4 + 9 squares with 8 spaces + 4 + ★ 16
-  expect(rail.props.pin.bottom).toBe(lift(823, 216))
-  byKey(inside!, square(16))!.props.onPress({ kind: "press" })
+  expect(byKey(header!, "strip")!.type).toBe("row")
+  expect(shownKeys(header)).toEqual([square(1), "gap:head", square(13), square(14), square(15), square(16), square(17), "gap:tail", square(30)])
+  byKey(header!, square(16))!.props.onPress({ kind: "press" })
   expect(fake.services.Timeline.ScrollToMessage).toHaveBeenLastCalledWith(SESSION, msgID(16), { highlight: true })
 })
 
-test("inside, nothing is drawn for another session, a draft, the setting off or one message", async () => {
-  const fake = await wide(3)
-  expect((await both(fake)).inside).not.toBeNull()
-  expect(fake.render("inside", { ...INSIDE_PROPS, sessionId: OTHER })).toBeNull()
-  expect(fake.render("inside", { directory: "/sample/project", draft: true })).toBeNull()
-  fake.store.Value("settings", {}).Set({ strip: false, numbers: true })
-  expect(await both(fake)).toEqual({ edge: null, inside: null })
-  expect(await both(await wide(1))).toEqual({ edge: null, inside: null })
-})
-
-test("inside waits for the height, and redraws when it comes or changes", async () => {
-  const fake = await wide(30)
-  expect(fake.render("inside", INSIDE_PROPS)).toBeNull()
-  const before = fake.signalOf("inside")!.Version()
-  expect((await both(fake)).inside).not.toBeNull()
-  expect(fake.signalOf("inside")!.Version()).toBeGreaterThan(before)
-  const settled = fake.signalOf("inside")!.Version()
-  await both(fake)
-  expect(fake.signalOf("inside")!.Version()).toBe(settled)
-  const low = (await both(fake, { ...PROPS, height: 460 })).inside!
-  expect(shownKeys(low).length).toBeLessThan(9)
-  expect(byKey(low, "rail")!.props.pin.bottom).toBeGreaterThanOrEqual(0)
-})
-
-test("a narrow window has the strip at its edge, and a wide one inside again", async () => {
-  const fake = await wide(5)
-  fake.resize("narrow")
-  const narrow = await both(fake)
-  expect(narrow.inside).toBeNull()
-  expect(byKey(narrow.edge!, square(1))!.props.w).toBe(22)
-  fake.resize("wide")
-  const again = await both(fake)
-  expect(again.edge).toBeNull()
-  expect(byKey(again.inside!, square(1))!.props.w).toBe(16)
-})
-
-test("changing side forgets the hover and its card", async () => {
+test("when the title needs the room the header has five places, and nine again after", async () => {
   const fake = await wide(30)
   fake.read(msgID(15))
-  const first = (await both(fake)).inside!
+  expect(shownKeys(both(fake, { compact: true }).header)).toEqual([square(1), "gap:head", square(15), "gap:tail", square(30)])
+  expect(shownKeys(both(fake).header)).toHaveLength(9)
+  // Also with a page held.
+  byKey(both(fake).header!, "gap:head")!.props.onPress({ kind: "press" })
+  expect(shownKeys(both(fake, { compact: true }).header)).toHaveLength(5)
+})
+
+test("in the header, nothing is drawn for another session, the setting off or one message", async () => {
+  const fake = await wide(3)
+  expect(both(fake).header).not.toBeNull()
+  expect(both(fake, { sessionId: OTHER }).header).toBeNull()
+  expect(both(fake, { sessionId: undefined }).header).toBeNull()
+  fake.store.Value("settings", {}).Set({ strip: false, numbers: true })
+  expect(both(fake)).toEqual({ edge: null, header: null })
+  expect(both(await wide(1))).toEqual({ edge: null, header: null })
+})
+
+test("a narrow window has the strip at its edge, and a wide one in the header again", async () => {
+  const fake = await wide(5)
+  fake.resize("narrow")
+  const narrow = both(fake)
+  expect(narrow.header).toBeNull()
+  expect(narrow.edge!.props.w).toBe(34)
+  expect(byKey(narrow.edge!, "strip")!.type).toBe("col")
+  fake.resize("wide")
+  expect(both(fake)).toMatchObject({ edge: null, header: { type: "row" } })
+})
+
+test("changing place forgets the hover and its card", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const first = both(fake).header!
   byKey(first, "strip")!.props.onHover({ kind: "hover", entered: true })
   byKey(first, square(15))!.props.onHover({ kind: "hover", entered: true })
   const tips = (root: FakeNode | null) => walk(root!).filter((n) => n.type === "tooltip" && n.props.open === true).length
-  expect(tips((await both(fake)).inside)).toBe(1)
+  expect(tips(both(fake).header)).toBe(1)
   // The pointer's leave never comes: its square is gone with the slot.
   fake.resize("narrow")
-  expect(tips((await both(fake)).edge)).toBe(0)
+  expect(tips(both(fake).edge)).toBe(0)
   fake.read(msgID(25))
-  expect(shownKeys((await both(fake)).edge)).toContain(square(25))
+  expect(shownKeys(both(fake).edge)).toContain(square(25))
 })
 
 test("without Layout, with a Narrow that fails or with the slot refused, the strip stays at the edge", async () => {
-  const none = await wide(3, { ...NEW, broken: ["Layout"] })
-  expect(await both(none)).toMatchObject({ inside: null, edge: { props: { w: 34 } } })
+  expect(both(await wide(3, { broken: ["Layout"] }))).toMatchObject({ header: null, edge: { props: { w: 34 } } })
   const failing = await wide(3)
   failing.services.Layout.Narrow.mockImplementation(() => {
     throw new Error("no layout")
   })
-  expect(await both(failing)).toMatchObject({ inside: null, edge: { props: { w: 34 } } })
-  const refused = await wide(3, { ...NEW, refused: ["composer.before"] })
-  expect((await both(refused)).edge!.props.w).toBe(34)
-  expect(problems().has("rail.inside")).toBe(true)
+  expect(both(failing)).toMatchObject({ header: null, edge: { props: { w: 34 } } })
+  const refused = await wide(3, { refused: ["session.header"] })
+  expect(both(refused).edge!.props.w).toBe(34)
+  expect(problems().has("rail.header")).toBe(true)
 })
 
-test("the focus command finds the square inside the conversation", async () => {
+// ---- In the middle of the header, when the app gives what it takes to know where that is.
+
+/** The app draws the window's edge first, which gives the window's width, then the header's slots in order. */
+const middle = (fake: ReturnType<typeof fakeCtx>, width: number | undefined, compact = false) => {
+  fake.render("strip", { ...PROPS, width })
+  return { room: fake.render("header", { ...HEADER_PROPS, compact }) as FakeNode | null, center: fake.render("center", { ...HEADER_PROPS, compact }) as FakeNode | null }
+}
+/** ↩ and ★, the piece's ends, nine squares and eight spaces. */
+const NINE = 60 + 10 + 9 * 22 + 8 * 10
+/** The middle of the strip, from the end of a header `header` points wide whose own slot ends `end` points before it. */
+const middleOf = (center: FakeNode, end: number, wide: number) => end + (center.children[0]!.props.pin as { right: number }).right + wide / 2
+
+test("the strip goes in the middle of the header, whatever the side panel takes", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  expect(fake.slots.find((slot) => slot.id === "center")).toMatchObject({ at: "session.header", order: 30 })
+  const open = middle(fake, 1400)
+  // Its own place takes nothing, and the room it needs is kept before the app's buttons.
+  expect(open.center!.props).toMatchObject({ w: 0, ml: -8 })
+  expect(shownKeys(open.center)).toHaveLength(9)
+  expect(middleOf(open.center!, 56, NINE)).toBe(1384 / 2)
+  expect(byKey(open.room!, "list")).toBeUndefined()
+  expect(open.room!.props.w).toBe(1384 / 2 - 56 - 64 + NINE / 2)
+  // 1920 wide with a panel of 800: the header is 1096.
+  fake.panel(800)
+  expect(middleOf(middle(fake, 1920).center!, 28, NINE)).toBe((1920 - 16 - 808) / 2)
+})
+
+test("a short session is in the middle too", async () => {
+  const fake = await wide(3)
+  expect(middleOf(middle(fake, 1400).center!, 56, 60 + 10 + 3 * 22 + 2 * 10)).toBe(692)
+})
+
+test("with no room in the middle the strip goes beside the app's buttons, with what fits", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  // The title is long: it needs the middle.
+  const long = middle(fake, 1400, true)
+  expect(long.center).toBeNull()
+  expect(shownKeys(long.room)).toHaveLength(9)
+  // The panel leaves a header of 600.
+  fake.panel(1296)
+  const small = middle(fake, 1920)
+  expect(small.center).toBeNull()
+  expect(shownKeys(small.room)).toHaveLength(9)
+  const both = middle(fake, 1920, true)
+  expect(both.center).toBeNull()
+  expect(shownKeys(both.room)).toHaveLength(5)
+})
+
+test("tabs down the left side, of a width the app does not tell, leave the strip beside the buttons", async () => {
+  const fake = await wide(5)
+  expect(middle(fake, 1400).center).not.toBeNull()
+  expect(fake.render("tabs", {})).toBeNull()
+  const after = middle(fake, 1400)
+  expect(after.center).toBeNull()
+  expect(shownKeys(after.room)).toHaveLength(5)
+})
+
+test("an app that does not give the window's width, or the panel's, keeps the strip beside its buttons", async () => {
+  const none = middle(await wide(5), undefined)
+  expect(none.center).toBeNull()
+  expect(shownKeys(none.room)).toHaveLength(5)
+  const old = await wide(5)
+  old.services.Layout.SideWidth = undefined as never
+  old.panel(600)
+  expect(middle(old, 1400).center).toBeNull()
+  const refused = await wide(5, { refused: ["sidebar.footer"] })
+  expect(middle(refused, 1400).center).toBeNull()
+})
+
+test("nothing keeps room in the header when there is no strip to draw", async () => {
+  expect(middle(await wide(1), 1400)).toEqual({ room: null, center: null })
+  const fake = await wide(5)
+  fake.store.Value("settings", {}).Set({ strip: false, numbers: true })
+  expect(middle(fake, 1400)).toEqual({ room: null, center: null })
+})
+
+test("the header draws again when the window's width changes", async () => {
+  const fake = await wide(5)
+  middle(fake, 1400)
+  const before = fake.signalOf("center")!.Version()
+  middle(fake, 1400)
+  expect(fake.signalOf("center")!.Version()).toBe(before)
+  middle(fake, 1500)
+  expect(fake.signalOf("center")!.Version()).toBeGreaterThan(before)
+})
+
+test("the focus command finds the square in the header, and the side arrows move from it", async () => {
   const fake = await wide(5)
   fake.read(msgID(3))
-  await both(fake)
+  both(fake)
   fake.added.commands.find((command) => command.id === "focus").run()
   expect(fake.services.Layout.Focus).toHaveBeenCalledWith(square(3))
-  expect(byKey((await both(fake)).inside!, square(3))!.props.outline).toBe("border-focus")
+  const ring = () => both(fake).header!.children.flatMap(walk).filter((n) => n.props.outline === "border-focus").map((n) => n.props.key)
+  expect(ring()).toEqual([square(3)])
+  const key = (keyName: string) => byKey(both(fake).header!, "list")!.props.onKey({ kind: "key-down", keyName })
+  key("ArrowRight")
+  expect(ring()).toEqual([square(4)])
+  key("ArrowLeft")
+  key("ArrowLeft")
+  expect(ring()).toEqual([square(2)])
 })
 
 test("the diagnostics say where the strip is", async () => {
   const report = async (fake: ReturnType<typeof fakeCtx>) => {
-    await both(fake)
+    both(fake)
     fake.added.commands.find((command) => command.id === "diagnose").run()
     return (fake.services.Dialog.AlertAsync.mock.calls.at(-1)![0] as { body: string }).body
   }
   const fake = await wide(3)
-  expect(await report(fake)).toContain("rail (conversation)")
+  expect(await report(fake)).toContain("rail (header)")
   fake.resize("narrow")
   expect(await report(fake)).toContain("rail (edge)")
-})
-
-test("while the agent waits for an answer the strip is right above its card, and shorter in a low window", async () => {
-  expect(insideRoom(823, "question")).toEqual({ calm: 658, tall: 435 })
-  expect(lift(823, 216, "question")).toBe(0)
-  expect(lift(823, 216, "permission")).toBe(lift(823, 216))
-  const fake = await wide(30)
-  fake.read(msgID(15))
-  const look = async (status: string) => {
-    fake.route({ ...session(SESSION), status } as ReturnType<typeof session>)
-    await fake.clock.advance(1)
-    const rail = async (height: number) => byKey((await both(fake, { ...PROPS, height })).inside!, "rail")!
-    return { bottom: (await rail(823)).props.pin.bottom, squares: shownKeys(await rail(523)).length }
-  }
-  const calm = await look("busy")
-  const question = await look("waiting-question")
-  const permission = await look("waiting-permission")
-  expect([calm.bottom, question.bottom, permission.bottom]).toEqual([154, 0, 154])
-  // The card of either can be high.
-  expect(question.squares).toBeLessThan(calm.squares)
-  expect(permission.squares).toBe(question.squares)
-  expect(await look("idle")).toEqual(calm)
 })
 
 test("a menu that fails does not keep the previews away", async () => {
@@ -658,20 +698,22 @@ test("a menu that fails does not keep the previews away", async () => {
   expect(walk(draw(fake)!).some((n) => n.type === "tooltip" && n.props.open === true)).toBe(true)
 })
 
-/** The distance from the bottom of the strip's column to the entry `key`, from what each one takes. */
+/** How far the entry `key` is from the end that stays put: the foot of the column, or the end of the row. */
 const above = (root: FakeNode, key: string) => {
-  const rail = walk(root).find((node) => node.props.pin?.bottom !== undefined && byKey(node, "list"))!
-  let y = rail.props.pin.bottom + 20
+  const row = byKey(root, "strip")!.type === "row"
+  const rail = walk(root).find((node) => node.props.pin?.bottom !== undefined && byKey(node, "list"))
+  let y = row ? 0 : rail!.props.pin.bottom + 20
   for (const child of [...byKey(root, "list")!.children].reverse()) {
     if (child.props.key === key) return y
-    y += (child.props.h as number) + ((child.props.mt as number | undefined) ?? 0)
+    y += ((row ? child.props.w : child.props.h) as number) + (((row ? child.props.ml : child.props.mt) as number | undefined) ?? 0)
   }
   throw new Error(`no ${key}`)
 }
 
-for (const at of ["inside", "edge"] as const)
+for (const at of ["header", "edge"] as const)
   test(`${at}: the gap being pressed stays under the pointer, and one click too many at the end jumps nowhere`, async () => {
-    const fake = await wide(30, at === "inside" ? NEW : {})
+    const fake = await wide(30)
+    if (at === "edge") fake.resize("narrow")
     // Compactions: some pages have lines and others none.
     fake.server.put("local", SESSION, {
       data: rootSession(SESSION),
@@ -683,7 +725,7 @@ for (const at of ["inside", "edge"] as const)
     fake.route(session(SESSION))
     await fake.clock.flush()
     fake.read(msgID(30))
-    const now = async () => (await both(fake))[at]!
+    const now = async () => both(fake)[at]!
     byKey(await now(), "strip")!.props.onHover({ kind: "hover", entered: true })
     let lines = 0
     for (const id of ["head", "tail"]) {
@@ -720,7 +762,7 @@ for (const at of ["inside", "edge"] as const)
 test("the page stays when the pointer leaves, until the reader moves the conversation", async () => {
   const fake = await wide(30)
   fake.read(msgID(30))
-  const now = async () => (await both(fake)).inside!
+  const now = async () => both(fake).header!
   const hover = async (entered: boolean) => byKey(await now(), "strip")!.props.onHover({ kind: "hover", entered })
   await hover(true)
   byKey(await now(), "gap:head")!.props.onPress({ kind: "press" })
@@ -753,4 +795,41 @@ test("a gap's text opens under the pointer, goes when the gap is pressed and com
   expect(open()).toBe(true)
   byKey(draw(fake)!, "strip")!.props.onHover({ kind: "hover", entered: false })
   expect(open()).toBe(false)
+})
+
+/** Draws again and again as the app does: `compact` is about what it drew last, when more than `fits` squares were too many. */
+const settle = (draw: (compact: boolean) => FakeNode | null, fits: number, compact = false) =>
+  Array.from({ length: 8 }, () => {
+    const slots = shownKeys(draw(compact)).length
+    compact = slots > fits
+    return slots
+  })
+
+test("a strip that got shorter to fit does not grow back until the header changes", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const at = (width: number) => (compact: boolean) => {
+    const { room, center } = middle(fake, width, compact)
+    return center ?? room
+  }
+  expect(new Set(settle(at(1000), 8).slice(1)).size).toBe(1)
+  // With room again: what the app still says about the last header is not held against the new one.
+  expect(settle(at(1400), 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
+  // The side panel takes the room, and gives it back.
+  fake.panel(700)
+  expect(new Set(settle(at(1400), 8).slice(1)).size).toBe(1)
+  fake.panel(undefined)
+  expect(settle(at(1400), 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
+})
+
+test("nor does it with the tabs down the left side, where the header's width is not known", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  fake.render("tabs", {})
+  const header = (compact: boolean) => middle(fake, 1400, compact).room
+  expect(settle(header, 8)).toEqual([9, 5, 5, 5, 5, 5, 5, 5])
+  fake.panel(700)
+  expect(settle(header, 8, true)).toEqual([5, 9, 5, 5, 5, 5, 5, 5])
+  fake.panel(undefined)
+  expect(settle(header, 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
 })

@@ -1,8 +1,8 @@
 // Takes the terminal picture of the guides in OpenCode's real terminal (2.6.6 or later), headless,
 // one disposable profile (dev/real/) per language: docs/screenshots/<lang>/terminal.png, the whole
 // terminal at 160×45 with Waypoints' grid in its sidebar. The made-up session of dev/demo.mjs in
-// that language, with Waypoints' texts in it (LANG): questions 1–3 a day before the rest (a day
-// line before 4), a compaction after 5 (a solid line), 5 marked green and 7 purple, and the end of
+// that language, with Waypoints' texts in it (LANG): questions 1–3 a day before the rest (each day's
+// name over its numbers), a compaction after 5 (a `│`), 5 marked green and 7 purple, and the end of
 // the conversation, as the session opens. The terminal's own words stay in English: it has no other
 // language. The guide in European Portuguese shows the Brazilian picture, as its labels.
 //
@@ -16,7 +16,7 @@
 // "yesterday" session: seeded at once, then exported, moved one day back, deleted and imported again
 // with the same ids, through the profile's own command line interface. Only sample text reaches
 // the pictures. Each profile is closed and deleted, and the real OpenCode profile is compared
-// before and after. Every picture is checked before it is kept: the header, the two lines and both
+// before and after. Every picture is checked before it is kept: the header, both days, the compaction and both
 // marks must be on screen and the last question at the top of the conversation's end, or the run
 // exits with 1.
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -124,16 +124,17 @@ async function take(language, opts, bin, all) {
           const problems = []
           if (!screen.lines.some((line) => line.includes(`┃  ${last.slice(0, 12)}`))) problems.push("the last question is not on screen")
           if (grid?.header.text !== "Waypoints · 10") problems.push(`header "${grid?.header.text}"`)
-          const kinds = grid?.lines.filter((line) => line.kind !== "cells").map((line) => line.kind).join(",")
-          if (kinds !== "day,compaction") problems.push(`lines ${kinds}`)
+          const kinds = grid?.lines.map((line) => line.kind).join(",")
+          if (kinds !== "text,cells,text,cells") problems.push(`lines ${kinds}`)
+          if (!screen.cell(5)?.compaction) problems.push("no compaction after 5")
           // A line wider than the sidebar is cut by the terminal itself, with "..." in its middle.
           for (const line of grid?.lines ?? []) if (line.kind !== "cells" && line.text.includes("...")) problems.push(`the terminal cut the line "${line.text}"`)
-          for (const { number, color } of MARKS) if (hex(screen.cell(number)?.fg) !== hex(all.markHex[color])) problems.push(`square ${number} is ${screen.cell(number)?.fg}, not ${color}`)
+          for (const { number, color } of MARKS) if (hex(screen.cell(number)?.bg) !== hex(all.markHex[color])) problems.push(`square ${number} is ${screen.cell(number)?.bg}, not ${color}`)
           if (problems.length) throw new Error(`${language}: ${problems.join("; ")}`)
           const out = join(opts.out, language, "terminal.png")
           mkdirSync(dirname(out), { recursive: true })
           await c.driver.call("shot", { path: out })
-          console.log(`${language}: ${out} — ${grid.lines.filter((line) => line.kind !== "cells").map((line) => line.text.replace(/[─╌]+/g, " ").trim()).join(" | ")}`)
+          console.log(`${language}: ${out} — ${grid.lines.filter((line) => line.kind !== "cells").map((line) => line.text).join(" | ")}`)
         } finally {
           await c.term.stop()
           await c.driver.close()

@@ -22,20 +22,20 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.8 needs OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the terminal.** With OpenCode Desktop 2.5.1, [stay on Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.9 needs OpenCode Desktop 2.6.1 or later, and OpenCode 2.6.6 or later in the terminal.** With OpenCode Desktop 2.5.1, [stay on Waypoints 0.2.1](#desktop-2-5-1).
 
 An unofficial plugin for OpenCode Desktop, and for OpenCode in the terminal too: one numbered square per message you sent, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/hero-dark.png">
-  <img width="100%" alt="A sample session in OpenCode Desktop with the strip of numbered squares to the left of the conversation's text: ↩ at the top, squares 5 and 7 marked green and purple, a line after 5 where the context was compacted, an ellipsis in place of 8 and 9, then 10 and ★. Under each reply, ↑ #4 · 10:42 AM gives the message it answers and when it was sent" src="docs/screenshots/en/hero-light.png">
+  <img width="100%" alt="A sample session in OpenCode Desktop with the strip of numbered squares in the middle of the session's header: ↩ before it, squares 5 and 7 marked green and purple, a short line after 5 where the context was compacted, an ellipsis in place of 8 and 9, then 10, and ★ after it. Under each reply, ↑ #4 · 10:42 gives the message it answers and when it was sent" src="docs/screenshots/en/hero-light.png">
 </picture>
 
 <table>
 <tr>
 <td width="50%">
 
-<img width="400" alt="The strip after a jump, with the ↩ square at its top" src="docs/screenshots/en/jump.png">
+<img width="400" alt="The strip after a jump, with ↩ before the first square" src="docs/screenshots/en/jump.png">
 
 **Jump and come back**<br>
 Click a square to go to that message; ↩ brings you back.
@@ -61,7 +61,7 @@ Five colours to mark a message, and a name if you like. ★ shows only the marke
 </td>
 <td width="50%">
 
-<img width="400" alt="Under two replies, ↑ #1 · 10:42 AM and ↑ #2 · 10:42 AM" src="docs/screenshots/en/time.png">
+<img width="400" alt="Under a reply, ↑ #2 · 10:42" src="docs/screenshots/en/time.png">
 
 **Number and time**<br>
 Under each reply: which message it answers, and when you sent it.
@@ -79,16 +79,16 @@ Your message back in the box where you type. Nothing is sent.
 </td>
 <td width="50%">
 
-<img width="400" alt="A solid line after square 2 for a compaction, and a dotted line after 3 where today starts" src="docs/screenshots/en/days.png">
+<img width="400" alt="A short line after square 2 for a compaction, and two dots after 3 where today starts" src="docs/screenshots/en/days.png">
 
 **Days and compactions**<br>
-A dotted line for a new day, a solid one for a compaction.
+Two dots for a new day, a short line for a compaction.
 
 </td>
 </tr>
 </table>
 
-## Install · v0.8.0
+## Install · v0.9.0
 
 **Already have Waypoints?** For npm, run `opencode plugin update opencode-waypoints` instead. For a GitHub tag or a local copy, first remove it: your command with `remove` instead of `add`, or its path in `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Enable it when OpenCode Desktop asks; it requests no capability. Or, to pin this release:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.9.0
 ```
 
 <details>
 <summary><strong>Local folder, ZIP or by hand</strong></summary>
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.8.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.9.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.8.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.9.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions, and Waypoints 0.8 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
+OpenCode Desktop 2.6 no longer loads Waypoints 0.2.1 and earlier versions, and Waypoints 0.9 does not load in OpenCode Desktop 2.5.1. There, remove any other Waypoints entry and pin version 0.2.1 with **one** of these commands, and do not update that entry:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -177,10 +177,10 @@ If you are switching from a local copy, remove its path from `opencode.json(c)` 
 
 #### The strip
 
-Open a session where you sent at least two messages. The strip is a narrow column of squares just left of the conversation's text, oldest message at the top. It stays beside the text when the side panel opens or the tabs are on the left, and it moves up when the box where you type grows. In a narrow window, and in OpenCode Desktop before 2.6.4, it has a column of its own at the right edge of the window instead. The square of the message you are reading is highlighted; the coloured squares are marks. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…** to see the messages it hides; the mouse wheel does not move the strip, nor the conversation while the pointer is on a square. The strip follows your reading again when you scroll the conversation. A **…** shows what it hides: its dots take the colours of the marks, a solid line means a compaction and a dotted one a new day. Rest the pointer on it to see how many marked messages and compactions are inside and, in a session of several days, the dates it covers. While the agent waits for your answer to a question, the strip sits right above it; when the question has many options, the top of the strip can go over the session's header.
+Open a session where you sent at least two messages. The strip is a row of squares in the middle of the session's header, oldest message first. When it does not fit there (a long title, the side panel open in a small window, the tabs on the left), it goes beside the header's buttons, with fewer squares if need be. In a narrow window it is a column at the right edge of the window instead. The square of the message you are reading is highlighted; the coloured squares are marks. A long session is cut like the page numbers of a table: the strip shows the first message, the last one and those around the one you are reading, with **…** in place of the rest. Click a **…** to see the messages it hides; the mouse wheel does not move the strip, nor the conversation while the pointer is on a square. The strip follows your reading again when you scroll the conversation. The dots of a **…** take the colours of the marks it hides. Rest the pointer on it to see how many marked messages and compactions are inside and, in a session of several days, the dates it covers.
 
 - **Jump:** Click a square. The conversation goes to that message, even when it is far back in history that was not loaded yet. The square blinks while Waypoints looks for the message; if it cannot be reached within a few seconds, a short notice says so.
-- **Go back:** After a jump, a **↩** square appears at the top of the strip. It takes you back to the start of the message you were reading, not to the exact place on the screen. It remembers the last 20 jumps of each session until you close the window.
+- **Go back:** After a jump, **↩** appears at the start of the strip. It takes you back to the start of the message you were reading, not to the exact place on the screen. It remembers the last 20 jumps of each session until you close the window.
 - **Preview:** Rest the pointer on a square to see the number, time, start of your message and attachment count. The card also shows the start of the reply if OpenCode has loaded it or Waypoints still has the excerpt in memory. For older messages you may need to jump there first. If its mark has a name, the name comes first.
 - **Keyboard:** Run **Waypoints: go to the strip** from the command palette. Then use the arrow keys, **Home** and **End** to move between squares and **Enter** to jump. Waypoints draws its own ring around the square the keyboard is on.
 
@@ -192,7 +192,7 @@ Under each reply, **↑ #7 · 4:37 PM** says which of your messages it answers a
 
 #### Marks
 
-Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, a **★** square at the bottom of the strip shows only the marked messages; click it again to see all of them. A screen reader is also told the colour: **Message 7, marked red**.
+Right-click a square and choose one of five colours under **Mark**. In the conversation, right-click one of your messages and choose a row such as **Mark red**. The square takes that colour. Choose **Remove mark** in either menu to clear it. When a session has marks, **★** at the end of the strip shows only the marked messages; click it again to see all of them. A screen reader is also told the colour: **Message 7, marked red**.
 
 Right-click a reply to mark the message it answers: it is the same mark, on the same square. The rows appear when OpenCode has loaded both. To note what a mark is for, right-click its square and choose **Add a name…**: up to 60 characters, such as “Decision: use the cache”. The name comes first in the preview card, and a screen reader is told it after the colour. **Change the name…** changes it, and saving it empty removes it. A new colour keeps the name; **Remove mark** removes both. Names are stored with the marks, on this computer.
 
@@ -202,7 +202,7 @@ Marks are kept for each session and follow the message, not its number. OpenCode
 
 The menu of a square and the menu of your messages in the conversation also have **Use again**. It puts the text of that message in the box where you type, where the cursor is, and moves the keyboard there, so you can change it before you send it. If what you had written does not end in a space or a line break, a line break goes before the text. Waypoints never sends anything and never replaces or deletes what you had written. Attachments are not copied; for a message that had some, the row reads **Use again (without attachments)**. For a command, you get what you typed. If the message cannot be read, a short notice says so.
 
-It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used. A message with only attachments has no text to use again: its menu in the conversation has no such row, and in the menu of its square the row is greyed out. With Settings open, the strip beside the conversation is not shown; where the strip is at the window's edge, the row in the menu of a square does nothing until you close Settings.
+It works only in the session you are viewing: in the menu of a square the row is greyed out when it cannot be used. A message with only attachments has no text to use again: its menu in the conversation has no such row, and in the menu of its square the row is greyed out. With Settings open, the strip in the header is not shown; where the strip is at the window's edge, the row in the menu of a square does nothing until you close Settings.
 
 #### Compaction
 
@@ -210,7 +210,7 @@ A short line between two squares shows where the context was compacted. Rest the
 
 #### Days
 
-A dotted line between two squares shows where a new day starts, by this computer's clock. Rest the pointer on it to see the day. A session that fits in one day has none.
+Two dots between two squares (a dotted line in a narrow window) show where a new day starts, by this computer's clock. Rest the pointer on them to see the day. A session that fits in one day has none.
 
 </details>
 
@@ -246,7 +246,7 @@ No command has a shortcut. Assign one in **Settings › Shortcuts**.
 <details>
 <summary><strong>Compatibility, limits and what was checked</strong></summary>
 
-Checked on Linux with a disposable profile and sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app, first with OpenCode Desktop 2.6.1 and again with 2.6.4, 2.6.6 and 2.6.7; the checks of this version ran with 2.6.7, and those of the strip's place also with 2.6.1, which has it at the window's edge. They cover the strip beside the conversation's text (with the side panel open, with the tabs on the left, with a long draft, while the agent asks something, and in a window that turns narrow and wide again), Settings with nothing over it, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, marking from a reply, the name of a mark (typed, pasted, changed, removed and after a restart), the **★** filter, **↑ #7** under the replies with the time of the message they answer (today, and the date on another day, in English and Spanish), **Use again** from both menus (what you had written stays, the text goes on a line of its own, nothing is sent, and the row for a message with an attachment), **Use again** with Settings open, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. Version 0.6.0 was also installed from npm and from its GitHub tag in a disposable profile, checking the consent dialog and the strip. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
+Checked on Linux with a disposable profile and sample sessions answered by a fake model: a helper plugin and the app's own inspection interface ran a set of checks inside the real app, first with OpenCode Desktop 2.6.1 and again with 2.6.4, 2.6.6, 2.6.7 and 2.7.0; the checks of this version ran with 2.7.0, and those of the strip's place also with 2.6.1 and 2.6.7. They cover the strip in the session's header (with a long title, with the side panel open, with the tabs on the left, with a long draft, while the agent asks something, and in a window that turns narrow and wide again), Settings with nothing over it, jumping to loaded and unloaded messages, jumping twice to the same message, going back, the keyboard, marks from both menus and after a restart, marking from a reply, the name of a mark (typed, pasted, changed, removed and after a restart), the **★** filter, **↑ #7** under the replies with the time of the message they answer (today, and the date on another day, in English and Spanish), **Use again** from both menus (what you had written stays, the text goes on a line of its own, nothing is sent, and the row for a message with an attachment), **Use again** with Settings open, compaction, rewinding and sending again, queued messages, a message with only an attachment, subagent sessions, two days in one session, switching sessions quickly, both switches, the four commands, all listed in the command palette and one of them picked from it, the light and dark themes, smooth scrolling in sessions of 230 and 3000 messages, installing the package from a throwaway local npm registry with its consent dialog, and loading a local folder listed in `opencode.json`, added by hand and with the installer. With the command line, `opencode plugin update` and `opencode plugin remove` were also tried against that registry. Version 0.6.0 was also installed from npm and from its GitHub tag in a disposable profile, checking the consent dialog and the strip. The gestures were simulated, not a person's hand. Automated tests simulate the app for everything else.
 
 Not checked: everyday use in a real profile, sessions answered by a real model, Windows, macOS, several servers, right-to-left languages, a screen reader, forked sessions, the app running an updated copy, and themes other than the app's own light and dark. On Windows and macOS only the automated tests run.
 
@@ -258,13 +258,13 @@ OpenCode Desktop's plugin interface is still experimental, and Waypoints reads t
 
 ## In the terminal
 
-In OpenCode's terminal (OpenCode 2.6.6 or later), Waypoints shows the same numbers as a grid of squares in the sidebar. The install above covers it.
+In OpenCode's terminal (OpenCode 2.6.6 or later), Waypoints shows the same numbers as a grid in the sidebar. The install above covers it.
 
-<img width="100%" alt="A sample session in OpenCode's terminal. In the sidebar on the right, under Context, the Waypoints grid: squares 1 to 3, a dotted line marked today, 4 and 5 (5 in green), a solid line where the context was compacted, then 6 to 10 (7 in purple)" src="docs/screenshots/en/terminal.png">
+<img width="100%" alt="A sample session in OpenCode's terminal. In the sidebar on the right, under Context, the Waypoints grid: 1 to 3 under yesterday and 4 to 10 under today, with 5 filled in green, 7 in purple and a thin bar after 5 where the context was compacted" src="docs/screenshots/en/terminal.png">
 
-- **Click** a square, or type `/wp 7`, to jump to message 7.
-- **Right-click** a square, or type `/wp-mark 7`, to mark it.
-- **★** shows only the marked squares; **↩** takes you back.
+- **Click** a number, or type `/wp 7`, to jump to message 7.
+- **Right-click** a number, or type `/wp-mark 7`, to mark it.
+- **★** shows only the marked numbers; **↩** takes you back.
 
 <details>
 <summary><strong>The terminal: install, use and limits</strong></summary>
@@ -281,12 +281,12 @@ Any of the ways above puts Waypoints in `opencode.json`, and from there OpenCode
 
 #### Use
 
-The grid is in the sidebar, under **Context**, oldest message first, with the numbers OpenCode Desktop shows. Its header reads **Waypoints · 230** once the complete list of the session's messages is known. A marked square takes the colour of its mark. A dotted line with the date shows where a new day starts, and a solid one where the context was compacted. A message with only attachments is grey; one waiting in the queue is dimmed and has no number. In a long session the grid shows the first and the latest messages, with **[ … ]** in place of the rest: click it to see the messages it hides. Subagent sessions have no grid.
+The grid is in the sidebar, under **Context**, oldest message first, with the numbers OpenCode Desktop shows. Its header reads **Waypoints · 230** once the complete list of the session's messages is known. A marked number is filled with the colour of its mark. In a session of several days, the name of each day goes over its numbers. A thin bar between two numbers shows where the context was compacted: rest the pointer on it to see whether it was automatic or manual, and when. A message with only attachments is grey; one waiting in the queue is a grey dot, without a number. When the numbers do not fit, the grid shows them in pages, with the first and the last message always there: click **‹** for the messages before and **›** for those after. Rest the pointer on an arrow to see which ones it shows. Subagent sessions have no grid.
 
-- **Jump:** Click a square, or type `/wp 7` in the box where you type.
-- **Mark:** Right-click a square, or type `/wp-mark 7`. A dialog shows the time and the start of the message, the five colours and **Remove mark**.
-- **★** in the header shows only the marked squares; click it again to see all of them.
-- **↩** in the header goes back to the square you jumped to before, or to the end of the conversation after your first jump.
+- **Jump:** Click a number, or type `/wp 7` in the box where you type.
+- **Mark:** Right-click a number, or type `/wp-mark 7`. A dialog shows the time and the start of the message, the five colours and **Remove mark**.
+- **★** in the header shows only the marked numbers; click it again to see all of them.
+- **↩** in the header goes back to the number you jumped to before, or to the end of the conversation after your first jump.
 - **Ctrl+P** lists the terminal's commands: **Waypoints: go to message…** and **Waypoints: mark message…** ask for the number; **Waypoints: go back**, **Waypoints: show or hide the grid** and **Waypoints: diagnostics** need none.
 
 The texts follow the language your system sets (`LC_ALL`, `LC_MESSAGES` or `LANG`). The terminal's own words, such as **Jump to message**, are in English.
@@ -294,14 +294,14 @@ The texts follow the language your system sets (`LC_ALL`, `LC_MESSAGES` or `LANG
 #### Limits
 
 - At 120 columns or less the terminal hides its sidebar, and the grid with it. Press **Ctrl+X**, then **B**, to show it. The terminal saves this choice in its `cli.json` and keeps it for every session, also in a wider window: press the same keys to change it. `/wp 7` and `/wp-mark 7` work with the sidebar hidden.
-- A message with only attachments cannot be reached: a click on its square opens the terminal's **Jump to message** instead, with a short notice. Waypoints does the same whenever it cannot be sure to land on the right message.
+- A message with only attachments cannot be reached: a click on its number opens the terminal's **Jump to message** instead, with a short notice. Waypoints does the same whenever it cannot be sure to land on the right message.
 - **↩** knows only the jumps made with Waypoints, not where you scrolled by hand.
-- Marks made in the terminal are kept on the computer where it runs, apart from those of OpenCode Desktop: a square marked in one is not marked in the other.
+- Marks made in the terminal are kept on the computer where it runs, apart from those of OpenCode Desktop: a number marked in one is not marked in the other.
 - There is no preview, no names for marks, no **Use again**, no number or time under the replies, and no highlight on the message you are reading.
 - It needs OpenCode 2.6.6 or later in the terminal.
 - With Waypoints in `opencode.json`, the terminal loads it as well, also when an update brings the terminal part, and it does not ask first: the terminal has no consent dialog for plugins. **Waypoints: show or hide the grid** hides the grid.
 
-Checked in OpenCode 2.6.7's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, the first jump in a terminal just opened, in a session with markdown replies and a compaction summary, the command palette opened right after a jump (it stays open), a jump picked in the command palette, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction and day lines, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json` and installed from a throwaway local npm registry, a local copy (ZIP or clone) in either file, the Spanish texts, and that no session changes. Version 0.6.0 was also installed from npm and from its GitHub tag, checking the grid, jumps by clicking a square and **Waypoints: diagnostics**, plus `opencode plugin remove` for npm. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, and themes other than the default one.
+Checked in OpenCode 2.7.0's terminal on Linux, run headless in a disposable profile with sample sessions answered by a fake model: the grid in sessions of 2, 30 and 230 messages, clicks and `/wp` near the start, the middle and the end, the first jump in a terminal just opened, in a session with markdown replies and a compaction summary, the command palette opened right after a jump (it stays open), a jump picked in the command palette, a message with only an attachment, marks from a right click and from `/wp-mark` that stay after a restart, **★**, **↩**, the compaction bar and its text, the names of the days, the arrows and their text, a narrow and a short terminal, a subagent session, queued messages, Waypoints in `opencode.json`, in `cli.json` and installed from a throwaway local npm registry, a local copy (ZIP or clone) in either file, the Spanish texts, and that no session changes. Version 0.6.0 was also installed from npm and from its GitHub tag, checking the grid, jumps by clicking a number and **Waypoints: diagnostics**, plus `opencode plugin remove` for npm. The clicks and keys were simulated. Not checked: Windows, macOS, a real model, a server on another computer, and themes other than the default one.
 
 </details>
 

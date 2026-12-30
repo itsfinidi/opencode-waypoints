@@ -22,20 +22,20 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.8 braucht OpenCode Desktop 2.6.1 oder neuer, im Terminal OpenCode 2.6.6 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.9 braucht OpenCode Desktop 2.6.1 oder neuer, im Terminal OpenCode 2.6.6 oder neuer.** Mit OpenCode Desktop 2.5.1 [bleibst du bei Waypoints 0.2.1](#desktop-2-5-1).
 
 Ein inoffizielles Plugin für OpenCode Desktop und auch für OpenCode im Terminal: ein nummeriertes Quadrat für jede Nachricht, die du gesendet hast, damit die Frage von vor einer Stunde nur einen Klick entfernt ist. Es liest deine Sitzung nur; es sendet nichts, macht nichts rückgängig und löscht nichts.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/de/hero-dark.png">
-  <img width="100%" alt="Eine Beispielsitzung in OpenCode Desktop mit der Leiste nummerierter Quadrate links neben dem Text der Unterhaltung: oben ↩, die Quadrate 5 und 7 grün und lila markiert, nach der 5 eine Linie, wo der Kontext komprimiert wurde, Auslassungspunkte anstelle von 8 und 9, dann 10 und ★. Unter jeder Antwort nennt ↑ #4 · 10:42 die Nachricht, auf die sie antwortet, und wann diese gesendet wurde" src="docs/screenshots/de/hero-light.png">
+  <img width="100%" alt="Eine Beispielsitzung in OpenCode Desktop mit der Leiste nummerierter Quadrate in der Mitte der Kopfzeile der Sitzung: davor ↩, die Quadrate 5 und 7 grün und lila markiert, nach der 5 ein kurzer Strich, wo der Kontext komprimiert wurde, Auslassungspunkte anstelle von 8 und 9, dann 10 und am Ende ★. Unter jeder Antwort nennt ↑ #4 · 10:42 die Nachricht, auf die sie antwortet, und wann diese gesendet wurde" src="docs/screenshots/de/hero-light.png">
 </picture>
 
 <table>
 <tr>
 <td width="50%">
 
-<img width="400" alt="Die Leiste nach einem Sprung, oben mit dem Quadrat ↩" src="docs/screenshots/de/jump.png">
+<img width="400" alt="Die Leiste nach einem Sprung, mit ↩ vor dem ersten Quadrat" src="docs/screenshots/de/jump.png">
 
 **Hin- und zurückspringen**<br>
 Ein Klick auf ein Quadrat führt zu seiner Nachricht, ↩ wieder zurück.
@@ -61,7 +61,7 @@ Fünf Farben zum Markieren einer Nachricht, auf Wunsch mit Namen. ★ zeigt nur 
 </td>
 <td width="50%">
 
-<img width="400" alt="Unter zwei Antworten ↑ #1 · 10:42 und ↑ #2 · 10:42" src="docs/screenshots/de/time.png">
+<img width="400" alt="Unter einer Antwort ↑ #3 · 10:42" src="docs/screenshots/de/time.png">
 
 **Nummer und Uhrzeit**<br>
 Unter jeder Antwort: auf welche Nachricht sie antwortet und wann du sie gesendet hast.
@@ -79,16 +79,16 @@ Deine Nachricht landet wieder im Feld, in dem du schreibst. Gesendet wird nichts
 </td>
 <td width="50%">
 
-<img width="400" alt="Eine durchgezogene Linie nach Quadrat 2 für eine Komprimierung und eine gepunktete nach 3, wo „heute“ beginnt" src="docs/screenshots/de/days.png">
+<img width="400" alt="Ein kurzer Strich nach Quadrat 2 für eine Komprimierung und zwei Punkte nach 3, wo „heute“ beginnt" src="docs/screenshots/de/days.png">
 
 **Tage und Komprimierungen**<br>
-Eine gepunktete Linie für einen neuen Tag, eine durchgezogene für eine Komprimierung.
+Zwei Punkte für einen neuen Tag, ein kurzer Strich für eine Komprimierung.
 
 </td>
 </tr>
 </table>
 
-## Installation · v0.8.0
+## Installation · v0.9.0
 
 **Waypoints schon installiert?** Bei npm genügt `opencode plugin update opencode-waypoints`. Bei einem GitHub-Tag entferne es zuerst mit dem verwendeten Befehl und `remove` statt `add`, bei einer lokalen Kopie ihren Pfad aus `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Aktiviere es, wenn OpenCode Desktop fragt; es fordert keine Berechtigungen an. Oder, um genau diese Version festzulegen:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.9.0
 ```
 
 <details>
 <summary><strong>Lokaler Ordner, ZIP oder von Hand</strong></summary>
 
-1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.8.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
+1. Entpacke die [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.9.0.zip)-Datei in einen dauerhaften Ordner oder klone das Repository. Das gebaute Plugin ist enthalten; eine Installation mit npm ist nicht nötig.
 
    ```sh
-   git clone --branch v0.8.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.9.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Führe in diesem Ordner das Installationsprogramm aus (Node.js 24 oder neuer). Prüfe die Vorschau und bestätige.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr, und Waypoints 0.8 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
+OpenCode Desktop 2.6 lädt Waypoints 0.2.1 und ältere Versionen nicht mehr, und Waypoints 0.9 lädt nicht in OpenCode Desktop 2.5.1. Entferne dort jeden anderen Waypoints-Eintrag, lege mit **einem** dieser Befehle die Version 0.2.1 fest und aktualisiere diesen Eintrag nicht:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -177,10 +177,10 @@ Wechselst du von einer lokalen Kopie, entferne zuerst deren Pfad aus `opencode.j
 
 #### Die Leiste
 
-Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste ist eine schmale Spalte aus Quadraten direkt links neben dem Text der Unterhaltung, die älteste Nachricht oben. Sie bleibt neben dem Text, wenn sich das Seitenpanel öffnet oder die Tabs links stehen, und rückt nach oben, wenn das Eingabefeld wächst. In einem schmalen Fenster und in OpenCode Desktop vor 2.6.4 hat sie stattdessen eine eigene Spalte am rechten Rand des Fensters. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben; die farbigen Quadrate sind Markierungen. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die gerade gelesene, mit **…** anstelle der übrigen. Klicke auf ein **…**, um die verborgenen Nachrichten zu sehen; das Mausrad bewegt die Leiste nicht, und auch die Unterhaltung nicht, solange der Zeiger auf einem Quadrat steht. Sobald du in der Unterhaltung scrollst, folgt die Leiste wieder deiner Leseposition. Ein **…** zeigt, was es verbirgt: Seine Punkte nehmen die Farben der Markierungen an, eine durchgezogene Linie steht für eine Komprimierung und eine gepunktete für einen neuen Tag. Halte den Zeiger darüber, um zu sehen, wie viele markierte Nachrichten und Komprimierungen darin liegen und, bei einer Sitzung über mehrere Tage, welche Tage es umfasst. Während der Agent auf deine Antwort auf eine Frage wartet, steht die Leiste direkt darüber; hat die Frage viele Optionen, kann der obere Teil der Leiste über der Kopfzeile der Sitzung liegen.
+Öffne eine Sitzung, in der du mindestens zwei Nachrichten gesendet hast. Die Leiste ist eine Reihe von Quadraten in der Mitte der Kopfzeile der Sitzung, die älteste Nachricht zuerst. Passt sie dort nicht hin (ein langer Titel, das offene Seitenpanel in einem kleinen Fenster, die Tabs links), steht sie neben den Schaltflächen der Kopfzeile, bei Bedarf mit weniger Quadraten. In einem schmalen Fenster ist sie stattdessen eine Spalte am rechten Rand des Fensters. Das Quadrat der Nachricht, die du gerade liest, ist hervorgehoben; die farbigen Quadrate sind Markierungen. Eine lange Sitzung wird gekürzt wie die Seitenzahlen einer Tabelle: Die Leiste zeigt die erste Nachricht, die letzte und die rund um die gerade gelesene, mit **…** anstelle der übrigen. Klicke auf ein **…**, um die verborgenen Nachrichten zu sehen; das Mausrad bewegt die Leiste nicht, und auch die Unterhaltung nicht, solange der Zeiger auf einem Quadrat steht. Sobald du in der Unterhaltung scrollst, folgt die Leiste wieder deiner Leseposition. Die Punkte eines **…** nehmen die Farben der Markierungen an, die es verbirgt. Halte den Zeiger darüber, um zu sehen, wie viele markierte Nachrichten und Komprimierungen darin liegen und, bei einer Sitzung über mehrere Tage, welche Tage es umfasst.
 
 - **Springen:** Klicke auf ein Quadrat. Die Unterhaltung springt zu dieser Nachricht, auch wenn sie weit zurück in einem noch nicht geladenen Teil des Verlaufs liegt. Das Quadrat blinkt, während Waypoints die Nachricht sucht; ist sie nach ein paar Sekunden nicht erreichbar, meldet das ein kurzer Hinweis.
-- **Zurückgehen:** Nach einem Sprung erscheint oben in der Leiste ein Quadrat **↩**. Es bringt dich zum Anfang der Nachricht zurück, die du gelesen hast, nicht an die genaue Stelle auf dem Bildschirm. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
+- **Zurückgehen:** Nach einem Sprung erscheint am Anfang der Leiste **↩**. Es bringt dich zum Anfang der Nachricht zurück, die du gelesen hast, nicht an die genaue Stelle auf dem Bildschirm. Es merkt sich die letzten 20 Sprünge jeder Sitzung, bis du das Fenster schließt.
 - **Vorschau:** Halte den Zeiger über ein Quadrat, um Nummer, Uhrzeit, Anfang deiner Nachricht und Anzahl der Anhänge zu sehen. Die Karte zeigt auch den Anfang der Antwort, wenn OpenCode sie geladen hat oder Waypoints den Auszug noch im Speicher hat. Bei älteren Nachrichten musst du eventuell zuerst zur Nachricht springen. Hat ihre Markierung einen Namen, steht er ganz oben.
 - **Tastatur:** Führe **Waypoints: zur Leiste gehen** in der Befehlspalette aus. Dann wechselst du mit den Pfeiltasten, **Pos1** und **Ende** zwischen den Quadraten und springst mit **Enter**. Waypoints zeichnet selbst einen Ring um das Quadrat, auf dem der Tastaturfokus liegt.
 
@@ -192,7 +192,7 @@ Unter jeder Antwort zeigt **↑ #7 · 16:37**, auf welche deiner Nachrichten sie
 
 #### Markierungen
 
-Klicke mit der rechten Maustaste auf ein Quadrat und wähle unter **Markieren** eine von fünf Farben. Klicke in der Unterhaltung mit der rechten Maustaste auf eine deiner Nachrichten und wähle einen Eintrag wie **Rot markieren**. Das Quadrat nimmt diese Farbe an. Wähle in einem der beiden Menüs **Markierung entfernen**, um sie zu löschen. Hat eine Sitzung Markierungen, zeigt ein Quadrat **★** unten in der Leiste nur die markierten Nachrichten; klicke erneut darauf, um alle zu sehen. Ein Screenreader erhält auch die Farbe: **Nachricht 7, rot markiert**.
+Klicke mit der rechten Maustaste auf ein Quadrat und wähle unter **Markieren** eine von fünf Farben. Klicke in der Unterhaltung mit der rechten Maustaste auf eine deiner Nachrichten und wähle einen Eintrag wie **Rot markieren**. Das Quadrat nimmt diese Farbe an. Wähle in einem der beiden Menüs **Markierung entfernen**, um sie zu löschen. Hat eine Sitzung Markierungen, zeigt **★** am Ende der Leiste nur die markierten Nachrichten; klicke erneut darauf, um alle zu sehen. Ein Screenreader erhält auch die Farbe: **Nachricht 7, rot markiert**.
 
 Klicke mit der rechten Maustaste auf eine Antwort, um die Nachricht zu markieren, die sie beantwortet: Es ist dieselbe Markierung auf demselben Quadrat. Die Einträge erscheinen, wenn OpenCode beide geladen hat. Um festzuhalten, wozu eine Markierung dient, klicke mit der rechten Maustaste auf ihr Quadrat und wähle **Namen geben…**: höchstens 60 Zeichen, etwa „Entscheidung: Cache nutzen“. Der Name steht in der Vorschaukarte ganz oben, und ein Screenreader erhält ihn nach der Farbe. **Namen ändern…** ändert ihn; leer gespeichert wird er entfernt. Eine neue Farbe behält den Namen; **Markierung entfernen** löscht beides. Die Namen werden mit den Markierungen auf diesem Computer gespeichert.
 
@@ -202,7 +202,7 @@ Markierungen werden pro Sitzung gespeichert und folgen der Nachricht, nicht ihre
 
 Das Menü eines Quadrats und das Menü deiner Nachrichten in der Unterhaltung haben außerdem **Erneut verwenden**. Der Text dieser Nachricht kommt an die Cursorposition in dem Feld, in dem du schreibst, und der Tastaturfokus wechselt dorthin, damit du den Text vor dem Senden ändern kannst. Endet das, was du schon geschrieben hattest, nicht mit einem Leerzeichen oder Zeilenumbruch, kommt vor den Text ein Zeilenumbruch. Waypoints sendet nie etwas und ersetzt oder löscht nie, was du geschrieben hattest. Anhänge werden nicht kopiert; hatte die Nachricht welche, lautet der Eintrag **Erneut verwenden (ohne Anhänge)**. Bei einem Befehl bekommst du, was du eingetippt hast. Kann die Nachricht nicht gelesen werden, meldet das ein kurzer Hinweis.
 
-Das geht nur in der Sitzung, die du gerade ansiehst: Im Menü eines Quadrats ist der Eintrag ausgegraut, wenn er nicht nutzbar ist. Eine Nachricht, die nur Anhänge enthält, hat keinen Text zum erneuten Verwenden: In ihrem Menü in der Unterhaltung fehlt der Eintrag, und im Menü ihres Quadrats ist er ausgegraut. Sind die Einstellungen offen, wird die Leiste neben der Unterhaltung nicht angezeigt; steht die Leiste am Fensterrand, bewirkt der Eintrag im Menü eines Quadrats nichts, bis du die Einstellungen schließt.
+Das geht nur in der Sitzung, die du gerade ansiehst: Im Menü eines Quadrats ist der Eintrag ausgegraut, wenn er nicht nutzbar ist. Eine Nachricht, die nur Anhänge enthält, hat keinen Text zum erneuten Verwenden: In ihrem Menü in der Unterhaltung fehlt der Eintrag, und im Menü ihres Quadrats ist er ausgegraut. Sind die Einstellungen offen, wird die Leiste in der Kopfzeile nicht angezeigt; steht die Leiste am Fensterrand, bewirkt der Eintrag im Menü eines Quadrats nichts, bis du die Einstellungen schließt.
 
 #### Komprimierung
 
@@ -210,7 +210,7 @@ Eine kurze Linie zwischen zwei Quadraten zeigt, wo der Kontext komprimiert wurde
 
 #### Tage
 
-Eine gepunktete Linie zwischen zwei Quadraten zeigt, wo ein neuer Tag beginnt, nach der Uhr dieses Computers. Halte den Zeiger darüber, um den Tag zu sehen. Eine Sitzung, die in einen Tag passt, hat keine.
+Zwei Punkte zwischen zwei Quadraten (in einem schmalen Fenster eine gepunktete Linie) zeigen, wo ein neuer Tag beginnt, nach der Uhr dieses Computers. Halte den Zeiger darüber, um den Tag zu sehen. Eine Sitzung, die in einen Tag passt, hat keine.
 
 </details>
 
@@ -246,7 +246,7 @@ Kein Befehl hat eine Tastenkombination. Weise eine unter **Einstellungen › Tas
 <details>
 <summary><strong>Kompatibilität, Grenzen und was geprüft wurde</strong></summary>
 
-Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4, 2.6.6 und 2.6.7; die Prüfungen dieser Version liefen mit 2.6.7, die zum Platz der Leiste auch mit 2.6.1, wo sie am Fensterrand steht. Sie decken ab: die Leiste neben dem Text der Unterhaltung (mit offenem Seitenpanel, mit den Tabs links, mit einem langen Entwurf, während der Agent etwas fragt, und in einem Fenster, das schmal und wieder breit wird), die Einstellungen ohne etwas darüber, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, das Markieren über eine Antwort, den Namen einer Markierung (getippt, eingefügt, geändert, entfernt und nach einem Neustart), den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Version 0.6.0 wurde außerdem in einem Wegwerfprofil über npm und über ihr GitHub-Tag installiert, wobei Zustimmungsdialog und Leiste geprüft wurden. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
+Geprüft unter Linux mit einem Wegwerfprofil und Beispielsitzungen, die ein simuliertes Modell beantwortet hat: Ein Hilfs-Plugin und die Inspektionsschnittstelle der App selbst haben eine Reihe von Prüfungen in der echten App ausgeführt, zuerst mit OpenCode Desktop 2.6.1 und erneut mit 2.6.4, 2.6.6, 2.6.7 und 2.7.0; die Prüfungen dieser Version liefen mit 2.7.0, die zum Platz der Leiste auch mit 2.6.1 und 2.6.7. Sie decken ab: die Leiste in der Kopfzeile der Sitzung (mit einem langen Titel, mit offenem Seitenpanel, mit den Tabs links, mit einem langen Entwurf, während der Agent etwas fragt, und in einem Fenster, das schmal und wieder breit wird), die Einstellungen ohne etwas darüber, Springen zu geladenen und nicht geladenen Nachrichten, zweimaliges Springen zur selben Nachricht, Zurückgehen, die Tastaturbedienung, Markierungen aus beiden Menüs und nach einem Neustart, das Markieren über eine Antwort, den Namen einer Markierung (getippt, eingefügt, geändert, entfernt und nach einem Neustart), den Filter **★**, **↑ #7** unter den Antworten mit der Uhrzeit der Nachricht, auf die sie antworten (heute und mit Datum an einem anderen Tag, auf Englisch und Spanisch), **Erneut verwenden** aus beiden Menüs (was du geschrieben hattest, bleibt, der Text kommt in eine eigene Zeile, nichts wird gesendet, und der Eintrag für eine Nachricht mit Anhang), **Erneut verwenden** bei offenen Einstellungen, Komprimierung, Rückgängigmachen und erneutes Senden, Nachrichten in der Warteschlange, eine Nachricht nur mit einem Anhang, Sitzungen von Unteragenten, zwei Tage in einer Sitzung, schnelles Wechseln der Sitzung, beide Schalter, die vier Befehle, alle in der Befehlspalette aufgeführt und einer davon dort gewählt, das helle und das dunkle Design, flüssiges Scrollen in Sitzungen mit 230 und 3000 Nachrichten, die Installation des Pakets aus einer lokalen Wegwerf-Registry für npm mit seinem Zustimmungsdialog sowie das Laden eines lokalen Ordners aus `opencode.json`, von Hand und mit dem Installationsprogramm eingetragen. Über die Befehlszeile wurden außerdem `opencode plugin update` und `opencode plugin remove` mit dieser Registry ausprobiert. Version 0.6.0 wurde außerdem in einem Wegwerfprofil über npm und über ihr GitHub-Tag installiert, wobei Zustimmungsdialog und Leiste geprüft wurden. Die Eingaben waren simuliert, nicht von einem Menschen ausgeführt. Für alles andere simulieren automatisierte Tests die App.
 
 Nicht geprüft: der Alltagsgebrauch in einem echten Profil, Sitzungen, die ein echtes Modell beantwortet, Windows, macOS, mehrere Server, Sprachen mit Schreibrichtung von rechts nach links, ein Screenreader, abgezweigte Sitzungen, die App mit einer aktualisierten Kopie sowie andere Designs als das helle und das dunkle der App. Unter Windows und macOS laufen nur die automatisierten Tests.
 
@@ -258,13 +258,13 @@ Die Plugin-Schnittstelle von OpenCode Desktop ist noch experimentell, und Waypoi
 
 ## Im Terminal
 
-Im Terminal von OpenCode (OpenCode 2.6.6 oder neuer) zeigt Waypoints dieselben Nummern als Raster aus Quadraten in der Seitenleiste. Die Installation oben gilt auch dafür.
+Im Terminal von OpenCode (OpenCode 2.6.6 oder neuer) zeigt Waypoints dieselben Nummern als Raster in der Seitenleiste. Die Installation oben gilt auch dafür.
 
-<img width="100%" alt="Eine Beispielsitzung im Terminal von OpenCode. In der Seitenleiste rechts, unter Context, das Raster von Waypoints: die Quadrate 1 bis 3, eine gepunktete Linie mit der Aufschrift heute, 4 und 5 (5 grün), eine durchgezogene Linie, wo der Kontext komprimiert wurde, dann 6 bis 10 (7 lila)" src="docs/screenshots/de/terminal.png">
+<img width="100%" alt="Eine Beispielsitzung im Terminal von OpenCode. In der Seitenleiste rechts, unter Context, das Raster von Waypoints: 1 bis 3 unter gestern und 4 bis 10 unter heute, die 5 grün und die 7 lila hinterlegt, nach der 5 ein dünner Strich, wo der Kontext komprimiert wurde" src="docs/screenshots/de/terminal.png">
 
-- **Klicke** auf ein Quadrat oder tippe `/wp 7`, um zu Nachricht 7 zu springen.
-- **Rechtsklick** auf ein Quadrat oder `/wp-mark 7` markiert es.
-- **★** zeigt nur die markierten Quadrate; **↩** bringt dich zurück.
+- **Klicke** auf eine Nummer oder tippe `/wp 7`, um zu Nachricht 7 zu springen.
+- **Rechtsklick** auf eine Nummer oder `/wp-mark 7` markiert sie.
+- **★** zeigt nur die markierten Nummern; **↩** bringt dich zurück.
 
 <details>
 <summary><strong>Das Terminal: Installation, Verwendung und Grenzen</strong></summary>
@@ -281,12 +281,12 @@ Jeder der Wege oben trägt Waypoints in `opencode.json` ein, und von dort laden 
 
 #### Verwendung
 
-Das Raster steht in der Seitenleiste unter **Context**, die älteste Nachricht zuerst, mit den Nummern, die OpenCode Desktop zeigt. Seine Kopfzeile lautet **Waypoints · 230**, sobald die vollständige Liste der Nachrichten der Sitzung bekannt ist. Ein markiertes Quadrat nimmt die Farbe seiner Markierung an. Eine gepunktete Linie mit dem Datum zeigt, wo ein neuer Tag beginnt, eine durchgezogene, wo der Kontext komprimiert wurde. Eine Nachricht, die nur Anhänge hat, ist grau; eine, die in der Warteschlange wartet, ist abgeblendet und hat keine Nummer. In einer langen Sitzung zeigt das Raster die erste und die neuesten Nachrichten, mit **[ … ]** anstelle der übrigen: Klicke darauf, um die verborgenen Nachrichten zu sehen. Sitzungen von Unteragenten haben kein Raster.
+Das Raster steht in der Seitenleiste unter **Context**, die älteste Nachricht zuerst, mit den Nummern, die OpenCode Desktop zeigt. Seine Kopfzeile lautet **Waypoints · 230**, sobald die vollständige Liste der Nachrichten der Sitzung bekannt ist. Eine markierte Nummer ist mit der Farbe ihrer Markierung hinterlegt. In einer Sitzung über mehrere Tage steht der Name jedes Tages über seinen Nummern. Ein dünner Strich zwischen zwei Nummern zeigt, wo der Kontext komprimiert wurde: Halte den Zeiger darüber, um zu sehen, ob das automatisch oder manuell geschah und wann. Eine Nachricht, die nur Anhänge hat, ist grau; eine, die in der Warteschlange wartet, ist ein grauer Punkt ohne Nummer. Passen nicht alle Nummern hinein, zeigt das Raster sie seitenweise, die erste und die letzte Nachricht immer mit: Klicke auf **‹** für die Nachrichten davor und auf **›** für die danach. Halte den Zeiger über einen Pfeil, um zu sehen, welche er zeigt. Sitzungen von Unteragenten haben kein Raster.
 
-- **Springen:** Klicke auf ein Quadrat oder tippe `/wp 7` in das Feld, in dem du schreibst.
-- **Markieren:** Klicke mit der rechten Maustaste auf ein Quadrat oder tippe `/wp-mark 7`. Ein Dialog zeigt die Uhrzeit und den Anfang der Nachricht, die fünf Farben und **Markierung entfernen**.
-- **★** in der Kopfzeile zeigt nur die markierten Quadrate; klicke erneut darauf, um alle zu sehen.
-- **↩** in der Kopfzeile führt zurück zu dem Quadrat, zu dem du davor gesprungen bist, oder nach deinem ersten Sprung zum Ende der Unterhaltung.
+- **Springen:** Klicke auf eine Nummer oder tippe `/wp 7` in das Feld, in dem du schreibst.
+- **Markieren:** Klicke mit der rechten Maustaste auf eine Nummer oder tippe `/wp-mark 7`. Ein Dialog zeigt die Uhrzeit und den Anfang der Nachricht, die fünf Farben und **Markierung entfernen**.
+- **★** in der Kopfzeile zeigt nur die markierten Nummern; klicke erneut darauf, um alle zu sehen.
+- **↩** in der Kopfzeile führt zurück zu der Nummer, zu der du davor gesprungen bist, oder nach deinem ersten Sprung zum Ende der Unterhaltung.
 - **Ctrl+P** listet die Befehle des Terminals auf: **Waypoints: zu Nachricht springen…** und **Waypoints: Nachricht markieren…** fragen nach der Nummer; **Waypoints: Zurückgehen**, **Waypoints: Raster ein- oder ausblenden** und **Waypoints: Diagnose** brauchen keine.
 
 Die Texte folgen der Spracheinstellung deines Systems (`LC_ALL`, `LC_MESSAGES` oder `LANG`). Die eigenen Wörter des Terminals, etwa **Jump to message**, sind auf Englisch.
@@ -294,14 +294,14 @@ Die Texte folgen der Spracheinstellung deines Systems (`LC_ALL`, `LC_MESSAGES` o
 #### Grenzen
 
 - Bei 120 Spalten oder weniger blendet das Terminal seine Seitenleiste aus, und mit ihr das Raster. Drücke **Ctrl+X**, dann **B**, um sie einzublenden. Das Terminal speichert diese Wahl in seiner `cli.json` und behält sie für alle Sitzungen bei, auch in einem breiteren Fenster: Mit denselben Tasten änderst du sie. `/wp 7` und `/wp-mark 7` funktionieren auch bei ausgeblendeter Seitenleiste.
-- Zu einer Nachricht, die nur Anhänge hat, kommst du nicht: Ein Klick auf ihr Quadrat öffnet stattdessen **Jump to message** im Terminal, mit einem kurzen Hinweis. Dasselbe tut Waypoints immer, wenn es nicht sicher sein kann, bei der richtigen Nachricht zu landen.
+- Zu einer Nachricht, die nur Anhänge hat, kommst du nicht: Ein Klick auf ihre Nummer öffnet stattdessen **Jump to message** im Terminal, mit einem kurzen Hinweis. Dasselbe tut Waypoints immer, wenn es nicht sicher sein kann, bei der richtigen Nachricht zu landen.
 - **↩** kennt nur die Sprünge mit Waypoints, nicht, wohin du von Hand gescrollt hast.
-- Markierungen aus dem Terminal werden auf dem Computer gespeichert, auf dem es läuft, getrennt von denen aus OpenCode Desktop: Ein Quadrat, das im einen markiert ist, ist es im anderen nicht.
+- Markierungen aus dem Terminal werden auf dem Computer gespeichert, auf dem es läuft, getrennt von denen aus OpenCode Desktop: Eine Nummer, die im einen markiert ist, ist es im anderen nicht.
 - Es gibt keine Vorschau, keine Namen für Markierungen, kein **Erneut verwenden**, keine Nummer oder Uhrzeit unter den Antworten und keine Hervorhebung der Nachricht, die du gerade liest.
 - Im Terminal braucht es OpenCode 2.6.6 oder neuer.
 - Steht Waypoints in `opencode.json`, lädt das Terminal es ebenfalls, auch dann, wenn erst ein Update den Terminal-Teil mitbringt, und fragt vorher nicht: Das Terminal hat keinen Zustimmungsdialog für Plugins. **Waypoints: Raster ein- oder ausblenden** blendet das Raster aus.
 
-Geprüft im Terminal von OpenCode 2.6.7 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, der erste Sprung in einem gerade geöffneten Terminal, in einer Sitzung mit Antworten in Markdown und einer Zusammenfassung der Komprimierung, die direkt nach einem Sprung geöffnete Befehlspalette (sie bleibt offen), ein in der Befehlspalette gewählter Sprung, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, die Linien für Komprimierung und Tag, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json` und aus einer lokalen Wegwerf-Registry für npm installiert, eine lokale Kopie (ZIP oder geklontes Repository) in jeder der beiden Dateien, die spanischen Texte und dass sich keine Sitzung ändert. Version 0.6.0 wurde außerdem über npm und über ihr GitHub-Tag installiert, wobei Raster, Sprünge per Klick und **Waypoints: Diagnose** geprüft wurden, bei npm auch `opencode plugin remove`. Klicks und Tastendrücke wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer und andere Designs als das Standarddesign.
+Geprüft im Terminal von OpenCode 2.7.0 unter Linux, ohne Bildschirm in einem Wegwerfprofil ausgeführt, mit Beispielsitzungen, die ein simuliertes Modell beantwortet hat: das Raster in Sitzungen mit 2, 30 und 230 Nachrichten, Klicks und `/wp` nahe Anfang, Mitte und Ende, der erste Sprung in einem gerade geöffneten Terminal, in einer Sitzung mit Antworten in Markdown und einer Zusammenfassung der Komprimierung, die direkt nach einem Sprung geöffnete Befehlspalette (sie bleibt offen), ein in der Befehlspalette gewählter Sprung, eine Nachricht mit nur einem Anhang, Markierungen per Rechtsklick und per `/wp-mark`, die einen Neustart überstehen, **★**, **↩**, der Strich für die Komprimierung und sein Text, die Namen der Tage, die Pfeile und ihr Text, ein schmales und ein niedriges Terminal, die Sitzung eines Unteragenten, Nachrichten in der Warteschlange, Waypoints in `opencode.json`, in `cli.json` und aus einer lokalen Wegwerf-Registry für npm installiert, eine lokale Kopie (ZIP oder geklontes Repository) in jeder der beiden Dateien, die spanischen Texte und dass sich keine Sitzung ändert. Version 0.6.0 wurde außerdem über npm und über ihr GitHub-Tag installiert, wobei Raster, Sprünge per Klick und **Waypoints: Diagnose** geprüft wurden, bei npm auch `opencode plugin remove`. Klicks und Tastendrücke wurden simuliert. Nicht geprüft: Windows, macOS, ein echtes Modell, ein Server auf einem anderen Computer und andere Designs als das Standarddesign.
 
 </details>
 

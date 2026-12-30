@@ -3,7 +3,7 @@ import type { MarkColor, Marks } from "../src/model/marks"
 import type { Item } from "../src/model/types"
 import { windowItems, type Entry, type Gap } from "../src/model/window"
 import { MARK_HEX } from "../src/view/colors"
-import { EDGE, INSIDE, strip, stripHeight, type StripActions, type StripModel } from "../src/view/strip"
+import { EDGE, HEADER, strip, stripLength, type StripActions, type StripModel } from "../src/view/strip"
 import { byKey, fakeTexts, fakeUi, node, NOW, walk, type FakeNode } from "./fixtures/ui"
 
 type Waypoint = Extract<Item, { kind: "waypoint" }>
@@ -24,7 +24,7 @@ const model = (entries: readonly Entry[], extra: Partial<StripModel> = {}): Stri
   severalDays: false,
   ...extra,
 })
-const draw = (m: StripModel, a = actions(), look?: typeof INSIDE) => node(strip(ui, x, m, a, look))
+const draw = (m: StripModel, a = actions(), look?: typeof HEADER) => node(strip(ui, x, m, a, look))
 const keys = (root: FakeNode, prefix: string) => walk(root).map((each) => each.props.key as string | undefined).filter((key): key is string => key?.startsWith(prefix) === true)
 const textOf = (root: FakeNode) => walk(root).filter((each) => each.type === "text").map((each) => each.content).join("")
 
@@ -218,9 +218,9 @@ test("the compaction line is as visible as the day line's dots", () => {
 test("stripHeight counts ↩, ★, squares, spaces and lines", () => {
   const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
   // ↩ 22 + 4 + (22 + 4+22 + 12 + 22 + 4+22) + 4 + ★ 22
-  expect(stripHeight(entries)).toBe(160)
-  expect(stripHeight([])).toBe(52)
-  expect(stripHeight([null, 7, { kind: "other" }])).toBe(52)
+  expect(stripLength(entries)).toBe(160)
+  expect(stripLength([])).toBe(52)
+  expect(stripLength([null, 7, { kind: "other" }])).toBe(52)
 })
 
 test("only arriving squares enter animated, and only then do rows animate their place", () => {
@@ -379,7 +379,7 @@ test("handlers given no event at all never throw", () => {
   expect(a.menu).toHaveBeenCalledWith("msg_2", 0, 0)
 })
 
-test("inside the conversation: 16 pt squares, cards and helps to the right", () => {
+test("in the session's header: a row, with cards and helps below", () => {
   const entries: Entry[] = [
     waypoint(1),
     gap({ days: 1, compactions: 1 }),
@@ -390,34 +390,79 @@ test("inside the conversation: 16 pt squares, cards and helps to the right", () 
     { kind: "pending", id: "inb_1", delivery: "queue", preview: "later" },
   ]
   const extra = { canGoBack: true, hasMarks: true, seeking: 10, preview: { id: "msg_1", reply: "Sample reply" } }
-  const root = draw(model(entries, extra), actions(), INSIDE)
-  for (const key of ["back:on", "sq:msg_1", "gap:head", "sq:msg_10", "sq:msg_11", "sq:inb_1", "star:on"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 16, h: 16 })
-  for (const key of ["day:msg_11", "cmp:cmp_1"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 16, h: 12 })
-  // The room ↩ and ★ keep when they are not there is as small.
-  for (const key of ["back:off", "star:off"]) expect(byKey(draw(model(waypoints(2)), actions(), INSIDE), key)!.props).toMatchObject({ w: 16, h: 16 })
+  const root = draw(model(entries, extra), actions(), HEADER)
+  expect(root.type).toBe("row")
+  expect(byKey(root, "list")!.props.direction).toBe("row")
+  expect(root.children.map((child) => child.props.key)).toEqual(["back:on", "list", "star:on"])
+  for (const key of ["sq:msg_1", "gap:head", "sq:msg_10", "sq:msg_11", "sq:inb_1"]) expect(byKey(root, key)!.props, key).toMatchObject({ w: 22, h: 22 })
   const sides = (each: FakeNode) => walk(each).flatMap((n) => [n.props.helpSide, n.props.side]).filter(Boolean)
-  expect(new Set(sides(root))).toEqual(new Set(["right"]))
-  expect(walk(root).filter((n) => n.type === "tooltip" && n.props.open === true)).toHaveLength(1)
+  expect(new Set(sides(root))).toEqual(new Set(["bottom"]))
   expect(new Set(sides(draw(model(entries, extra))))).toEqual(new Set(["left"]))
-  // Nothing a square draws is wider than the square.
-  for (const key of ["gap:head", "day:msg_11", "cmp:cmp_1"]) for (const each of walk(byKey(root, key)!)) expect(each.props.w ?? 0).toBeLessThanOrEqual(16)
-  expect(walk(byKey(root, "day:msg_11")!).find(isDotted)!.children).toHaveLength(8)
+  // The card hangs from the middle of the square's foot.
+  const anchor = byKey(root, "sq:msg_1")!.children.find((child) => child.children.some((each) => each.type === "tooltip"))!
+  expect(anchor.props).toMatchObject({ pin: { bottom: 0, left: 11 }, w: 0, h: 0 })
 })
 
-test("inside, longer numbers are written smaller so they stay in their square", () => {
-  const size = (number: number, look?: typeof INSIDE) => walk(byKey(draw(model([waypoint(number)]), actions(), look), `sq:msg_${number}`)!).find((n) => n.type === "text")!.props.size
-  expect([7, 99, 230, 1234].map((n) => size(n, INSIDE))).toEqual([10, 10, 7, 5])
-  expect([7, 99, 230, 1234].map((n) => size(n))).toEqual([10, 10, 10, 10])
+/** The points the list's entries take along the row. */
+const length = (root: FakeNode) => byKey(root, "list")!.children.reduce((sum, child) => sum + (child.props.w as number) + ((child.props.ml as number | undefined) ?? 0), 0)
+const DAY: Entry = { kind: "day", id: "msg_2", created: NOW }
+const COMPACTION: Entry = { kind: "compaction", id: "cmp_1", created: NOW, status: "completed", reason: "auto" }
+
+test("in the header the squares are ten points apart, with a line between two of them or without", () => {
+  const plain = draw(model([waypoint(1), waypoint(2), waypoint(3)]), actions(), HEADER)
+  const lined = draw(model([waypoint(1), DAY, waypoint(2), COMPACTION, waypoint(3)]), actions(), HEADER)
+  expect(length(plain)).toBe(3 * 22 + 2 * 10)
+  expect(length(lined)).toBe(length(plain))
+  for (const key of ["day:msg_2", "cmp:cmp_1"]) expect(byKey(lined, key)!.props, key).toMatchObject({ w: 10, h: 22, center: true })
 })
 
-test("stripHeight follows the size of the squares", () => {
-  const entries: Entry[] = [waypoint(1), waypoint(2), { kind: "day", id: "msg_3", created: NOW }, waypoint(3), gap()]
-  // ↩ 16 + 4 + (16 + 4+16 + 12 + 16 + 4+16) + 4 + ★ 16
-  expect(stripHeight(entries, INSIDE)).toBe(124)
+test("in the header a compaction is one short line and a new day two dots, with room at both sides", () => {
+  const root = draw(model([waypoint(1), DAY, waypoint(2), COMPACTION, waypoint(3)]), actions(), HEADER)
+  expect(byKey(root, "cmp:cmp_1")!.children[0]!.props).toMatchObject({ w: 2, h: 12, radius: 1 })
+  const day = byKey(root, "day:msg_2")!.children[0]!
+  expect(day.type).toBe("col")
+  expect(day.children.map((dot) => [dot.props.w, dot.props.h])).toEqual([[2, 2], [2, 2]])
+})
+
+test("in the header the messages are one piece, and ↩ and ★ stand outside it like the app's own icons", () => {
+  const entries = [waypoint(1), gap({ days: 1, compactions: 1 }), waypoint(10)]
+  const root = draw(model(entries, { canGoBack: true, hasMarks: true }), actions(), HEADER)
+  expect(byKey(root, "list")!.props).toMatchObject({ h: 28, fill: "surface-1", border: "border-base", radius: 8 })
+  for (const key of ["back:on", "star:on"]) {
+    expect(byKey(root, key)!.props, key).toMatchObject({ w: 24, h: 24, hover: "surface-hover" })
+    expect(byKey(root, key)!.props.border, key).toBeUndefined()
+    expect(byKey(root, key)!.props.fill, key).toBeUndefined()
+  }
+  // They keep their room when they are not there: the piece stays in the middle.
+  const bare = draw(model(entries), actions(), HEADER)
+  for (const key of ["back:off", "star:off"]) expect(byKey(bare, key)!.props, key).toMatchObject({ w: 24, h: 24 })
+  // The filter shows that it is on.
+  expect(byKey(draw(model(entries, { hasMarks: true, onlyMarked: true }), actions(), HEADER), "star:on")!.props.fill).toBe("surface-selected")
+  // Only a square that says something has a box of its own.
+  expect(byKey(root, "sq:msg_1")!.props.border).toBeUndefined()
+  // What a gap hides is in its text; it draws only its dots.
+  expect(byKey(root, "gap:head")!.children.filter((each) => each.props.pin && each.props.w !== 0)).toEqual([])
+  expect(byKey(root, "gap:head")!.props.label).toContain("1 compaction")
+})
+
+test("a number of three or four figures is smaller in the header, so it stays inside its square", () => {
+  const sizes = [7, 42, 230, 3000].map((n) => walk(byKey(draw(model([waypoint(n)]), actions(), HEADER), `sq:msg_${n}`)!).find((each) => each.type === "text")!.props.size)
+  expect(sizes).toEqual([11, 11, 10, 8])
+})
+
+test("stripLength is what the header's row takes from side to side", () => {
+  const entries: Entry[] = [waypoint(1), DAY, waypoint(2), COMPACTION, waypoint(3)]
+  // ↩ and ★ with their space, the piece's own room at both ends, three squares and two spaces.
+  expect(stripLength(entries, HEADER)).toBe(2 * (24 + 6) + 2 * 5 + 3 * 22 + 2 * 10)
+})
+
+test("in the header the left and right arrows move too", () => {
+  const list = byKey(draw(model(waypoints(3)), actions(), HEADER), "list")!
+  expect(list.props.keys).toEqual(["ArrowUp", "ArrowDown", "Home", "End", "Enter", "ArrowLeft", "ArrowRight"])
 })
 
 test("every square keeps its card's place drawn closed, so the app forgets a card it dismissed", () => {
-  for (const look of [EDGE, INSIDE]) {
+  for (const look of [EDGE, HEADER]) {
     const root = node(strip(ui, x, model(waypoints(3), { preview: { id: "msg_2", reply: undefined } }), actions(), look))
     const tips = [1, 2, 3].map((n) => walk(byKey(root, `sq:msg_${n}`)!).filter((each) => each.type === "tooltip"))
     expect(tips.map((each) => each.map((tip) => tip.props.open))).toEqual([[false], [true], [false]])

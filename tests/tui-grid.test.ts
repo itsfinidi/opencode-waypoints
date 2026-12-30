@@ -4,7 +4,7 @@ import { buildModel } from "../src/model/build"
 import type { Marks } from "../src/model/marks"
 import type { CompactionInput, Model, PendingInput, UserInput } from "../src/model/types"
 import { MIN_SLOTS } from "../src/model/window"
-import { cellWidth, focusOf, FALLBACK_COLOR, gridLayout, gridRows, gridSize, rule, themeColor, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
+import { cellWidth, cut, focusOf, FALLBACK_COLOR, gridLayout, gridRows, gridSize, itemAt, placeTip, themeColor, watchBox, type GridCell, type GridLine } from "../src/tui/grid"
 
 const id = (n: number) => `msg_${String(n).padStart(4, "0")}`
 /** Noon of a local day of December 2026: a day line falls where `day` changes. */
@@ -22,13 +22,13 @@ function model(list: readonly UserInput[], compactions: readonly CompactionInput
 const NO_MARKS: Marks = { version: 1, marks: {} }
 const never = () => false
 
-/** One text per line: the labels of a row joined, or a line's kind. */
-const show = (lines: readonly GridLine[]) => lines.map((line) => (line.kind === "cells" ? line.cells.map((cell) => cell.label).join("") : `-${line.kind}-`))
+/** One text per line: a row as it is drawn, each cell with the column after it, or a line's kind. */
+const show = (lines: readonly GridLine[]) => lines.map((line) => (line.kind === "cells" ? line.cells.map((cell) => cell.label + (cell.after ? "│" : " ")).join("") : `-${line.kind}-`))
 const cells = (lines: readonly GridLine[]) => lines.flatMap((line) => (line.kind === "cells" ? line.cells : []))
 const waypoint = (cell: GridCell | undefined) => (cell?.kind === "waypoint" ? cell : undefined)
 
 describe("cellWidth", () => {
-  test("two digits at least, the brackets around them", () => {
+  test("two digits at least, with a column at each side", () => {
     expect(cellWidth(5)).toBe(4)
     expect(cellWidth(99)).toBe(4)
     expect(cellWidth(230)).toBe(5)
@@ -37,86 +37,134 @@ describe("cellWidth", () => {
 })
 
 describe("gridLayout", () => {
-  test("160×45 sidebar fits 230 squares at 7 per row", () => {
-    // Measured in notas.local/evidencia/2026-12-21-spike-tui/02-long-grid-full.txt (160×45): the sidebar's
-    // content starts at column 120, and seven 5-column cells `[  1]` wrapped before an eighth, so the slot is
-    // narrower than 40; 38 is the 42-column sidebar less its padding (36b-narrow-sidebar-toggled.txt agrees:
-    // content from column 60 of 100). The slot runs from the header (row 8) to row 42, above the sidebar's footer.
-    const layout = gridLayout(38, 35, 230)
-    expect(layout.perRow).toBe(7)
-    expect(layout.slots).toBe(231)
-    expect(layout.slots).toBeGreaterThanOrEqual(230)
+  test("every cell has one column after it: seven to a row, six from message 100 on", () => {
+    // The sidebar's content is 37 columns wide (OpenCode 2.6.6 at 160×45), 35 rows from the header to its footer.
+    expect(gridLayout(37, 35, 99)).toEqual({ perRow: 7, slots: 7 * 33, rows: 33 })
+    expect(gridLayout(37, 35, 230)).toEqual({ perRow: 6, slots: 6 * 33, rows: 33 })
+    expect(gridLayout(37, 35, 1000)).toEqual({ perRow: 5, slots: 5 * 33, rows: 33 })
   })
 
   test("4-digit numbers widen every cell", () => {
-    expect(gridLayout(38, 35, 999).perRow).toBe(7)
-    const layout = gridLayout(38, 35, 1000)
-    expect(layout.perRow).toBe(6)
-    expect(layout.slots).toBe(6 * 33)
-    // Every label is as wide as the widest number, so no cell is cut.
-    const lines = gridRows(model(users(1000)), NO_MARKS, false, 999, layout, never)
+    const lines = gridRows(model(users(1000)), NO_MARKS, false, 999, gridLayout(37, 35, 1000), never)
     for (const cell of cells(lines)) expect(cell.label).toHaveLength(6)
-    for (const line of lines) if (line.kind === "cells") expect(line.cells.length * 6).toBeLessThanOrEqual(38)
-    expect(show(lines).at(-1)).toMatch(/\[1000\]$/)
-    expect(cells(lines)[0]!.label).toBe("[   1]")
+    for (const line of show(lines)) expect(line.length).toBeLessThanOrEqual(37)
+    expect(show(lines).at(-1)).toMatch(/ 1000 {2}$/)
+    expect(cells(lines)[0]!.label).toBe("    1 ")
   })
 
   test("tiny sidebar still gives MIN_SLOTS", () => {
-    expect(gridLayout(3, 2, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
-    expect(gridLayout(0, 0, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
-    expect(gridLayout(Number.NaN, Number.NaN, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
-    expect(gridLayout(-5, -5, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS })
+    for (const [width, height] of [[3, 2], [0, 0], [Number.NaN, Number.NaN], [-5, -5]] as const) expect(gridLayout(width, height, 230)).toEqual({ perRow: 1, slots: MIN_SLOTS, rows: 0 })
   })
 })
 
 describe("gridRows", () => {
   const roomy = { perRow: 7, slots: 100 }
+  const split = (list: readonly UserInput[], before: number, over: Partial<CompactionInput> = {}): CompactionInput => ({ id: "msg_c", created: list[before - 1]!.created - 1, status: "completed", reason: "auto", ...over })
 
-  test("fills rows of perRow", () => {
-    expect(show(gridRows(model(users(9)), NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never))).toEqual(["[ 1][ 2][ 3][ 4]", "[ 5][ 6][ 7][ 8]", "[ 9]"])
+  test("fills rows of perRow, every number under the one above", () => {
+    expect(show(gridRows(model(users(9)), NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never))).toEqual(["  1    2    3    4  ", "  5    6    7    8  ", "  9  "])
   })
 
-  test("a day line breaks the row", () => {
+  test("a session of one day has no day in its grid", () => {
+    expect(gridRows(model(users(6)), NO_MARKS, false, 0, roomy, never).map((line) => line.kind)).toEqual(["cells"])
+  })
+
+  test("with several days each has its name over its messages, the first too", () => {
     const m = model(users(6, (n) => (n <= 2 ? 20 : 21)))
     const lines = gridRows(m, NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never)
-    expect(show(lines)).toEqual(["[ 1][ 2]", "-day-", "[ 3][ 4][ 5][ 6]"])
-    expect(lines[1]).toEqual({ kind: "day", created: at(21, 2) })
+    expect(show(lines)).toEqual(["-day-", "  1    2  ", "-day-", "  3    4    5    6  "])
+    expect(lines[0]).toEqual({ kind: "day", created: at(20, 0) })
+    expect(lines[2]).toEqual({ kind: "day", created: at(21, 2) })
   })
 
-  test("a compaction line breaks the row", () => {
-    const list = users(5)
-    const m = model(list, [{ id: "msg_c", created: list[3]!.created - 1, status: "completed", reason: "auto" }])
-    const lines = gridRows(m, NO_MARKS, false, 0, { perRow: 7, slots: 100 }, never)
-    expect(show(lines)).toEqual(["[ 1][ 2][ 3]", "-compaction-", "[ 4][ 5]"])
-    expect(lines[1]).toEqual({ kind: "compaction", status: "completed", reason: "auto", created: list[3]!.created - 1 })
+  test("after a gap the messages are never under the name of another day", () => {
+    // 1 is on the 20th; the change of day is among the messages the gap hides.
+    const m = model(users(60, (n) => (n <= 10 ? 20 : 21)))
+    const lines = gridRows(m, NO_MARKS, false, 59, { perRow: 7, slots: 7 }, never)
+    expect(show(lines)).toEqual(["-day-", "  1    ‹  ", "-day-", " 56   57   58   59   60  "])
+    expect(lines[2]).toEqual({ kind: "day", created: at(21, 55) })
   })
 
-  test("a line at a row's end leaves no empty row", () => {
+  test("a day that starts at a row's end leaves no empty row", () => {
     const m = model(users(8, (n) => (n <= 4 ? 20 : 21)))
-    expect(show(gridRows(m, NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never))).toEqual(["[ 1][ 2][ 3][ 4]", "-day-", "[ 5][ 6][ 7][ 8]"])
+    expect(show(gridRows(m, NO_MARKS, false, 0, { perRow: 4, slots: 100 }, never))).toEqual(["-day-", "  1    2    3    4  ", "-day-", "  5    6    7    8  "])
+  })
+
+  test("a compaction goes in the column between its two messages and moves none", () => {
+    const list = users(5)
+    const lines = gridRows(model(list, [split(list, 4)]), NO_MARKS, false, 0, roomy, never)
+    expect(show(lines)).toEqual(["  1    2    3 │  4    5  "])
+    expect(cells(lines)[2]!.after).toEqual({ id: "msg_c", status: "completed", reason: "auto", created: list[3]!.created - 1 })
+    expect(itemAt(lines, "msg_c")).toEqual({ item: cells(lines)[2]!.after, line: 0, column: 2 * 5 + 4 })
+    expect(itemAt(lines, "msg_other")).toBeUndefined()
+    expect(itemAt(lines, undefined)).toBeUndefined()
+  })
+
+  test("a compaction at a row's end, before a new day or after the last message stays with the message before it", () => {
+    const list = users(5)
+    expect(show(gridRows(model(list, [split(list, 4)]), NO_MARKS, false, 0, { perRow: 3, slots: 100 }, never))).toEqual(["  1    2    3 │", "  4    5  "])
+    const days = users(4, (n) => (n <= 2 ? 20 : 21))
+    expect(show(gridRows(model(days, [split(days, 3)]), NO_MARKS, false, 0, roomy, never))).toEqual(["-day-", "  1    2 │", "-day-", "  3    4  "])
+    const running: CompactionInput = { id: "msg_c", created: list[4]!.created + 1, status: "running", reason: "manual" }
+    const last = gridRows(model(list, [running]), NO_MARKS, false, 0, roomy, never)
+    expect(show(last)).toEqual(["  1    2    3    4    5 │"])
+    expect(cells(last).at(-1)!.after?.status).toBe("running")
+  })
+
+  test("the days take rows of their own: fewer messages, so the grid stays in its height", () => {
+    // Ten days of six messages.
+    const m = model(users(60, (n) => 1 + Math.floor((n - 1) / 6)))
+    const layout = { perRow: 6, slots: 60, rows: 10 }
+    const lines = gridRows(m, NO_MARKS, false, 59, layout, never)
+    expect(lines.length).toBeLessThanOrEqual(10)
+    expect(show(lines).join("")).toContain(" 60 ")
+    expect(cells(lines).some((cell) => cell.kind === "gap")).toBe(true)
+    // Not even the fewest fit: they are drawn all the same.
+    expect(cells(gridRows(m, NO_MARKS, false, 59, { ...layout, rows: 1 }, never))).toHaveLength(MIN_SLOTS)
   })
 
   test("pending squares have no number", () => {
     const m = model(users(3), [], [{ id: "msg_p", delivery: "queue", text: "later" }])
     const lines = gridRows(m, NO_MARKS, false, 0, roomy, never)
-    expect(show(lines)).toEqual(["[ 1][ 2][ 3][ ·]"])
+    expect(show(lines)).toEqual(["  1    2    3    ·  "])
     const pending = cells(lines).at(-1)!
-    expect(pending).toEqual({ kind: "pending", id: "msg_p", label: "[ ·]" })
+    expect(pending).toEqual({ kind: "pending", id: "msg_p", label: "  · " })
     expect("number" in pending).toBe(false)
     // Three-digit cells: the dot keeps the width.
     const wide = gridRows(model(users(150), [], [{ id: "msg_p", delivery: "steer", text: "now" }]), NO_MARKS, false, 149, { perRow: 7, slots: 9 }, never)
-    expect(cells(wide).at(-1)).toEqual({ kind: "pending", id: "msg_p", label: "[ · ]" })
+    expect(cells(wide).at(-1)).toEqual({ kind: "pending", id: "msg_p", label: "  ·  " })
   })
 
   test("gap cell keeps the cell width", () => {
     const lines = gridRows(model(users(230)), NO_MARKS, false, 229, { perRow: 7, slots: 14 }, never)
-    expect(show(lines)).toEqual(["[  1][ … ][219][220][221][222][223]", "[224][225][226][227][228][229][230]"])
+    expect(show(lines)).toEqual(["   1    ‹    219   220   221   222   223  ", " 224   225   226   227   228   229   230  "])
     const gap = cells(lines)[1]!
-    expect(gap).toEqual({ kind: "gap", from: 2, to: 218, target: expect.any(Number), label: "[ … ]" })
+    expect(gap).toEqual({ kind: "gap", id: "head", from: 2, to: 218, target: expect.any(Number), hides: expect.objectContaining({ marked: 0, compactions: 0 }), label: "  ‹  " })
     for (const cell of cells(lines)) expect(cell.label).toHaveLength(cellWidth(230))
     // Two-digit and four-digit cells.
-    expect(cells(gridRows(model(users(50)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("[ …]")
-    expect(cells(gridRows(model(users(1200)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("[  … ]")
+    expect(cells(gridRows(model(users(50)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("  › ")
+    expect(cells(gridRows(model(users(1200)), NO_MARKS, false, 0, { perRow: 7, slots: 9 }, never)).find((cell) => cell.kind === "gap")!.label).toBe("   ›  ")
+  })
+
+  test("the arrows go page by page, back and forth, and say what they hide", () => {
+    const list = users(230)
+    const m = model(list, [split(list, 4)])
+    const layout = { perRow: 7, slots: 63 }
+    const page = (focus: number) => gridRows(m, { version: 1, marks: { [id(3)]: "red", [id(100)]: "blue" } }, false, focus, layout, never)
+    const gap = (lines: readonly GridLine[], side: string) => cells(lines).find((cell) => cell.kind === "gap" && cell.id === side) as Extract<GridCell, { kind: "gap" }> | undefined
+    const numbers = (lines: readonly GridLine[]) => cells(lines).flatMap((cell) => (cell.kind === "waypoint" ? [cell.number] : [])).slice(1, -1)
+    const latest = page(229)
+    expect(gap(latest, "tail")).toBeUndefined()
+    const back = gap(latest, "head")!
+    expect(back.label.trim()).toBe("‹")
+    expect(back.hides).toMatchObject({ marked: 2, compactions: 1 })
+    expect(itemAt(latest, "head")).toEqual({ item: back, line: 0, column: 6 })
+    // The page before ends where this one starts, and its › comes back to it.
+    const before = page(back.target)
+    expect(numbers(before).at(-1)).toBe(back.to)
+    const forth = gap(before, "tail")!
+    expect(forth.label.trim()).toBe("›")
+    expect(numbers(page(forth.target))[0]).toBe(forth.from)
   })
 
   test("gap target moves the window", () => {
@@ -126,15 +174,15 @@ describe("gridRows", () => {
     expect(gap?.kind).toBe("gap")
     if (gap?.kind !== "gap") return
     const moved = show(gridRows(m, NO_MARKS, false, gap.target, layout, never))
-    expect(moved.join("")).toContain("[213]")
-    expect(moved.join("")).not.toContain("[219]")
+    expect(moved.join("")).toContain(" 213 ")
+    expect(moved.join("")).not.toContain(" 219 ")
   })
 
   test("only marked keeps their numbers", () => {
     const m = model(users(120))
     const marks: Marks = { version: 1, marks: { [id(7)]: "red", [id(42)]: "blue", [id(118)]: "green" } }
     const lines = gridRows(m, marks, true, 0, roomy, never)
-    expect(show(lines)).toEqual(["[  7][ 42][118]"])
+    expect(show(lines)).toEqual(["   7    42   118  "])
     expect(cells(lines).map((cell) => waypoint(cell)?.color)).toEqual(["red", "blue", "green"])
     expect(cells(lines).map((cell) => waypoint(cell)?.number)).toEqual([7, 42, 118])
   })
@@ -149,7 +197,7 @@ describe("gridRows", () => {
     const empty = (key: string) => m.waypoints.get(key)?.preview === ""
     const lines = gridRows(m, NO_MARKS, false, 0, roomy, empty)
     expect(cells(lines).map((cell) => waypoint(cell)?.dim)).toEqual([false, true, false, false])
-    expect(waypoint(cells(lines)[1])).toEqual({ kind: "waypoint", id: id(2), number: 2, label: "[ 2]", dim: true })
+    expect(waypoint(cells(lines)[1])).toEqual({ kind: "waypoint", id: id(2), number: 2, label: "  2 ", dim: true })
   })
 
   test("an empty session has no lines", () => {
@@ -174,39 +222,42 @@ describe("focusOf", () => {
   })
 })
 
-describe("rule", () => {
-  test("a label between runs of the fill, as wide as the slot", () => {
-    expect(rule("Today", 20, "╌")).toBe("╌╌ Today ╌╌╌╌╌╌╌╌╌╌╌")
-    expect(rule("Today", 20, "╌")).toHaveLength(20)
-    expect(rule("", 6, "─")).toBe("──────")
+describe("placeTip", () => {
+  const under = { line: 0, column: 6 }
+  test("goes on the row under what it is about, from its column, and over it at the last row", () => {
+    // Row 0 is the header, and line n is on row n + 1.
+    expect(placeTip("Today", under, 33, 37)).toEqual({ text: " Today ", top: 2, left: 6 })
+    expect(placeTip("Today", { line: 32, column: 6 }, 33, 37)).toEqual({ text: " Today ", top: 32, left: 6 })
+    expect(placeTip("Today", under, 1, 37)).toEqual({ text: " Today ", top: 0, left: 6 })
   })
-  test("a label wider than the slot is cut, never wrapped", () => {
-    expect(rule("Context compacted automatically", 12, "─")).toBe("── Context …")
-    // Seen in the terminal at 160×45 (a 37-column slot): the cut label lost its "…" and read "6:35".
-    // Then it read "· 6:3 …", a time cut through: a cut ends at the last whole word that fits.
-    expect(rule("Context compacted manually · 6:35 PM", 37, "─")).toBe("── Context compacted manually …──────")
-    expect(rule("Context compacted manually · 8:41 PM", 36, "─")).toBe("── Context compacted manually …─────")
-    expect(rule("Context compacted manually · 8:41 PM", 38, "─")).toBe("── Context compacted manually · 8:41 …")
-    expect(rule("Today · 8:41 PM", 13, "╌")).toBe("╌╌ Today …╌╌╌")
-    // A first word too long for the slot is cut between characters.
-    expect(rule("abcdefghij", 8, "─")).toBe("── abc …")
-    expect(rule("Compaction done", 10, "─")).toBe("── Compa …")
-    expect(rule("Today", 0, "╌")).toBe("")
-    expect(rule("Today", Number.NaN, "╌")).toBe("")
+  test("never leaves the grid's width: it moves left, then loses its margins, then its last words", () => {
+    expect(placeTip("Show messages 2 to 34", { line: 0, column: 30 }, 33, 37)).toEqual({ text: " Show messages 2 to 34 ", top: 2, left: 14 })
+    const whole = "Context compacted manually · 10:32 AM"
+    expect(placeTip(whole, under, 33, 37)).toEqual({ text: whole, top: 2, left: 0 })
+    expect(placeTip(whole, under, 33, 36)).toEqual({ text: "Context compacted manually · 10:32 …", top: 2, left: 0 })
   })
-  test("a Chinese, Japanese or Korean label is measured in the terminal's columns: two for each of its characters", () => {
-    // Seen in the terminal (2.6.6) at 160×45, a 37-column slot: counted as one column each, "今日"
-    // and "コンテキストを手動で圧縮 · 7:33" ran past the slot and the terminal cut them in the middle with "...".
-    expect(rule("今日", 37, "╌")).toBe(`╌╌ 今日 ${"╌".repeat(29)}`)
-    expect(rule("コンテキストを手動で圧縮 · 7:33", 37, "─")).toBe("── コンテキストを手動で圧縮 · 7:33 ──")
-    expect(rule("컨텍스트 수동 압축됨 · 오후 7:34", 37, "─")).toBe("── 컨텍스트 수동 압축됨 · 오후 7:34 ─")
-    // With no space in what fits, cut between characters, never through one; the fill makes up the
-    // column a wide one would not fit.
-    expect(rule("コンテキストを手動で圧縮 · 7:33", 20, "─")).toBe("── コンテキストを …─")
-    // With one, at the last space, as in English.
-    expect(rule("コンテキストを手動で圧縮 · 7:33", 33, "─")).toBe("── コンテキストを手動で圧縮 …────")
-    expect(rule("컨텍스트 수동 압축됨 · 오후 7:34", 21, "─")).toBe("── 컨텍스트 수동 …───")
-    expect(rule("上下文已手动压缩", 6, "─")).toBe("── …──")
+})
+
+describe("cut", () => {
+  test("a text that fits is left as it is", () => {
+    expect(cut("Today", 5)).toBe("Today")
+    expect(cut("", 5)).toBe("")
+  })
+  test("one that does not ends at its last whole word, never through a time", () => {
+    // Seen in the terminal at 160×45 (a 37-column slot): cut anywhere, it read "6:35" without its PM.
+    expect(cut("Context compacted automatically · 6:35 PM", 37)).toBe("Context compacted automatically …")
+    expect(cut("Context compacted manually · 6:35 PM", 35)).toBe("Context compacted manually · 6:35 …")
+    expect(cut("Context compacted automatically", 9)).toBe("Context …")
+    // A first word too long is cut between characters.
+    expect(cut("abcdefghij", 5)).toBe("abc …")
+    expect(cut("abc", 1)).toBe("…")
+    expect(cut("Today", 0)).toBe("")
+    expect(cut("Today", Number.NaN)).toBe("")
+  })
+  test("Chinese, Japanese or Korean takes two columns for each of its characters", () => {
+    expect(cut("コンテキストを手動で圧縮 · 7:33", 31)).toBe("コンテキストを手動で圧縮 · 7:33")
+    expect(cut("コンテキストを手動で圧縮 · 7:33", 17)).toBe("コンテキストを …")
+    expect(cut("컨텍스트 수동 압축됨 · 오후 7:34", 18)).toBe("컨텍스트 수동 …")
   })
 })
 
@@ -216,7 +267,6 @@ describe("gridSize", () => {
     // exactly with gridLayout's spare row; at 160×24, 14.
     expect(gridSize(45, { width: 37, top: 8 })).toEqual({ width: 37, rows: 35 })
     expect(gridSize(24, { width: 37, top: 8 })).toEqual({ width: 37, rows: 14 })
-    expect(gridLayout(38, gridSize(45, { width: 38, top: 8 }).rows, 230).slots).toBeGreaterThanOrEqual(230)
   })
 
   test("content growing above the grid takes its rows", () => {
