@@ -868,10 +868,15 @@ export const STEPS = [
       try {
         await open(c, c.sessions.long)
         for (const panel of [false, true]) {
-          if (panel) await c.app.ins.action("side-toggle", "click")
+          // The app restores the panel as it last saved it, which a step just before may have left open.
+          const isOpen = (all) => all.some((each) => each.key === "side-panel" && each.opacity > 0.5 && each.rect[2] > 100)
+          await sleep(1000)
+          if (isOpen(await elements(c)) !== panel) await c.app.ins.action("side-toggle", "click")
+          // Wide enough to leave the header short of room: there the strip once grew and shrank for ever.
+          if (panel) await c.helper.order("resizeSide", { width: 686 })
           await sleep(1500)
           const all = await elements(c)
-          const open = all.some((each) => each.key === "side-panel" && each.opacity > 0.5 && each.rect[2] > 100)
+          const open = isOpen(all)
           expect(open === panel, `the side panel is ${open ? "open" : "closed"}`)
           const conversation = all.find((each) => each.key === `scroll-${c.sessions.long}`)?.rect
           expect(conversation?.[0] > 150, `no tabs on the left: the conversation starts at ${conversation?.[0]}`)
