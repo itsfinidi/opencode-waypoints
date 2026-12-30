@@ -154,6 +154,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let hangs = false
   /** It has them: they take part of the window, and the app does not tell how much. */
   let tabs = false
+  /** For the header `key` tells apart: a whole strip was drawn there, and one did not fit. */
+  let fit = { key: "", whole: false, short: false }
   /** The window's width as `window.right` last had it, in points. */
   let wide = 0
   /** Where the strip was drawn last. */
@@ -439,12 +441,27 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     )
   /** The longest the strip gets in the header with `slots` squares and gaps. */
   const longest = (slots: number) => 2 * (HEADER.end + HEADER.apart + (HEADER.piece ?? 0)) + slots * (HEADER.square + HEADER.space) - HEADER.space
+  /** What the side panel takes of the window, as text; empty when it is closed or the app does not say. */
+  const panelWidth = () => guard("rail.panel", () => (layout?.RegionOpen() ? String(layout.SideWidth()) : ""), "")
+  /**
+   * Whether the strip goes short in the header `key` tells apart. The app says `compact` for what it drew
+   * last: once the strip is short, the title fits and it no longer does. Growing back then would start all
+   * over, for ever, so a whole strip that did not fit stays short until the header changes. What the app says
+   * before a whole one was drawn there is about the header before.
+   */
+  function short(compact: boolean, key: string): boolean {
+    if (fit.key !== key) fit = { key, whole: false, short: false }
+    if (!compact) fit.whole = true
+    else if (fit.whole) fit.short = true
+    return compact || fit.short
+  }
   /**
    * How the strip goes in the header. In the middle, `room` is what it keeps free there, so the title ends
    * before it; `compact` says the title needs that room, and then the strip goes beside the controls.
    */
-  function arrange(compact: boolean): { at: "header" | "center"; slots: number; room: number; middle: number } {
+  function arrange(said: boolean, sessionId: unknown): { at: "header" | "center"; slots: number; room: number; middle: number } {
     const header = measure()
+    const compact = short(said, `${String(sessionId)}:${wide}:${tabs}:${header ? `${header.width}:${header.tail}` : panelWidth()}`)
     const beside = { at: "header" as const, slots: compact ? MIN_SLOTS : MAX_SLOTS, room: 0, middle: 0 }
     if (!header) return beside
     const middle = header.width / 2 - header.tail
@@ -581,7 +598,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
             () => {
               if (place() !== "header") return null
               redraw.Version()
-              const { at, slots, room } = arrange(props?.compact === true)
+              const { at, slots, room } = arrange(props?.compact === true, props?.sessionId)
               if (at === "header") return render("header", view, props?.sessionId, slots)
               return ready(props?.sessionId) ? ui.box({ key: "room", w: room, h: PIECE }) : null
             },
@@ -623,7 +640,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
             () => {
               if (place() !== "header") return null
               redraw.Version()
-              const { at, slots, middle } = arrange(props?.compact === true)
+              const { at, slots, middle } = arrange(props?.compact === true, props?.sessionId)
               return at === "center" ? render("center", view, props?.sessionId, slots, middle) : null
             },
             null,

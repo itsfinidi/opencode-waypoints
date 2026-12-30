@@ -796,3 +796,40 @@ test("a gap's text opens under the pointer, goes when the gap is pressed and com
   byKey(draw(fake)!, "strip")!.props.onHover({ kind: "hover", entered: false })
   expect(open()).toBe(false)
 })
+
+/** Draws again and again as the app does: `compact` is about what it drew last, when more than `fits` squares were too many. */
+const settle = (draw: (compact: boolean) => FakeNode | null, fits: number, compact = false) =>
+  Array.from({ length: 8 }, () => {
+    const slots = shownKeys(draw(compact)).length
+    compact = slots > fits
+    return slots
+  })
+
+test("a strip that got shorter to fit does not grow back until the header changes", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const at = (width: number) => (compact: boolean) => {
+    const { room, center } = middle(fake, width, compact)
+    return center ?? room
+  }
+  expect(new Set(settle(at(1000), 8).slice(1)).size).toBe(1)
+  // With room again: what the app still says about the last header is not held against the new one.
+  expect(settle(at(1400), 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
+  // The side panel takes the room, and gives it back.
+  fake.panel(700)
+  expect(new Set(settle(at(1400), 8).slice(1)).size).toBe(1)
+  fake.panel(undefined)
+  expect(settle(at(1400), 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
+})
+
+test("nor does it with the tabs down the left side, where the header's width is not known", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  fake.render("tabs", {})
+  const header = (compact: boolean) => middle(fake, 1400, compact).room
+  expect(settle(header, 8)).toEqual([9, 5, 5, 5, 5, 5, 5, 5])
+  fake.panel(700)
+  expect(settle(header, 8, true)).toEqual([5, 9, 5, 5, 5, 5, 5, 5])
+  fake.panel(undefined)
+  expect(settle(header, 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
+})

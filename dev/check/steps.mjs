@@ -85,6 +85,16 @@ async function checkPreview(c, before, entry, question, reply) {
 }
 /** Where the strip goes in a wide window. A narrow one has no session header: there it is at the edge. */
 const home = () => "header"
+/** For two seconds the strip keeps its place and its size: a short one that fits must not grow back and shrink again. */
+async function checkSteady(c) {
+  const seen = []
+  for (let n = 0; n < 16; n++) {
+    const at = readStrip(await elements(c)).column?.map(Math.round).join(",") ?? "nowhere"
+    if (seen.at(-1) !== at) seen.push(at)
+    await sleep(120)
+  }
+  expect(seen.length === 1, `the strip does not stay still: ${seen.slice(0, 6).join(" → ")}`)
+}
 /** Drawn once, where it should be, with every square and number whole and nothing of the app's text under it. */
 function checkPlace(all, place) {
   const s = readStrip(all)
@@ -664,6 +674,7 @@ export const STEPS = [
       let all = await elements(c)
       const panel = all.find((each) => each.key === "side-panel")
       const s = checkPlace(all, home(c))
+      await checkSteady(c)
       const conversation = all.find((each) => each.key === `scroll-${sid}`) ?? all.find((each) => (each.key ?? "").startsWith(`timeline-stage-${sid}`))
       expect(panel && panel.opacity > 0.5, `side panel not open (${panel?.rect}, opacity ${panel?.opacity})`)
       // At the window's edge it has a column of its own; in the conversation it stands beside its text.
@@ -705,6 +716,7 @@ export const STEPS = [
         }, 6000)
         expect(small, `still ${wide.entries.length} places with the side panel open`)
         await sleep(1000)
+        await checkSteady(c)
         const s = checkPlace(await elements(c), home(c))
         await shot(c, "l1-long-title")
         expect(s.squares.some((entry) => entry.selected), `the message being read is not there: ${describeStrip(s)}`)
@@ -713,6 +725,34 @@ export const STEPS = [
         await c.app.ins.action("side-toggle", "click")
         await sleep(1000)
       }
+    },
+  },
+  {
+    id: "L1b",
+    title: "the header at every width: the strip stays still and over nothing",
+    run: async (c) => {
+      await open(c, c.sessions.long)
+      await c.app.ins.action("side-toggle", "click")
+      const seen = []
+      let panel
+      try {
+        await sleep(1500)
+        panel = (await elements(c)).find((each) => each.key === "side-panel")?.rect[2]
+        for (let conversation = 560; conversation <= 900; conversation += 20) {
+          await c.helper.order("resizeSide", { width: 1400 - conversation - 8 })
+          await sleep(900)
+          await checkSteady(c).catch((error) => {
+            throw new Error(`${conversation} points: ${error.message}`)
+          })
+          const s = checkPlace(await elements(c), home(c))
+          seen.push(`${conversation}: ${s.squares.length}`)
+        }
+      } finally {
+        if (panel) await c.helper.order("resizeSide", { width: panel })
+        await c.app.ins.action("side-toggle", "click")
+        await sleep(1000)
+      }
+      return pass(`squares at each width — ${seen.join(", ")}`)
     },
   },
   {
@@ -836,6 +876,7 @@ export const STEPS = [
           const conversation = all.find((each) => each.key === `scroll-${c.sessions.long}`)?.rect
           expect(conversation?.[0] > 150, `no tabs on the left: the conversation starts at ${conversation?.[0]}`)
           const s = checkPlace(all, home(c))
+          await checkSteady(c)
           await shot(c, `l5-tabs${panel ? "-panel" : ""}`)
           seen.push(`${panel ? "with" : "without"} the panel at x ${Math.round(s.column[0])}`)
           if (panel) await c.app.ins.action("side-toggle", "click")

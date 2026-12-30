@@ -1642,6 +1642,7 @@ function addRail(ctx, deps) {
   let heads = false;
   let hangs = false;
   let tabs = false;
+  let fit = { key: "", whole: false, short: false };
   let wide = 0;
   let last;
   let moves = 0;
@@ -1876,8 +1877,16 @@ function addRail(ctx, deps) {
     void 0
   );
   const longest = (slots) => 2 * (HEADER.end + HEADER.apart + (HEADER.piece ?? 0)) + slots * (HEADER.square + HEADER.space) - HEADER.space;
-  function arrange(compact) {
+  const panelWidth = () => guard("rail.panel", () => layout?.RegionOpen() ? String(layout.SideWidth()) : "", "");
+  function short(compact, key2) {
+    if (fit.key !== key2) fit = { key: key2, whole: false, short: false };
+    if (!compact) fit.whole = true;
+    else if (fit.whole) fit.short = true;
+    return compact || fit.short;
+  }
+  function arrange(said, sessionId) {
     const header = measure();
+    const compact = short(said, `${String(sessionId)}:${wide}:${tabs}:${header ? `${header.width}:${header.tail}` : panelWidth()}`);
     const beside2 = { at: "header", slots: compact ? MIN_SLOTS : MAX_SLOTS, room: 0, middle: 0 };
     if (!header) return beside2;
     const middle = header.width / 2 - header.tail;
@@ -1992,7 +2001,7 @@ function addRail(ctx, deps) {
           () => {
             if (place() !== "header") return null;
             redraw.Version();
-            const { at, slots, room } = arrange(props?.compact === true);
+            const { at, slots, room } = arrange(props?.compact === true, props?.sessionId);
             if (at === "header") return render("header", view, props?.sessionId, slots);
             return ready(props?.sessionId) ? ui2.box({ key: "room", w: room, h: PIECE }) : null;
           },
@@ -2031,7 +2040,7 @@ function addRail(ctx, deps) {
           () => {
             if (place() !== "header") return null;
             redraw.Version();
-            const { at, slots, middle } = arrange(props?.compact === true);
+            const { at, slots, middle } = arrange(props?.compact === true, props?.sessionId);
             return at === "center" ? render("center", view, props?.sessionId, slots, middle) : null;
           },
           null
