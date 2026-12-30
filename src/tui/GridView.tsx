@@ -1,6 +1,8 @@
-// The grid of squares in the terminal's sidebar: a header (`Waypoints · 230`, ★, ↩), then the
-// lines of `gridRows`, cells side by side with no space between them. Thin on purpose: what it
-// draws comes from src/tui/grid.ts, and every callback the terminal makes goes through `guard`.
+// The grid in the terminal's sidebar: a header (`Waypoints · 230`, ★ and ↩ at its end), then the
+// lines of `gridRows`: the names of the days and the rows of numbers. A marked number is filled with
+// its colour, a compaction is a `│` between two of them, and its text shows under the grid while the
+// mouse is on it. Thin on purpose: what it draws comes from src/tui/grid.ts, and every callback the
+// terminal makes goes through `guard`.
 import type { Plugin } from "@opencode/plugin/tui"
 
 type Context = Plugin.Context
@@ -11,7 +13,7 @@ import type { MessageID } from "../model/types"
 import type { FeedState } from "../source/feed"
 import { compactionHelp, dayHelp, type Texts } from "../view/texts"
 import { MARK_HEX } from "../view/colors"
-import { cellWidth, focusOf, gridLayout, themeColor, gridRows, gridSize, rule, watchBox, type GridCell, type GridLine } from "./grid"
+import { cellWidth, compactionAt, cut, focusOf, gridLayout, themeColor, gridRows, gridSize, watchBox, type Compacted, type GridCell, type GridLine } from "./grid"
 import type { Jumper } from "./jump"
 import type { TuiState } from "./state"
 
@@ -35,6 +37,9 @@ export interface GridApp {
  */
 const LEFT = 0
 const RIGHT = 2
+/** OpenTUI's `TextAttributes`: the grid uses only these two. */
+const PLAIN = 0
+const BOLD = 1
 
 export function Grid(props: { sessionID: string; app: GridApp }) {
   const app = props.app
@@ -136,22 +141,44 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
       else if (event.button === RIGHT) app.openMark(props.sessionID, cell.id)
     })
 
-  const cellColor = (cell: GridCell) => {
-    if (cell.kind === "waypoint" && cell.color !== undefined) return MARK_HEX[cell.color].fill
-    if (cell.kind === "pending" || (cell.kind === "waypoint" && cell.dim)) return themeColor(theme, (t) => t.text.faint, "faint")
-    return cell.kind === "gap" ? muted() : themeColor(theme, (t) => t.text.base, "base")
-  }
+  /** What the mouse is on: a cell, or a compaction, by its id (a gap by the side it is on). */
+  const [over, setOver] = createSignal<string | undefined>(undefined)
+  const enter = (id: string) => () => guard("tui.hover", () => setOver(id), undefined)
+  const leave = (id: string) => () => guard("tui.hover", () => setOver((now) => (now === id ? undefined : now)), undefined)
+  const cellID = (cell: GridCell) => (cell.kind === "gap" ? `gap:${cell.from}` : cell.id)
 
-  const lineText = (line: Exclude<GridLine, { kind: "cells" }>) =>
-    guard(
-      "tui.grid.line",
-      () => {
-        if (line.kind === "day") return rule(dayHelp(app.texts, { kind: "day", id: "", created: line.created }), size().width, "╌")
-        const label = compactionHelp(app.texts, { kind: "compaction", id: "", created: line.created, status: line.status, reason: line.reason })
-        return rule(label, size().width, "─")
-      },
-      "",
-    )
+  const base = () => themeColor(theme, (t) => t.text.base, "base")
+  const faint = () => themeColor(theme, (t) => t.text.faint, "faint")
+  const markOf = (cell: GridCell) => (cell.kind === "waypoint" && cell.color !== undefined ? MARK_HEX[cell.color] : undefined)
+  /** A cell that does something when it is clicked, under the mouse. */
+  const lit = (cell: GridCell) => cell.kind !== "pending" && over() === cellID(cell)
+  const ink = (cell: GridCell) => {
+    const mark = markOf(cell)
+    if (mark !== undefined) return mark.text
+    if (lit(cell)) return base()
+    return cell.kind === "pending" || (cell.kind === "waypoint" && cell.dim) ? faint() : cell.kind === "gap" ? muted() : base()
+  }
+  /**
+   * The columns of a cell its colour leaves out: a short number stays in the middle of its colour.
+   * They are padding, never an empty `<text>`: that one takes a column and shrinks the rest of the row.
+   */
+  const lead = (label: string) => Math.max(0, label.search(/\S/) - 1)
+  /** Behind a cell: its mark's colour, or the theme's own for what the mouse is on; nothing without one. */
+  const paper = (cell: GridCell) => markOf(cell)?.fill ?? (lit(cell) ? guard("tui.grid.color", () => theme().background.raised.max, undefined) : undefined)
+
+  const dayText = (created: number) => guard("tui.grid.line", () => cut(dayHelp(app.texts, { kind: "day", id: "", created }), size().width), "")
+  const compactionText = (item: Compacted) => guard("tui.grid.line", () => cut(compactionHelp(app.texts, { kind: "compaction", ...item }), size().width), "")
+  const hint = () => {
+    const item = compactionAt(lines(), over())
+    return item === undefined ? undefined : compactionText(item)
+  }
+  /** The header's name and what follows it: the name stands out as those of the sidebar's own sections. */
+  const title = () => {
+    const text = header()
+    const end = text.indexOf(" ")
+    return end < 0 ? [text, ""] : [text.slice(0, end), text.slice(end)]
+  }
+  const starred = () => onlyMarked() || Object.keys(marks().marks).length > 0
 
   return (
     <Show when={guard("tui.grid", () => shown(), false)}>
@@ -164,29 +191,39 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
         }}
       >
         <box flexDirection="row" flexShrink={0}>
-          <text fg={muted()} wrapMode="none" selectable={false}>
-            {header()}
+          <text fg={base()} attributes={BOLD} wrapMode="none" selectable={false}>
+            {title()[0]}
           </text>
+          <text fg={muted()} wrapMode="none" selectable={false}>
+            {title()[1]}
+          </text>
+          <box flexGrow={1} />
           <Show when={ready() !== undefined}>
+            <Show when={starred()}>
+              <text
+                fg={onlyMarked() ? themeColor(theme, (t) => t.text.feedback.warning.base, "warning") : over() === "star" ? base() : muted()}
+                wrapMode="none"
+                selectable={false}
+                onMouseOver={enter("star")}
+                onMouseOut={leave("star")}
+                onMouseUp={click("tui.filter", (event) => {
+                  if (event.button === LEFT) app.state.toggleOnlyMarked()
+                })}
+              >
+                {" ★"}
+              </text>
+            </Show>
             <text
-              fg={onlyMarked() ? themeColor(theme, (t) => t.text.feedback.warning.base, "warning") : muted()}
+              fg={over() === "back" ? base() : muted()}
               wrapMode="none"
               selectable={false}
-              onMouseUp={click("tui.filter", (event) => {
-                if (event.button === LEFT) app.state.toggleOnlyMarked()
-              })}
-            >
-              {" ★"}
-            </text>
-            <text
-              fg={muted()}
-              wrapMode="none"
-              selectable={false}
+              onMouseOver={enter("back")}
+              onMouseOut={leave("back")}
               onMouseUp={click("tui.back", (event) => {
                 if (event.button === LEFT) guardAsync("tui.back", () => app.jumper.back(props.sessionID))
               })}
             >
-              {" ↩"}
+              {"  ↩"}
             </text>
           </Show>
         </box>
@@ -196,19 +233,51 @@ export function Grid(props: { sessionID: string; app: GridApp }) {
               <box flexDirection="row" flexShrink={0}>
                 <For each={line.cells}>
                   {(cell) => (
-                    <text fg={cellColor(cell)} wrapMode="none" selectable={false} onMouseUp={onCell(cell)}>
-                      {cell.label}
-                    </text>
+                    <>
+                      <box
+                        flexDirection="row"
+                        flexShrink={0}
+                        paddingLeft={lead(cell.label)}
+                        onMouseOver={enter(cellID(cell))}
+                        onMouseOut={leave(cellID(cell))}
+                        onMouseUp={onCell(cell)}
+                      >
+                        <text flexShrink={0} fg={ink(cell)} bg={paper(cell)} attributes={markOf(cell) === undefined ? PLAIN : BOLD} wrapMode="none" selectable={false}>
+                          {cell.label.slice(lead(cell.label))}
+                        </text>
+                      </box>
+                      <Show when={cell.after} fallback={<text flexShrink={0} selectable={false}>{" "}</text>}>
+                        {(after: () => Compacted) => (
+                          <text
+                            flexShrink={0}
+                            fg={over() === after().id ? base() : after().status === "running" ? faint() : muted()}
+                            wrapMode="none"
+                            selectable={false}
+                            onMouseOver={enter(after().id)}
+                            onMouseOut={leave(after().id)}
+                          >
+                            {"│"}
+                          </text>
+                        )}
+                      </Show>
+                    </>
                   )}
                 </For>
               </box>
             ) : (
               <text fg={muted()} wrapMode="none" truncate selectable={false}>
-                {lineText(line)}
+                {dayText(line.created)}
               </text>
             )
           }
         </For>
+        <Show when={hint()}>
+          {(text: () => string) => (
+            <text fg={muted()} wrapMode="none" truncate selectable={false}>
+              {text()}
+            </text>
+          )}
+        </Show>
       </box>
     </Show>
   )

@@ -48,6 +48,7 @@ const run = promisify(execFile)
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const TUI = process.env.WAYPOINTS_OPENCODE_TUI ?? join(realHome(), ".opencode/bin/opencode")
 const VENV = "/tmp/opencode/waypoints-tui-venv"
+// At this size the 230 session shows 1 and 35–230: the steps that click in it choose among those.
 const SIZE = { cols: 160, rows: 45 }
 
 function parse(argv) {
@@ -161,6 +162,7 @@ class Screen {
     // the text has one character for their two cells, so columns and places differ after them.
     this.wide = reply.wide ?? []
     this.fg = reply.fg ?? null
+    this.bg = reply.bg ?? null
     this.cols = reply.cols
     this.rows = reply.rows
     this.text = reply.lines.map((line) => line.trimEnd()).join("\n")
@@ -198,8 +200,9 @@ class Screen {
     return this.find(/Waypoints · (\d+|…)/)
   }
   /**
-   * The grid under the header: each line is cells, a rule (`─` compaction, `╌` day) or the end.
-   * Cells carry their label, number (none for a gap or a pending prompt), place and colour.
+   * The grid under the header: each line is cells or a text (the name of a day, or what a compaction
+   * says under the mouse), up to an empty one. Cells carry their label, number (none for a gap or a
+   * pending prompt), place, colours and whether a compaction (`│`) comes after them.
    */
   grid() {
     const head = this.header()
@@ -207,19 +210,18 @@ class Screen {
     const lines = []
     for (let y = head.y; y < this.lines.length; y++) {
       const start = this.place(y, head.x - 1)
-      const rest = this.lines[y].slice(start)
-      const cells = []
-      const re = /\[\s*(\d+|…|·)\s*\]/g
-      let end = 0
-      for (let match = re.exec(rest); match && match.index === end; match = re.exec(rest)) {
+      const rest = this.lines[y].slice(start).trimEnd()
+      if (rest === "") break
+      if (!/^(?:\s+(?:\d+|…|·)\s*│?)+$/.test(rest)) {
+        lines.push({ kind: "text", y: y + 1, text: rest })
+        continue
+      }
+      const cells = [...rest.matchAll(/(\d+|…|·)(\s*│)?/g)].map((match) => {
         const x = this.column(y, start + match.index) + 1
         const label = match[1]
-        cells.push({ label, number: /^\d+$/.test(label) ? Number(label) : undefined, x, y: y + 1, width: match[0].length, fg: this.fg?.[y]?.[x - 1] ?? null })
-        end = match.index + match[0].length
-      }
-      if (cells.length) lines.push({ kind: "cells", y: y + 1, cells })
-      else if (/^[─╌]/.test(rest)) lines.push({ kind: rest.startsWith("─") ? "compaction" : "day", y: y + 1, text: rest.trimEnd() })
-      else break
+        return { label, number: /^\d+$/.test(label) ? Number(label) : undefined, x, y: y + 1, width: label.length, compaction: match[2] === undefined ? undefined : x + match[2].length + label.length - 1, fg: this.fg?.[y]?.[x - 1] ?? null, bg: this.bg?.[y]?.[x - 1] ?? null }
+      })
+      lines.push({ kind: "cells", y: y + 1, cells })
     }
     return { header: head, lines, cells: lines.flatMap((line) => line.cells ?? []) }
   }
@@ -320,6 +322,7 @@ function terminal(c) {
     write: (data) => driver.call("write", { data }),
     type: (text) => driver.call("type", { text }),
     click: (x, y, button = 0) => driver.call("click", { x, y, button }),
+    move: (x, y) => driver.call("move", { x, y }),
     wheel: (x, y, direction, count = 1) => driver.call("wheel", { x, y, direction, count }),
     resize: (cols, rows) => driver.call("resize", { cols, rows }),
     key: {
@@ -499,7 +502,7 @@ const STEPS = [
     run: async (c) => {
       await c.term.open("long")
       const times = []
-      for (const n of [50, 7, 180]) {
+      for (const n of [50, 37, 180]) {
         const took = await clickSquare(c, n, atTop(`message ${n}`))
         await c.term.dump(`t2-click-${n}`, `T2: click on ${n}`)
         expect(took !== null, `a click on ${n} did not land on "message ${n}" at the top`)
@@ -568,47 +571,47 @@ const STEPS = [
       const green = hex(c.markHex.green)
       const blue = hex(c.markHex.blue)
       await c.term.open("long", { fresh: true })
-      await clickSquare(c, 2, null, { button: 2 })
-      await chooseMark(c, 2, "green")
+      await clickSquare(c, 40, null, { button: 2 })
+      await chooseMark(c, 40, "green")
       let screen = await c.term.screen()
-      await c.term.dump("t5-green", "T5: right click on 2, Green")
-      expect(hex(screen.cell(2)?.fg) === green, `square 2 is ${screen.cell(2)?.fg}, not ${green}`)
+      await c.term.dump("t5-green", "T5: right click on 40, Green")
+      expect(hex(screen.cell(40)?.bg) === green, `square 40 is ${screen.cell(40)?.bg}, not ${green}`)
       // The slash command opens the same dialog, here with Green as the current colour.
-      await c.term.slash("/wp-mark 2")
-      await chooseMark(c, 2, "green")
+      await c.term.slash("/wp-mark 40")
+      await chooseMark(c, 40, "green")
       screen = await c.term.screen()
-      expect(hex(screen.cell(2)?.fg) === green, "/wp-mark 2 → Green did not keep square 2 green")
+      expect(hex(screen.cell(40)?.bg) === green, "/wp-mark 40 → Green did not keep square 40 green")
       await c.term.open("long", { fresh: true })
       screen = await c.term.screen()
       await c.term.dump("t5-after-restart", "T5: after a restart")
-      expect(hex(screen.cell(2)?.fg) === green, `after a restart square 2 is ${screen.cell(2)?.fg}`)
+      expect(hex(screen.cell(40)?.bg) === green, `after a restart square 40 is ${screen.cell(40)?.bg}`)
       const star = screen.find(" ★", { minX: screen.header().x })
       await c.term.click(star.x + 1, star.y)
       screen = await c.term.screen()
       await c.term.dump("t5-star", "T5: ★ on")
       const shown = screen.grid().cells.map((cell) => cell.label)
-      expect(shown.length === 1 && shown[0] === "2", `with ★ the grid shows ${shown.join(",")}`)
+      expect(shown.length === 1 && shown[0] === "40", `with ★ the grid shows ${shown.join(",")}`)
       await c.term.click(star.x + 1, star.y)
       screen = await c.term.screen()
       expect(screen.cell(1) && screen.cell(230), "★ off did not bring every square back")
       // W2: a mark set as soon as the terminal starts must not wipe the marks saved before.
-      // No settling: the right click goes out as soon as [ 5] is drawn.
+      // No settling: the right click goes out as soon as the numbers are drawn, with the count.
       const started = Date.now()
-      await c.term.open("long", { fresh: true, ready: /\[\s*5\]/, settle: false })
-      await clickSquare(c, 5, null, { button: 2, settle: false })
+      await c.term.open("long", { fresh: true, settle: false })
+      await clickSquare(c, 45, null, { button: 2, settle: false })
       const clickedAfter = (Date.now() - started) / 1000
-      await chooseMark(c, 5, "blue")
+      await chooseMark(c, 45, "blue")
       await c.term.open("long", { fresh: true })
       screen = await c.term.screen()
-      await c.term.dump("t5-w2", "T5/W2: mark 5 set right at start, after a restart")
-      const two = hex(screen.cell(2)?.fg)
-      const five = hex(screen.cell(5)?.fg)
+      await c.term.dump("t5-w2", "T5/W2: mark 45 set right at start, after a restart")
+      const forty = hex(screen.cell(40)?.bg)
+      const fortyFive = hex(screen.cell(45)?.bg)
       const file = join(c.profile.root, ".local/state/opencode/latest/tui/plugin.opencode-waypoints.marks.json")
       const stored = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null
       const book = stored?.sessions?.[`local/${c.sessions.long}`] ?? {}
-      expect(two === green && five === blue, `W2: after a restart square 2 is ${two}, square 5 is ${five}`)
+      expect(forty === green && fortyFive === blue, `W2: after a restart square 40 is ${forty}, square 45 is ${fortyFive}`)
       expect(Object.values(book).sort().join(",") === "blue,green", `W2: on disk ${JSON.stringify(Object.values(book))}`)
-      return { status: "PASS", detail: `right click → Green: 2 is ${green}; /wp-mark 2 opens the same dialog; green after a restart; ★ shows only 2; W2: right click on 5 ${clickedAfter.toFixed(2)} s after the terminal started (as soon as [ 5] was drawn, no settling), Blue, both kept after a restart (on disk: ${Object.values(book).sort().join(", ")})` }
+      return { status: "PASS", detail: `right click → Green: 40 is ${green}; /wp-mark 40 opens the same dialog; green after a restart; ★ shows only 40; W2: right click on 45 ${clickedAfter.toFixed(2)} s after the terminal started (as soon as the numbers were drawn, no settling), Blue, both kept after a restart (on disk: ${Object.values(book).sort().join(", ")})` }
     },
   },
   {
@@ -617,7 +620,7 @@ const STEPS = [
     run: async (c) => {
       await c.term.open("long", { fresh: true })
       expect((await clickSquare(c, 50, atTop("message 50"))) !== null, "a click on 50 did not land")
-      expect((await clickSquare(c, 7, atTop("message 7"))) !== null, "a click on 7 did not land")
+      expect((await clickSquare(c, 37, atTop("message 37"))) !== null, "a click on 37 did not land")
       const back = async () => {
         const screen = await c.term.screen()
         const arrow = screen.find(" ↩", { minX: screen.header().x })
@@ -625,7 +628,7 @@ const STEPS = [
       }
       await back()
       const to50 = await c.term.wait(atTop("message 50"), 5000)
-      await c.term.dump("t6-back-50", "T6: ↩ after 50 and 7")
+      await c.term.dump("t6-back-50", "T6: ↩ after 50 and 37")
       expect(to50 !== null, "↩ did not go back to message 50")
       await back()
       await c.term.settle()
@@ -636,7 +639,7 @@ const STEPS = [
       // started in (src/tui/jump.ts), and this one starts as the palette closes.
       const query = c.texts.en["tui.command.back"]
       const times = []
-      for (const [round, [first, second]] of [[50, 7], [120, 9], [30, 200]].entries()) {
+      for (const [round, [first, second]] of [[50, 37], [120, 39], [60, 200]].entries()) {
         expect((await clickSquare(c, first, atTop(`message ${first}`))) !== null, `a click on ${first} did not land`)
         expect((await clickSquare(c, second, atTop(`message ${second}`))) !== null, `a click on ${second} did not land`)
         await c.term.palette(query)
@@ -647,7 +650,7 @@ const STEPS = [
         expect(landed !== null, `"${query}" from the palette did not go back to message ${first} (after ${first}, ${second})`)
         times.push(`${first}, ${second} → ${first} in ${((Date.now() - started) / 1000).toFixed(2)} s`)
       }
-      return { status: "PASS", detail: `50, 7, ↩ → message 50, ↩ → the end; "${query}" from the palette: ${times.join("; ")}` }
+      return { status: "PASS", detail: `50, 37, ↩ → message 50, ↩ → the end; "${query}" from the palette: ${times.join("; ")}` }
     },
   },
   {
@@ -657,7 +660,22 @@ const STEPS = [
       await c.term.open("thirty")
       const screen = await c.term.screen()
       await c.term.dump("t7-compaction", "T7: thirty, compacted after 15")
-      return ruleBetween(screen, 15, 16, "compaction")
+      const at = screen.cell(15)
+      const next = screen.cell(16)
+      expect(at?.compaction && next, `no compaction after 15: ${JSON.stringify(screen.grid()?.lines.map((line) => line.text ?? line.cells.map((cell) => cell.label).join(" ")))}`)
+      expect(screen.grid().cells.filter((cell) => cell.compaction).length === 1, "another compaction is drawn")
+      // Its text shows under the grid while the mouse is on it, and nothing moves.
+      await c.term.move(at.compaction, at.y)
+      const over = await c.term.screen()
+      await c.term.dump("t7-compaction-hover", "T7: the mouse on the compaction")
+      const text = over.grid().lines.at(-1)
+      const says = c.texts.en["compaction.manual"].split(" · ")[0]
+      expect(text.kind === "text" && text.text.startsWith(says), `under the mouse the grid ends in ${JSON.stringify(text.text ?? "cells")}`)
+      expect(over.cell(16).x === next.x && over.cell(16).y === next.y, "the numbers moved under the mouse")
+      await c.term.move(at.compaction, at.y + 12)
+      const away = await c.term.screen()
+      expect(away.grid().lines.every((line) => line.kind === "cells"), "the text stayed after the mouse left")
+      return { status: "PASS", detail: `"│" between 15 and 16 (row ${at.y}); under the mouse "${text.text}", gone after it` }
     },
   },
   {
@@ -669,7 +687,12 @@ const STEPS = [
       await c.term.open("yesterday")
       const screen = await c.term.screen()
       await c.term.dump("t8-days", "T8: 1–15 yesterday, 16–30 today")
-      return ruleBetween(screen, 15, 16, "day")
+      const grid = screen.grid()
+      const texts = grid.lines.filter((line) => line.kind === "text")
+      const [first, second] = [screen.cell(1), screen.cell(16)]
+      expect(texts.length === 2, `the days are ${JSON.stringify(texts.map((line) => line.text))}`)
+      expect(texts[0].y === first.y - 1 && texts[1].y === second.y - 1 && screen.cell(15).y < texts[1].y, `days on rows ${texts.map((line) => line.y)}, 1 on ${first.y}, 15 on ${screen.cell(15).y}, 16 on ${second.y}`)
+      return { status: "PASS", detail: texts.map((line) => `"${line.text}" on row ${line.y}`).join(", ") + `; 1 on row ${first.y}, 16 on row ${second.y}` }
     },
   },
   {
@@ -721,10 +744,10 @@ const STEPS = [
         await c.api.post(`/api/session/${id}/prompt`, { text: "pending 6" })
         await c.term.wait(/┃ {1,3}pending 6/, 10_000)
         await c.api.post(`/api/session/${id}/prompt`, { text: "pending 7" })
-        const queued = await c.term.wait(/\[\s*·\s*\]/, 10_000)
+        const queued = await c.term.wait(/\d {2,6}· *\n/, 10_000)
         const screen = await c.term.screen()
         await c.term.dump("t11-pending", "T11: 7 queued while 6 is held")
-        expect(queued !== null, "no pending square [ · ]")
+        expect(queued !== null, "no pending square ·")
         const grid = screen.grid()
         const dot = grid.cells.find((cell) => cell.label === "·")
         const one = screen.cell(1)
@@ -974,7 +997,7 @@ const NPM_STEPS = [
       await c.term.dump("n1-grid", "N1: the installed copy")
       expect(screen.header()?.text === "Waypoints · 230" && screen.cell(1) && screen.cell(230), `grid: ${screen.header()?.text ?? "none"}`)
       const times = []
-      for (const n of [50, 7, 180]) {
+      for (const n of [50, 37, 180]) {
         const took = await clickSquare(c, n, atTop(`message ${n}`))
         expect(took !== null && took <= 2, `a click on ${n}: ${took === null ? "did not land" : `${took.toFixed(2)} s`}`)
         times.push(`${n}: ${took.toFixed(2)} s`)
@@ -992,13 +1015,13 @@ async function narrow(c, cli) {
   let screen = await c.term.screen()
   await c.term.dump("t9-narrow", "T9: 100 columns")
   expect(!screen.header(), "the grid shows at 100 columns before the sidebar is opened")
-  // The guides: `/wp 7` and `/wp-mark 7` work with the sidebar hidden.
-  const took = await slashJump(c, 7, atTop("message 7"))
-  await c.term.dump("t9-narrow-wp-7", "T9: /wp 7 with the sidebar hidden")
-  expect(took !== null, "/wp 7 did not land on message 7 with the sidebar hidden")
+  // The guides: `/wp 37` and `/wp-mark 37` work with the sidebar hidden.
+  const took = await slashJump(c, 37, atTop("message 37"))
+  await c.term.dump("t9-narrow-wp-37", "T9: /wp 37 with the sidebar hidden")
+  expect(took !== null, "/wp 37 did not land on message 37 with the sidebar hidden")
   const purple = hex(c.markHex.purple)
-  await c.term.slash("/wp-mark 7")
-  await chooseMark(c, 7, "purple", "t9-narrow-mark-7")
+  await c.term.slash("/wp-mark 37")
+  await chooseMark(c, 37, "purple", "t9-narrow-mark-37")
   const file = join(c.profile.root, ".local/state/opencode/latest/tui/plugin.opencode-waypoints.marks.json")
   const stored = () => Object.values((existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null)?.sessions?.[`local/${c.sessions.long}`] ?? {})
   const onDisk = async (want) => {
@@ -1006,26 +1029,26 @@ async function narrow(c, cli) {
     return stored()
   }
   const marked = await onDisk((values) => values.includes("purple"))
-  expect(marked.includes("purple"), `/wp-mark 7 → Purple with the sidebar hidden: on disk ${JSON.stringify(marked)}`)
+  expect(marked.includes("purple"), `/wp-mark 37 → Purple with the sidebar hidden: on disk ${JSON.stringify(marked)}`)
   await c.term.write("\x18")
   await c.term.write("b")
   const shown = await c.term.wait(/Waypoints · 230/, 5000)
   screen = await c.term.screen()
   await c.term.dump("t9-narrow-sidebar", "T9: ctrl+x b")
   expect(shown !== null && screen.cell(230), "ctrl+x b did not show the grid")
-  expect(hex(screen.cell(7)?.fg) === purple, `square 7 is ${screen.cell(7)?.fg}, not ${purple}, once the sidebar shows`)
+  expect(hex(screen.cell(37)?.bg) === purple, `square 37 is ${screen.cell(37)?.bg}, not ${purple}, once the sidebar shows`)
   await c.term.settle()
   const written = JSON.parse(readFileSync(cli, "utf8")).session
   // Leave the session's marks as T5 left them.
-  await c.term.slash("/wp-mark 7")
-  await chooseMark(c, 7, "remove")
+  await c.term.slash("/wp-mark 37")
+  await chooseMark(c, 37, "remove")
   const left = await onDisk((values) => !values.includes("purple"))
-  expect(!left.includes("purple"), `Remove mark did not remove 7's mark: on disk ${JSON.stringify(left)}`)
-  return { status: "PASS", detail: `no grid at 100 columns; with the sidebar hidden /wp 7 landed in ${took.toFixed(2)} s and /wp-mark 7 → Purple was saved (on disk: ${marked.sort().join(", ")}); ctrl+x b → "${screen.header().text}", ${screen.grid().cells.length} squares, 7 in ${purple}; mark removed after (the terminal wrote session ${JSON.stringify(written)} into its cli.json; put back)` }
+  expect(!left.includes("purple"), `Remove mark did not remove 37's mark: on disk ${JSON.stringify(left)}`)
+  return { status: "PASS", detail: `no grid at 100 columns; with the sidebar hidden /wp 37 landed in ${took.toFixed(2)} s and /wp-mark 37 → Purple was saved (on disk: ${marked.sort().join(", ")}); ctrl+x b → "${screen.header().text}", ${screen.grid().cells.length} squares, 37 in ${purple}; mark removed after (the terminal wrote session ${JSON.stringify(written)} into its cli.json; put back)` }
 }
 
 /**
- * A click on a gap `[ … ]` moves the window: squares hidden before show. The window's focus is
+ * A click on a gap `…` moves the window: squares hidden before show. The window's focus is
  * kept in memory: sidebarScroll stops the terminal at its end, so the next step starts without it.
  */
 async function gapClick(c) {
@@ -1033,31 +1056,16 @@ async function gapClick(c) {
   const before = (await c.term.screen()).grid()
   expect(before, "M28 at 160×16: no grid")
   const gap = before.cells.find((cell) => cell.label === "…")
-  expect(gap, `M28 at 160×16: no [ … ] to click among ${labels(before).join(" ")}`)
+  expect(gap, `M28 at 160×16: no … to click among ${labels(before).join(" ")}`)
   await c.term.click(gap.x + Math.floor(gap.width / 2), gap.y)
   await c.term.settle()
   const screen = await c.term.screen()
-  await c.term.dump("t1-gap-click", "T1: 160×16, a click on the first [ … ]")
+  await c.term.dump("t1-gap-click", "T1: 160×16, a click on the first …")
   const after = screen.grid()
-  expect(after, "no grid after a click on [ … ]")
+  expect(after, "no grid after a click on …")
   const shown = labels(after).filter((label) => label !== "…" && !labels(before).includes(label))
-  expect(shown.length > 0, `a click on [ … ] did not move the window: ${labels(before).join(" ")} → ${labels(after).join(" ")}`)
-  return `[ … ] click: ${labels(before).join(" ")} → ${labels(after).join(" ")}`
-}
-
-/** A rule of `kind` right between squares `a` and `b`. */
-function ruleBetween(screen, a, b, kind) {
-  const grid = screen.grid()
-  expect(grid, "no grid")
-  const ya = screen.cell(a)?.y
-  const yb = screen.cell(b)?.y
-  expect(ya && yb, `squares ${a} and ${b} are not on screen`)
-  const between = grid.lines.filter((line) => line.y > ya && line.y < yb)
-  expect(between.length === 1 && between[0].kind === kind, `between ${a} and ${b}: ${JSON.stringify(between.map((line) => line.text ?? "cells"))}`)
-  const label = between[0].text.replace(/[─╌]/g, "").trim()
-  expect(label.length > 0, `the ${kind} line has no label`)
-  const others = grid.lines.filter((line) => line.kind !== "cells").map((line) => `${line.kind} "${line.text.replace(/[─╌]+/g, " ").trim()}"`)
-  return { status: "PASS", detail: `"${between[0].text}" between ${a} (row ${ya}) and ${b} (row ${yb}); rules: ${others.join(", ")}` }
+  expect(shown.length > 0, `a click on … did not move the window: ${labels(before).join(" ")} → ${labels(after).join(" ")}`)
+  return `… click: ${labels(before).join(" ")} → ${labels(after).join(" ")}`
 }
 
 /**
@@ -1102,7 +1110,7 @@ async function sidebarScroll(c) {
   }
   await c.term.resize(SIZE.cols, SIZE.rows)
   await c.term.settle(0.5, 10)
-  // The [ … ] click moved the window: the next step opens a fresh terminal (gapClick).
+  // The … click moved the window: the next step opens a fresh terminal (gapClick).
   await c.term.stop()
   return out.join("; ")
 }

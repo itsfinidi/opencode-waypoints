@@ -1,7 +1,7 @@
-// The grid of squares in the terminal's sidebar: the same items as Desktop's strip (days,
-// compactions, the window with its gaps, the ★ filter), laid out as rows of text cells like
-// `[  7]`. Every cell of a session has the same width, the width of its largest number, so a
-// row never ends in a cut cell. The component draws the cells side by side with no spacing.
+// The grid in the terminal's sidebar: the same items as Desktop's strip (compactions, the window
+// with its gaps, the ★ filter), laid out as rows of numbers under the name of their day. Every cell
+// of a session has the same width, that of its largest number with a column at each side, and one
+// more column after it, where a compaction goes: the numbers stand in columns whatever is between.
 import { dayOf } from "../dates"
 import { guard } from "../guard"
 import { withDays } from "../model/days"
@@ -9,15 +9,23 @@ import { visibleItems, type MarkColor, type Marks } from "../model/marks"
 import type { MessageID, Model } from "../model/types"
 import { MIN_SLOTS, windowItems } from "../model/window"
 
-export type GridCell =
+/** A compaction, drawn in the column after the message before it. */
+export type Compacted = { id: string; status: "running" | "completed"; reason: "auto" | "manual"; created: number }
+
+export type GridCell = (
   | { kind: "waypoint"; id: MessageID; number: number; label: string; color?: MarkColor; dim: boolean }
   | { kind: "pending"; id: MessageID; label: string }
   | { kind: "gap"; from: number; to: number; target: number; label: string }
+) & { after?: Compacted }
 
-export type GridLine =
-  | { kind: "cells"; cells: GridCell[] }
-  | { kind: "day"; created: number }
-  | { kind: "compaction"; status: "running" | "completed"; reason: "auto" | "manual"; created: number }
+export type GridLine = { kind: "cells"; cells: GridCell[] } | { kind: "day"; created: number }
+
+/** Cells in a row, slots of the window, and the rows the grid may take under its header, when known. */
+export interface GridLayout {
+  perRow: number
+  slots: number
+  rows?: number
+}
 
 /** A whole number of columns or rows; anything else is 0. */
 const whole = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0)
@@ -25,7 +33,7 @@ const whole = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.trun
 /** The digits of the largest number, two at least. */
 const digits = (count: number) => String(Math.max(whole(count), 99)).length
 
-/** Columns of one cell: `[`, the number right-aligned, `]`. 1000 messages or more widen every cell. */
+/** Columns of one cell: the number right-aligned, with one at each side for its mark's colour. 1000 messages or more widen every cell. */
 export function cellWidth(count: number): number {
   return digits(count) + 2
 }
@@ -35,70 +43,86 @@ export function cellWidth(count: number): number {
  * from its `height` rows: all but the header and one spare row. Never fewer than `MIN_SLOTS`,
  * even when the sidebar is too small for them; the rows then run past its bottom, never its side.
  */
-export function gridLayout(width: number, height: number, count: number): { perRow: number; slots: number } {
-  const perRow = Math.max(1, Math.floor(whole(width) / cellWidth(count)))
+export function gridLayout(width: number, height: number, count: number): Required<GridLayout> {
+  const perRow = Math.max(1, Math.floor(whole(width) / (cellWidth(count) + 1)))
   const rows = Math.max(0, whole(height) - 2)
-  return { perRow, slots: Math.max(MIN_SLOTS, perRow * rows) }
+  return { perRow, slots: Math.max(MIN_SLOTS, perRow * rows), rows }
 }
 
-/** `text` between brackets, right-aligned in a cell of `width` columns. */
-const label = (text: string, width: number) => `[${text.padStart(width - 2)}]`
+/** `text` right-aligned in a cell of `width` columns. */
+const label = (text: string, width: number) => ` ${text.padStart(width - 2)} `
 
-/** `mark` between brackets, as centred as the cell allows, leaning right like the numbers. */
-const symbol = (mark: string, width: number) => {
-  const inner = width - 2
-  const left = Math.ceil((inner - 1) / 2)
-  return `[${" ".repeat(left)}${mark}${" ".repeat(inner - 1 - left)}]`
-}
+/** `mark` as centred as the cell allows, leaning right like the numbers. */
+const symbol = (mark: string, width: number) => mark.padStart(Math.ceil((width - 3) / 2) + 2).padEnd(width)
 
 /**
- * The lines of the grid: `visibleItems`, its days, then the window around `focus` (an index among
- * the visible waypoints) with `layout.slots`. Cells fill rows of `layout.perRow`; a day or a
- * compaction ends the row and takes a line of its own. A gap is one cell `[ … ]`, a pending prompt
- * one cell `[ · ]` without a number. A waypoint is `dim` when `emptyText` says it has no text.
+ * The lines of the grid: `visibleItems`, then the window around `focus` (an index among the visible
+ * waypoints) with `layout.slots`. Cells fill rows of `layout.perRow`. In a session of several days
+ * each day's name goes over its messages, and again after a gap that hides a change of day. A
+ * compaction moves nothing: it goes after the cell before it. A gap is one cell `…`, a pending prompt
+ * one cell `·` without a number. A waypoint is `dim` when `emptyText` says it has no text. The names
+ * of the days take rows, so with `layout.rows` the window has fewer slots until everything fits.
  */
 export function gridRows(
   model: Model,
   marks: Marks,
   onlyMarked: boolean,
   focus: number,
-  layout: { perRow: number; slots: number },
+  layout: GridLayout,
   emptyText: (id: MessageID) => boolean,
 ): GridLine[] {
   const width = cellWidth(model.count)
   const perRow = Math.max(1, whole(layout.perRow))
-  const rows = withDays(visibleItems(model, marks, onlyMarked), dayOf)
-  const entries = windowItems(rows, focus, layout.slots, marks.marks)
+  const items = visibleItems(model, marks, onlyMarked)
+  const several = withDays(items, dayOf) !== items
 
-  const lines: GridLine[] = []
-  let row: GridCell[] = []
-  const close = () => {
-    if (row.length > 0) lines.push({ kind: "cells", cells: row })
-    row = []
-  }
-  const add = (cell: GridCell) => {
-    row.push(cell)
-    if (row.length >= perRow) close()
-  }
-
-  for (const entry of entries) {
-    if (entry.kind === "waypoint") {
-      const color = marks.marks[entry.id]
-      const cell: GridCell = { kind: "waypoint", id: entry.id, number: entry.number, label: label(String(entry.number), width), dim: emptyText(entry.id) }
-      if (color !== undefined) cell.color = color
-      add(cell)
-    } else if (entry.kind === "pending") add({ kind: "pending", id: entry.id, label: symbol("·", width) })
-    else if (entry.kind === "gap") add({ kind: "gap", from: entry.from, to: entry.to, target: entry.target, label: symbol("…", width) })
-    else if (entry.kind === "day") {
-      close()
-      lines.push({ kind: "day", created: entry.created })
-    } else {
-      close()
-      lines.push({ kind: "compaction", status: entry.status, reason: entry.reason, created: entry.created })
+  const draw = (slots: number) => {
+    const lines: GridLine[] = []
+    let row: GridCell[] = []
+    let last: GridCell | undefined
+    let day: string | number | undefined
+    const close = () => {
+      if (row.length > 0) lines.push({ kind: "cells", cells: row })
+      row = []
     }
+    const add = (cell: GridCell) => {
+      row.push(cell)
+      last = cell
+      if (row.length >= perRow) close()
+    }
+    for (const entry of windowItems(items, focus, slots, marks.marks)) {
+      if (entry.kind === "waypoint") {
+        if (several && dayOf(entry.created) !== day) {
+          close()
+          day = dayOf(entry.created)
+          lines.push({ kind: "day", created: entry.created })
+        }
+        const color = marks.marks[entry.id]
+        const cell: GridCell = { kind: "waypoint", id: entry.id, number: entry.number, label: label(String(entry.number), width), dim: emptyText(entry.id) }
+        if (color !== undefined) cell.color = color
+        add(cell)
+      } else if (entry.kind === "pending") add({ kind: "pending", id: entry.id, label: symbol("·", width) })
+      else if (entry.kind === "gap") add({ kind: "gap", from: entry.from, to: entry.to, target: entry.target, label: symbol("…", width) })
+      else if (entry.kind === "compaction" && last !== undefined) last.after = { id: entry.id, status: entry.status, reason: entry.reason, created: entry.created }
+    }
+    close()
+    return lines
   }
-  close()
+
+  let slots = layout.slots
+  let lines = draw(slots)
+  while (layout.rows !== undefined && lines.length > layout.rows && slots > MIN_SLOTS) {
+    slots = Math.max(MIN_SLOTS, slots - perRow)
+    lines = draw(slots)
+  }
   return lines
+}
+
+/** The compaction `id`, when the grid shows it. */
+export function compactionAt(lines: readonly GridLine[], id: string | undefined): Compacted | undefined {
+  if (id === undefined) return undefined
+  for (const line of lines) if (line.kind === "cells") for (const cell of line.cells) if (cell.after?.id === id) return cell.after
+  return undefined
 }
 
 /**
@@ -134,25 +158,18 @@ function fitting(text: string, columns: number): string {
 }
 
 /**
- * A line across the slot: two of `fill`, the label, then `fill` to `width` columns. A label too
- * long for the slot ends in "…", so the line never wraps. `fill`, the space and "…" take one
- * column each; the label is measured as the terminal draws it (`widthOf`).
+ * `text` in `width` columns, measured as the terminal draws it (`widthOf`), so it never wraps. One too
+ * long ends in "…" after the last word that fits, so that no word or time is cut through; without a
+ * space there (Chinese, Japanese) it is cut between characters.
  */
-export function rule(label: string, width: number, fill: string): string {
+export function cut(text: string, width: number): string {
   const columns = whole(width)
+  if (widthOf(text) <= columns) return text
   if (columns === 0) return ""
-  if (label === "") return fill.repeat(columns)
-  const head = `${fill}${fill} `
-  const room = columns - head.length
-  if (room <= 0) return head.slice(0, columns)
-  // Cut: room for the kept words, a space and "…". At the last space that fits, so that no word or
-  // time is cut through, and without a separator left at the end; a label with no space there
-  // (Chinese, Japanese) is cut between characters.
-  const kept = fitting(label, Math.max(0, room - 2))
-  const words = kept.length < label.length && !/\s/.test(label[kept.length]!) ? kept.replace(/\S+$/, "") : kept
-  const cut = (/\S/.test(words) ? words : kept).replace(/[\s·]+$/, "").trimEnd() || kept.trimEnd()
-  const text = widthOf(label) + 1 <= room ? `${label} ` : cut === "" ? "…" : `${cut} …`
-  return `${head}${text}${fill.repeat(Math.max(0, room - widthOf(text)))}`
+  const kept = fitting(text, Math.max(0, columns - 2))
+  const words = kept.length < text.length && !/\s/.test(text[kept.length]!) ? kept.replace(/\S+$/, "") : kept
+  const start = (/\S/.test(words) ? words : kept).replace(/[\s·]+$/, "").trimEnd() || kept.trimEnd()
+  return start === "" ? "…" : `${start} …`
 }
 
 /** Colours the grid uses when the terminal's theme can't give its own: greys readable on dark and light. */
