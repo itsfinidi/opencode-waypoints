@@ -92,9 +92,10 @@ function checkPlace(all, place) {
   expect(s.places.length === 1 && s.place === place, `the strip is in ${s.places.join(" and ")}, not in ${place}`)
   if (place === "edge") expect(s.column[2] === 34, `column ${s.column[2]} pt wide`)
   else expect(s.column[3] === 28, `row ${s.column[3]} pt high`)
+  // The inspector of OpenCode Desktop 2.6.1 measures no text's ink: there a number counts as wide as its square.
+  const inks = all.some((each) => each.inkBounds)
   for (const entry of s.squares) {
-    // The inspector of OpenCode Desktop 2.6.1 does not measure ink; there the squares are the larger ones.
-    expect(entry.glyphs || place === "edge", `the number ${entry.number} gives no ink to measure`)
+    expect(entry.glyphs || !inks || place === "edge", `the number ${entry.number} gives no ink to measure`)
     const [x, , w] = entry.glyphs ?? entry.rect
     expect(x >= entry.rect[0] && x + w <= entry.rect[0] + entry.rect[2], `the number ${entry.number} is wider than its square: ${entry.glyphs} in ${entry.rect}`)
   }
@@ -732,7 +733,9 @@ export const STEPS = [
       }
       await c.helper.order("above", { on: true })
       try {
-        await look("another-plugin", (all) => all.some((each) => each.text === "Another plugin"))
+        // OpenCode Desktop before 2.6.4 (contract 1.22) has no place for a plugin over the composer.
+        const over = Number(c.setup.contract.split(".")[1]) >= 22
+        await look(over ? "another-plugin" : "no-place-for-another-plugin", (all) => all.some((each) => each.text === "Another plugin") === over)
       } finally {
         await c.helper.order("above", { on: false })
       }
