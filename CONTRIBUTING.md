@@ -145,7 +145,7 @@ Use a separate profile with sample sessions:
 4. Compact the session and check the line and the numbers.
 5. Rewind to an earlier message, redo, then rewind and send something else.
 6. Send a message while the agent is busy and watch the dimmed square.
-7. Open the side panel, make the window narrow and wide again, and open Settings: the strip stays beside the text, goes to the window's edge while it is narrow, and is never over Settings.
+7. Open the side panel, make the window narrow and wide again, and open Settings: the strip stays in the session's header, goes to the window's edge while the window is narrow, and is never over Settings.
 8. Turn both switches off and on in **Settings › Waypoints**. Turn the plugin off in **Settings › Extensions**.
 9. Run **Waypoints: go to the strip** and move with the arrow keys.
 10. Run **Waypoints: diagnostics** and read its report.

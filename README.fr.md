@@ -22,20 +22,20 @@
 ---
 
 > [!IMPORTANT]
-> **Waypoints 0.8 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure, et OpenCode 2.6.6 ou une version ultérieure dans le terminal.** Avec OpenCode Desktop 2.5.1, [restez sur Waypoints 0.2.1](#desktop-2-5-1).
+> **Waypoints 0.9 nécessite OpenCode Desktop 2.6.1 ou une version ultérieure, et OpenCode 2.6.6 ou une version ultérieure dans le terminal.** Avec OpenCode Desktop 2.5.1, [restez sur Waypoints 0.2.1](#desktop-2-5-1).
 
 Une extension non officielle pour OpenCode Desktop, et aussi pour OpenCode dans le terminal : un carré numéroté par message envoyé, et la question posée il y a une heure n’est plus qu’à un clic. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/fr/hero-dark.png">
-  <img width="100%" alt="Une session d’exemple dans OpenCode Desktop avec la bande de carrés numérotés à gauche du texte de la conversation : ↩ en haut, les carrés 5 et 7 marqués en vert et en violet, un trait après le 5 là où le contexte a été compacté, des points de suspension à la place du 8 et du 9, puis le 10 et ★. Sous chaque réponse, ↑ #4 · 10:42 indique le message auquel elle répond et l’heure de son envoi" src="docs/screenshots/fr/hero-light.png">
+  <img width="100%" alt="Une session d’exemple dans OpenCode Desktop avec la bande de carrés numérotés au milieu de l’en-tête de la session : ↩ devant, les carrés 5 et 7 marqués en vert et en violet, un petit trait après le 5 là où le contexte a été compacté, des points de suspension à la place du 8 et du 9, puis le 10 et, à la fin, ★. Sous chaque réponse, ↑ #4 · 10:42 indique le message auquel elle répond et l’heure de son envoi" src="docs/screenshots/fr/hero-light.png">
 </picture>
 
 <table>
 <tr>
 <td width="50%">
 
-<img width="400" alt="La bande après un saut, avec le carré ↩ en haut" src="docs/screenshots/fr/jump.png">
+<img width="400" alt="La bande après un saut, avec ↩ devant le premier carré" src="docs/screenshots/fr/jump.png">
 
 **Aller et revenir**<br>
 Cliquez sur un carré pour aller à ce message ; ↩ vous ramène.
@@ -61,7 +61,7 @@ Cinq couleurs pour marquer un message, et un nom si vous voulez. ★ n’affiche
 </td>
 <td width="50%">
 
-<img width="400" alt="Sous deux réponses, ↑ #1 · 10:42 et ↑ #2 · 10:42" src="docs/screenshots/fr/time.png">
+<img width="400" alt="Sous une réponse, ↑ #3 · 10:42" src="docs/screenshots/fr/time.png">
 
 **Numéro et heure**<br>
 Sous chaque réponse : le message auquel elle répond, et l’heure à laquelle vous l’avez envoyé.
@@ -79,16 +79,16 @@ Votre message revient dans la zone où vous écrivez. Rien n’est envoyé.
 </td>
 <td width="50%">
 
-<img width="400" alt="Un trait plein après le carré 2 pour un compactage, et un trait en pointillé après le 3, là où commence la journée d’aujourd’hui" src="docs/screenshots/fr/days.png">
+<img width="400" alt="Un petit trait après le carré 2 pour un compactage, et deux points après le 3, là où commence la journée d’aujourd’hui" src="docs/screenshots/fr/days.png">
 
 **Jours et compactages**<br>
-Un trait en pointillé pour un nouveau jour, un trait plein pour un compactage.
+Deux points pour un nouveau jour, un petit trait pour un compactage.
 
 </td>
 </tr>
 </table>
 
-## Installation · v0.8.0
+## Installation · v0.9.0
 
 **Vous avez déjà Waypoints ?** S’il vient de npm, lancez plutôt `opencode plugin update opencode-waypoints`. S’il vient d’un tag GitHub ou d’une copie locale, retirez-le d’abord : la commande utilisée avec `remove` au lieu de `add`, ou son chemin dans `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Activez-le quand OpenCode Desktop le demande ; il ne requiert aucune autorisation particulière. Ou, pour épingler cette version :
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.9.0
 ```
 
 <details>
 <summary><strong>Dossier local, ZIP ou à la main</strong></summary>
 
-1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.8.0.zip) dans un dossier permanent ou clonez le dépôt. L’extension compilée est incluse ; aucune installation avec npm n’est nécessaire.
+1. Décompressez le [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.9.0.zip) dans un dossier permanent ou clonez le dépôt. L’extension compilée est incluse ; aucune installation avec npm n’est nécessaire.
 
    ```sh
-   git clone --branch v0.8.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.9.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Dans ce dossier, lancez l’installateur (Node.js 24 ou plus récent). Vérifiez l’aperçu et confirmez.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes, et Waypoints 0.8 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
+OpenCode Desktop 2.6 ne charge plus Waypoints 0.2.1 ni les versions précédentes, et Waypoints 0.9 ne se charge pas dans OpenCode Desktop 2.5.1. Dans cette version, retirez toute autre entrée de Waypoints, fixez la version 0.2.1 avec **une seule** de ces commandes et ne mettez pas cette entrée à jour :
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -177,10 +177,10 @@ Si vous utilisiez une copie locale, retirez d’abord son chemin de `opencode.js
 
 #### La bande
 
-Ouvrez une session où vous avez envoyé au moins deux messages. La bande est une étroite colonne de carrés juste à gauche du texte de la conversation, le message le plus ancien en haut. Elle reste à côté du texte quand le panneau latéral s’ouvre ou que les onglets sont à gauche, et elle monte quand la zone de saisie s’agrandit. Dans une fenêtre étroite, et dans OpenCode Desktop avant la version 2.6.4, elle a sa propre colonne sur le bord droit de la fenêtre. Le carré du message que vous lisez est mis en évidence ; les carrés colorés sont des marques. Une longue session est abrégée comme la pagination d’un tableau : la bande montre le premier message, le dernier et ceux qui entourent celui que vous lisez, avec **…** à la place des autres. Cliquez sur un **…** pour voir les messages qu’il cache ; la molette de la souris ne fait pas défiler la bande, ni la conversation tant que le pointeur est sur un carré. La bande suit de nouveau votre lecture quand vous faites défiler la conversation. Un **…** montre ce qu’il cache : ses points prennent les couleurs des marques, un trait plein signale un compactage et un trait en pointillé un changement de jour. Laissez le pointeur dessus pour voir combien de messages marqués et de compactages il contient et, dans une session de plusieurs jours, les dates qu’il couvre. Tant que l’agent attend votre réponse à une question, la bande se place juste au-dessus ; si la question a beaucoup d’options, le haut de la bande peut passer sur l’en-tête de la session.
+Ouvrez une session où vous avez envoyé au moins deux messages. La bande est une rangée de carrés au milieu de l’en-tête de la session, le message le plus ancien en premier. Quand elle n’y tient pas (un titre long, le panneau latéral ouvert dans une petite fenêtre, les onglets à gauche), elle se place à côté des boutons de l’en-tête, avec moins de carrés si nécessaire. Dans une fenêtre étroite, c’est une colonne sur le bord droit de la fenêtre. Le carré du message que vous lisez est mis en évidence ; les carrés colorés sont des marques. Une longue session est abrégée comme la pagination d’un tableau : la bande montre le premier message, le dernier et ceux qui entourent celui que vous lisez, avec **…** à la place des autres. Cliquez sur un **…** pour voir les messages qu’il cache ; la molette de la souris ne fait pas défiler la bande, ni la conversation tant que le pointeur est sur un carré. La bande suit de nouveau votre lecture quand vous faites défiler la conversation. Les points d’un **…** prennent les couleurs des marques qu’il cache. Laissez le pointeur dessus pour voir combien de messages marqués et de compactages il contient et, dans une session de plusieurs jours, les dates qu’il couvre.
 
 - **Aller à un message :** cliquez sur un carré. La conversation va à ce message, même s’il se trouve loin en arrière, dans une partie de l’historique pas encore chargée. Le carré clignote pendant que Waypoints cherche le message ; s’il ne peut pas l’atteindre en quelques secondes, un bref avis le signale.
-- **Revenir en arrière :** après un saut, un carré **↩** apparaît en haut de la bande. Il vous ramène au début du message que vous lisiez, pas à l’endroit exact de l’écran. Il retient les 20 derniers sauts de chaque session jusqu’à la fermeture de la fenêtre.
+- **Revenir en arrière :** après un saut, **↩** apparaît au début de la bande. Il vous ramène au début du message que vous lisiez, pas à l’endroit exact de l’écran. Il retient les 20 derniers sauts de chaque session jusqu’à la fermeture de la fenêtre.
 - **Aperçu :** laissez le pointeur sur un carré pour voir le numéro, l’heure, le début de votre message et le nombre de pièces jointes. La carte affiche aussi le début de la réponse si OpenCode l’a chargée ou si Waypoints en garde encore l’extrait en mémoire. Pour les anciens messages, il faudra parfois d’abord vous y rendre. Si sa marque a un nom, il apparaît en premier.
 - **Clavier :** lancez **Waypoints: aller à la bande** depuis la palette de commandes. Utilisez ensuite les touches fléchées, **Début** et **Fin** pour passer d’un carré à l’autre et **Entrée** pour aller au message. Waypoints dessine son propre contour autour du carré sélectionné au clavier.
 
@@ -192,7 +192,7 @@ Sous chaque réponse, **↑ #7 · 16:37** indique auquel de vos messages elle r�
 
 #### Marques
 
-Faites un clic droit sur un carré et choisissez l’une des cinq couleurs sous **Marquer**. Dans la conversation, faites un clic droit sur l’un de vos messages et choisissez une option comme **Marquer en rouge**. Le carré prend cette couleur. Choisissez **Retirer la marque** dans l’un ou l’autre menu pour l’effacer. Quand une session a des marques, un carré **★** en bas de la bande n’affiche que les messages marqués ; cliquez de nouveau dessus pour les voir tous. Un lecteur d’écran reçoit aussi la couleur : **Message 7, marqué en rouge**.
+Faites un clic droit sur un carré et choisissez l’une des cinq couleurs sous **Marquer**. Dans la conversation, faites un clic droit sur l’un de vos messages et choisissez une option comme **Marquer en rouge**. Le carré prend cette couleur. Choisissez **Retirer la marque** dans l’un ou l’autre menu pour l’effacer. Quand une session a des marques, **★**, à la fin de la bande, n’affiche que les messages marqués ; cliquez de nouveau dessus pour les voir tous. Un lecteur d’écran reçoit aussi la couleur : **Message 7, marqué en rouge**.
 
 Faites un clic droit sur une réponse pour marquer le message auquel elle répond : c’est la même marque, sur le même carré. Les options apparaissent quand OpenCode a chargé les deux. Pour noter à quoi sert une marque, faites un clic droit sur son carré et choisissez **Donner un nom…** : 60 caractères au maximum, comme « Décision : utiliser le cache ». Le nom apparaît en premier dans la carte d’aperçu, et un lecteur d’écran le reçoit après la couleur. **Changer le nom…** le modifie, et l’enregistrer vide le retire. Une nouvelle couleur garde le nom ; **Retirer la marque** efface les deux. Les noms sont enregistrés avec les marques, sur cet ordinateur.
 
@@ -202,7 +202,7 @@ Les marques sont conservées par session et suivent le message, pas son numéro.
 
 Le menu d’un carré et celui de vos messages dans la conversation proposent aussi **Réutiliser**. Le texte de ce message est inséré à l’endroit du curseur dans la zone où vous écrivez, qui reçoit le focus : vous pouvez le modifier avant de l’envoyer. Si ce que vous aviez écrit ne se termine pas par une espace ou un saut de ligne, un saut de ligne est inséré avant le texte. Waypoints n’envoie jamais rien et ne remplace ni n’efface jamais ce que vous aviez écrit. Les pièces jointes ne sont pas copiées ; pour un message qui en avait, l’option devient **Réutiliser (sans pièces jointes)**. Pour une commande, vous retrouvez ce que vous aviez tapé. Si le message ne peut pas être lu, un bref avis le signale.
 
-Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, l’option est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser : son menu dans la conversation n’a pas cette option, et dans le menu de son carré elle est grisée. Quand les paramètres sont ouverts, la bande à côté de la conversation n’est pas affichée ; là où la bande est sur le bord de la fenêtre, l’option du menu d’un carré ne fait rien tant que les paramètres sont ouverts.
+Cela ne fonctionne que dans la session affichée : dans le menu d’un carré, l’option est grisée quand elle n’est pas utilisable. Un message qui ne contient que des pièces jointes n’a pas de texte à réutiliser : son menu dans la conversation n’a pas cette option, et dans le menu de son carré elle est grisée. Quand les paramètres sont ouverts, la bande de l’en-tête n’est pas affichée ; là où la bande est sur le bord de la fenêtre, l’option du menu d’un carré ne fait rien tant que les paramètres sont ouverts.
 
 #### Compactage
 
@@ -210,7 +210,7 @@ Un court trait entre deux carrés indique où le contexte a été compacté. Lai
 
 #### Jours
 
-Un trait en pointillé entre deux carrés indique où commence un nouveau jour, selon l’horloge de cet ordinateur. Laissez le pointeur dessus pour voir le jour. Une session qui tient en une journée n’en a aucun.
+Deux points entre deux carrés (un trait en pointillé dans une fenêtre étroite) indiquent où commence un nouveau jour, selon l’horloge de cet ordinateur. Laissez le pointeur dessus pour voir le jour. Une session qui tient en une journée n’en a aucun.
 
 </details>
 
@@ -258,13 +258,13 @@ L’interface des extensions d’OpenCode Desktop est encore expérimentale, et 
 
 ## Dans le terminal
 
-Dans le terminal d’OpenCode (OpenCode 2.6.6 ou une version ultérieure), Waypoints affiche les mêmes numéros sous forme de grille de carrés dans la barre latérale. L’installation ci-dessus suffit.
+Dans le terminal d’OpenCode (OpenCode 2.6.6 ou une version ultérieure), Waypoints affiche les mêmes numéros sous forme de grille dans la barre latérale. L’installation ci-dessus suffit.
 
-<img width="100%" alt="Une session d’exemple dans le terminal d’OpenCode. Dans la barre latérale à droite, sous Context, la grille de Waypoints : les carrés 1 à 3, un trait en pointillé portant la mention « aujourd’hui », 4 et 5 (5 en vert), un trait plein là où le contexte a été compacté, puis 6 à 10 (7 en violet)" src="docs/screenshots/fr/terminal.png">
+<img width="100%" alt="Une session d’exemple dans le terminal d’OpenCode. Dans la barre latérale à droite, sous Context, la grille de Waypoints : 1 à 3 sous « hier » et 4 à 10 sous « aujourd’hui », avec le 5 sur fond vert, le 7 sur fond violet et une fine barre après le 5, là où le contexte a été compacté" src="docs/screenshots/fr/terminal.png">
 
-- **Cliquez** sur un carré, ou tapez `/wp 7`, pour aller au message 7.
-- **Faites un clic droit** sur un carré, ou tapez `/wp-mark 7`, pour le marquer.
-- **★** n’affiche que les carrés marqués ; **↩** vous ramène en arrière.
+- **Cliquez** sur un numéro, ou tapez `/wp 7`, pour aller au message 7.
+- **Faites un clic droit** sur un numéro, ou tapez `/wp-mark 7`, pour le marquer.
+- **★** n’affiche que les numéros marqués ; **↩** vous ramène en arrière.
 
 <details>
 <summary><strong>Le terminal : installation, utilisation et limites</strong></summary>
@@ -281,12 +281,12 @@ Chacune des méthodes ci-dessus place Waypoints dans `opencode.json`, d’où Op
 
 #### Utilisation
 
-La grille se trouve dans la barre latérale, sous **Context**, le message le plus ancien en premier, avec les numéros qu’affiche OpenCode Desktop. Son en-tête indique **Waypoints · 230** dès que la liste complète des messages de la session est connue. Un carré marqué prend la couleur de sa marque. Un trait en pointillé avec la date indique où commence un nouveau jour, et un trait plein où le contexte a été compacté. Un message qui n’a que des pièces jointes est en gris ; un message en file d’attente est estompé et n’a pas de numéro. Dans une longue session, la grille montre le premier message et les plus récents, avec **[ … ]** à la place des autres : cliquez dessus pour voir les messages qu’il cache. Les sessions de sous-agents n’ont pas de grille.
+La grille se trouve dans la barre latérale, sous **Context**, le message le plus ancien en premier, avec les numéros qu’affiche OpenCode Desktop. Son en-tête indique **Waypoints · 230** dès que la liste complète des messages de la session est connue. Un numéro marqué prend pour fond la couleur de sa marque. Dans une session de plusieurs jours, le nom de chaque jour est au-dessus de ses numéros. Une fine barre entre deux numéros indique où le contexte a été compacté : laissez le pointeur dessus pour voir si le compactage était automatique ou manuel, et quand. Un message qui n’a que des pièces jointes est en gris ; un message en file d’attente est un point gris, sans numéro. Quand les numéros ne tiennent pas tous, la grille les montre par pages, avec toujours le premier et le dernier message : cliquez sur **‹** pour les messages précédents et sur **›** pour les suivants. Laissez le pointeur sur une flèche pour voir lesquels elle montre. Les sessions de sous-agents n’ont pas de grille.
 
-- **Aller à un message :** cliquez sur un carré, ou tapez `/wp 7` dans la zone où vous écrivez.
-- **Marquer :** faites un clic droit sur un carré, ou tapez `/wp-mark 7`. Une boîte de dialogue affiche l’heure et le début du message, les cinq couleurs et **Retirer la marque**.
-- **★** dans l’en-tête n’affiche que les carrés marqués ; cliquez de nouveau dessus pour les voir tous.
-- **↩** dans l’en-tête vous ramène au carré de votre saut précédent, ou à la fin de la conversation après votre premier saut.
+- **Aller à un message :** cliquez sur un numéro, ou tapez `/wp 7` dans la zone où vous écrivez.
+- **Marquer :** faites un clic droit sur un numéro, ou tapez `/wp-mark 7`. Une boîte de dialogue affiche l’heure et le début du message, les cinq couleurs et **Retirer la marque**.
+- **★** dans l’en-tête n’affiche que les numéros marqués ; cliquez de nouveau dessus pour les voir tous.
+- **↩** dans l’en-tête vous ramène au numéro de votre saut précédent, ou à la fin de la conversation après votre premier saut.
 - **Ctrl+P** liste les commandes du terminal : **Waypoints: aller au message…** et **Waypoints: marquer un message…** demandent le numéro ; **Waypoints: revenir en arrière**, **Waypoints: afficher ou masquer la grille** et **Waypoints: diagnostic** n’en demandent aucun.
 
 Les textes suivent la langue définie par votre système (`LC_ALL`, `LC_MESSAGES` ou `LANG`). Les mots propres au terminal, comme **Jump to message**, sont en anglais.
@@ -294,14 +294,14 @@ Les textes suivent la langue définie par votre système (`LC_ALL`, `LC_MESSAGES
 #### Limites
 
 - À 120 colonnes ou moins, le terminal masque sa barre latérale, et la grille avec elle. Appuyez sur **Ctrl+X**, puis sur **B**, pour l’afficher. Le terminal enregistre ce choix dans son `cli.json` et le garde pour toutes les sessions, même dans une fenêtre plus large : appuyez sur les mêmes touches pour le changer. `/wp 7` et `/wp-mark 7` fonctionnent aussi quand la barre latérale est masquée.
-- Impossible d’aller à un message qui n’a que des pièces jointes : un clic sur son carré ouvre à la place **Jump to message** du terminal, avec un bref avis. Waypoints fait de même chaque fois qu’il ne peut pas être sûr d’arriver au bon message.
+- Impossible d’aller à un message qui n’a que des pièces jointes : un clic sur son numéro ouvre à la place **Jump to message** du terminal, avec un bref avis. Waypoints fait de même chaque fois qu’il ne peut pas être sûr d’arriver au bon message.
 - **↩** ne connaît que les sauts faits avec Waypoints, pas les défilements faits à la main.
-- Les marques posées dans le terminal sont conservées sur l’ordinateur où il tourne, séparément de celles d’OpenCode Desktop : un carré marqué dans l’un ne l’est pas dans l’autre.
+- Les marques posées dans le terminal sont conservées sur l’ordinateur où il tourne, séparément de celles d’OpenCode Desktop : un numéro marqué dans l’un ne l’est pas dans l’autre.
 - Pas d’aperçu, pas de noms pour les marques, pas de **Réutiliser**, pas de numéro ni d’heure sous les réponses, et le message que vous lisez n’est pas mis en évidence.
 - Il faut OpenCode 2.6.6 ou une version ultérieure dans le terminal.
 - Avec Waypoints dans `opencode.json`, le terminal le charge aussi, y compris quand une mise à jour apporte la partie terminal, et sans demander : le terminal n’a pas de boîte de dialogue de consentement pour les extensions. **Waypoints: afficher ou masquer la grille** masque la grille.
 
-Vérifié dans le terminal d’OpenCode 2.6.7 sous Linux, lancé sans écran dans un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : la grille dans des sessions de 2, 30 et 230 messages, les clics et `/wp` vers le début, le milieu et la fin, le premier saut dans un terminal tout juste ouvert, dans une session avec des réponses en markdown et un résumé de compactage, la palette de commandes ouverte juste après un saut (elle reste ouverte), un saut choisi dans la palette de commandes, un message n’ayant qu’une pièce jointe, des marques posées par clic droit et par `/wp-mark` qui restent après un redémarrage, **★**, **↩**, les traits de compactage et de jour, un terminal étroit et un terminal de faible hauteur, une session de sous-agent, des messages en file d’attente, Waypoints dans `opencode.json`, dans `cli.json` et installé depuis un registre npm local jetable, une copie locale (ZIP ou dépôt cloné) dans l’un ou l’autre fichier, les textes en espagnol, et le fait qu’aucune session n’est modifiée. La version 0.6.0 a aussi été installée depuis npm et depuis son tag GitHub, en vérifiant la grille, des sauts par clic et **Waypoints: diagnostic**, ainsi que `opencode plugin remove` pour npm. Les clics et les touches ont été simulés. Non vérifié : Windows, macOS, un vrai modèle, un serveur sur un autre ordinateur et les thèmes autres que celui par défaut.
+Vérifié dans le terminal d’OpenCode 2.6.7 sous Linux, lancé sans écran dans un profil jetable, avec des sessions d’exemple auxquelles répondait un faux modèle : la grille dans des sessions de 2, 30 et 230 messages, les clics et `/wp` vers le début, le milieu et la fin, le premier saut dans un terminal tout juste ouvert, dans une session avec des réponses en markdown et un résumé de compactage, la palette de commandes ouverte juste après un saut (elle reste ouverte), un saut choisi dans la palette de commandes, un message n’ayant qu’une pièce jointe, des marques posées par clic droit et par `/wp-mark` qui restent après un redémarrage, **★**, **↩**, la barre de compactage et son texte, les noms des jours, les flèches et leur texte, un terminal étroit et un terminal de faible hauteur, une session de sous-agent, des messages en file d’attente, Waypoints dans `opencode.json`, dans `cli.json` et installé depuis un registre npm local jetable, une copie locale (ZIP ou dépôt cloné) dans l’un ou l’autre fichier, les textes en espagnol, et le fait qu’aucune session n’est modifiée. La version 0.6.0 a aussi été installée depuis npm et depuis son tag GitHub, en vérifiant la grille, des sauts par clic et **Waypoints: diagnostic**, ainsi que `opencode plugin remove` pour npm. Les clics et les touches ont été simulés. Non vérifié : Windows, macOS, un vrai modèle, un serveur sur un autre ordinateur et les thèmes autres que celui par défaut.
 
 </details>
 

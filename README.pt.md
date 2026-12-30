@@ -22,20 +22,20 @@
 ---
 
 > [!IMPORTANT]
-> **O Waypoints 0.8 precisa do OpenCode Desktop 2.6.1 ou posterior, e do OpenCode 2.6.6 ou posterior no terminal.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
+> **O Waypoints 0.9 precisa do OpenCode Desktop 2.6.1 ou posterior, e do OpenCode 2.6.6 ou posterior no terminal.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
 
 Um plugin não oficial para o OpenCode Desktop, e também para o OpenCode no terminal: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. As imagens e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/br/hero-dark.png">
-  <img width="100%" alt="Uma sessão de exemplo no OpenCode Desktop com a faixa de quadrados numerados à esquerda do texto da conversa: ↩ em cima, os quadrados 5 e 7 marcados a verde e a roxo, uma linha depois do 5 onde o contexto foi compactado, reticências no lugar do 8 e do 9, e depois o 10 e o ★. Por baixo de cada resposta, ↑ #4 · 10:42 indica a mensagem a que responde e quando foi enviada" src="docs/screenshots/br/hero-light.png">
+  <img width="100%" alt="Uma sessão de exemplo no OpenCode Desktop com a faixa de quadrados numerados ao centro do cabeçalho da sessão: ↩ antes dela, os quadrados 5 e 7 marcados a verde e a roxo, um traço curto depois do 5 onde o contexto foi compactado, reticências no lugar do 8 e do 9, depois o 10 e, no fim, o ★. Por baixo de cada resposta, ↑ #4 · 10:42 indica a mensagem a que responde e quando foi enviada" src="docs/screenshots/br/hero-light.png">
 </picture>
 
 <table>
 <tr>
 <td width="50%">
 
-<img width="400" alt="A faixa depois de um salto, com o quadrado ↩ no topo" src="docs/screenshots/br/jump.png">
+<img width="400" alt="A faixa depois de um salto, com ↩ antes do primeiro quadrado" src="docs/screenshots/br/jump.png">
 
 **Saltar e voltar**<br>
 Clique num quadrado para ir para essa mensagem; o ↩ leva-o de volta.
@@ -61,7 +61,7 @@ Cinco cores para marcar uma mensagem e, se quiser, um nome. O ★ mostra só as 
 </td>
 <td width="50%">
 
-<img width="400" alt="Por baixo de duas respostas, ↑ #1 · 10:42 e ↑ #2 · 10:42" src="docs/screenshots/br/time.png">
+<img width="400" alt="Por baixo de uma resposta, ↑ #3 · 10:42" src="docs/screenshots/br/time.png">
 
 **Número e hora**<br>
 Por baixo de cada resposta: a que mensagem responde e quando a enviou.
@@ -79,16 +79,16 @@ A sua mensagem de volta na caixa onde escreve. Nada é enviado.
 </td>
 <td width="50%">
 
-<img width="400" alt="Uma linha contínua depois do quadrado 2, de uma compactação, e uma linha pontilhada depois do 3, onde começa o dia de hoje" src="docs/screenshots/br/days.png">
+<img width="400" alt="Um traço curto depois do quadrado 2, de uma compactação, e dois pontos depois do 3, onde começa o dia de hoje" src="docs/screenshots/br/days.png">
 
 **Dias e compactações**<br>
-Uma linha pontilhada para um novo dia, uma contínua para uma compactação.
+Dois pontos para um novo dia, um traço curto para uma compactação.
 
 </td>
 </tr>
 </table>
 
-## Instalação · v0.8.0
+## Instalação · v0.9.0
 
 **Já tem o Waypoints?** Se o instalou pelo npm, basta executar `opencode plugin update opencode-waypoints`. Se veio de uma tag do GitHub ou de uma cópia local, remova-o primeiro: o comando que usou com `remove` em vez de `add`, ou o caminho dele em `opencode.json(c)`.
 
@@ -99,16 +99,16 @@ opencode plugin add opencode-waypoints
 Ative-o quando o OpenCode Desktop perguntar; o plugin não pede nenhuma permissão adicional. Ou, para fixar esta versão:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.9.0
 ```
 
 <details>
 <summary><strong>Pasta local, ZIP ou à mão</strong></summary>
 
-1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.8.0.zip) para uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não precisa de instalar nada com npm.
+1. Extraia o [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.9.0.zip) para uma pasta permanente ou clone o repositório. O plugin compilado está incluído; não precisa de instalar nada com npm.
 
    ```sh
-   git clone --branch v0.8.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.9.0 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. Nessa pasta, execute o instalador (Node.js 24 ou mais recente). Reveja a pré-visualização e confirme.
@@ -138,7 +138,7 @@ opencode plugin add github:itsfinidi/opencode-waypoints#v0.8.0
 <details>
 <summary><a name="desktop-2-5-1"></a><strong>OpenCode Desktop 2.5.1</strong></summary>
 
-O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores, e o Waypoints 0.8 não carrega no OpenCode Desktop 2.5.1. Nessa versão, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
+O OpenCode Desktop 2.6 já não carrega o Waypoints 0.2.1 nem as versões anteriores, e o Waypoints 0.9 não carrega no OpenCode Desktop 2.5.1. Nessa versão, remova qualquer outra entrada do Waypoints, fixe a versão 0.2.1 com **um** destes comandos e não atualize essa entrada:
 
 ```sh
 opencode plugin add opencode-waypoints@0.2.1
@@ -177,10 +177,10 @@ Se está a passar de uma cópia local, retire primeiro o caminho dela de `openco
 
 #### A faixa
 
-Abra uma sessão em que tenha enviado pelo menos duas mensagens. A faixa é uma coluna estreita de quadrados logo à esquerda do texto da conversa, com a mensagem mais antiga em cima. Mantém-se ao lado do texto quando o painel lateral se abre ou os separadores estão à esquerda, e sobe quando a caixa onde escreve cresce. Numa janela estreita, e no OpenCode Desktop anterior ao 2.6.4, tem uma coluna própria na margem direita da janela. O quadrado da mensagem que está a ler fica realçado; os quadrados coloridos são marcas. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que rodeiam a que está a ler, com **…** no lugar das restantes. Clique num **…** para ver as mensagens que ele esconde; a roda do rato não move a faixa, nem a conversa enquanto o ponteiro está sobre um quadrado. A faixa volta a acompanhar a sua leitura quando desloca a conversa. Um **…** mostra o que esconde: os seus pontos ficam com as cores das marcas, uma linha contínua indica uma compactação e uma pontilhada uma mudança de dia. Deixe o ponteiro sobre ele para ver quantas mensagens marcadas e compactações há lá dentro e, numa sessão de vários dias, as datas que abrange. Enquanto o agente espera pela sua resposta a uma pergunta, a faixa fica logo acima dela; se a pergunta tiver muitas opções, o topo da faixa pode ficar sobre o cabeçalho da sessão.
+Abra uma sessão em que tenha enviado pelo menos duas mensagens. A faixa é uma fila de quadrados ao centro do cabeçalho da sessão, com a mensagem mais antiga primeiro. Quando não cabe aí (um título longo, o painel lateral aberto numa janela pequena, os separadores à esquerda), fica junto dos botões do cabeçalho, com menos quadrados se for preciso. Numa janela estreita é uma coluna na margem direita da janela. O quadrado da mensagem que está a ler fica realçado; os quadrados coloridos são marcas. Uma sessão longa é cortada como os números de página de uma tabela: a faixa mostra a primeira mensagem, a última e as que rodeiam a que está a ler, com **…** no lugar das restantes. Clique num **…** para ver as mensagens que ele esconde; a roda do rato não move a faixa, nem a conversa enquanto o ponteiro está sobre um quadrado. A faixa volta a acompanhar a sua leitura quando desloca a conversa. Os pontos de um **…** ficam com as cores das marcas que esconde. Deixe o ponteiro sobre ele para ver quantas mensagens marcadas e compactações há lá dentro e, numa sessão de vários dias, as datas que abrange.
 
 - **Saltar:** clique num quadrado. A conversa vai para essa mensagem, mesmo quando está muito para trás, numa parte do histórico ainda não carregada. O quadrado pisca enquanto o Waypoints procura a mensagem; se não a conseguir alcançar em poucos segundos, um aviso breve di-lo.
-- **Voltar:** depois de um salto, aparece um quadrado **↩** no topo da faixa. Leva-o de volta ao início da mensagem que estava a ler, não ao ponto exato do ecrã. Guarda os últimos 20 saltos de cada sessão até fechar a janela.
+- **Voltar:** depois de um salto, aparece **↩** no início da faixa. Leva-o de volta ao início da mensagem que estava a ler, não ao ponto exato do ecrã. Guarda os últimos 20 saltos de cada sessão até fechar a janela.
 - **Pré-visualização:** deixe o ponteiro sobre um quadrado para ver o número, a hora, o início da sua mensagem e o número de anexos. O cartão também mostra o início da resposta se o OpenCode a tiver carregado ou se o Waypoints ainda guardar o excerto em memória. Nas mensagens mais antigas, poderá ter de saltar primeiro para lá. Se a marca tiver um nome, este aparece primeiro.
 - **Teclado:** execute **Waypoints: ir para a faixa** na paleta de comandos. Depois use as teclas de seta, **Home** e **End** para passar de um quadrado a outro e **Enter** para saltar. O Waypoints desenha o seu próprio anel à volta do quadrado em que está o teclado.
 
@@ -192,7 +192,7 @@ Por baixo de cada resposta, **↑ #7 · 16:37** diz a qual das suas mensagens el
 
 #### Marcas
 
-Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito numa das suas mensagens e escolha uma opção como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para a retirar. Quando uma sessão tem marcas, um quadrado **★** na parte de baixo da faixa mostra apenas as mensagens marcadas; volte a clicar nele para as ver todas. Um leitor de ecrã recebe também a cor: **Mensagem 7, marcada de vermelho**.
+Clique com o botão direito num quadrado e escolha uma das cinco cores em **Marcar**. Na conversa, clique com o botão direito numa das suas mensagens e escolha uma opção como **Marcar de vermelho**. O quadrado fica com essa cor. Escolha **Remover marca** em qualquer um dos menus para a retirar. Quando uma sessão tem marcas, o **★**, no fim da faixa, mostra apenas as mensagens marcadas; volte a clicar nele para as ver todas. Um leitor de ecrã recebe também a cor: **Mensagem 7, marcada de vermelho**.
 
 Clique com o botão direito numa resposta para marcar a mensagem a que ela responde: é a mesma marca, no mesmo quadrado. As opções aparecem quando o OpenCode já carregou as duas. Para anotar para que serve uma marca, clique com o botão direito no quadrado dela e escolha **Dar um nome…**: até 60 caracteres, como «Decisão: usar a cache». O nome aparece primeiro no cartão de pré-visualização, e um leitor de ecrã recebe-o depois da cor. **Mudar o nome…** altera-o, e guardá-lo vazio retira-o. Uma cor nova mantém o nome; **Remover marca** apaga os dois. Os nomes são guardados com as marcas, neste computador.
 
@@ -202,7 +202,7 @@ As marcas são guardadas por sessão e acompanham a mensagem, não o número del
 
 O menu de um quadrado e o das suas mensagens na conversa têm também **Usar de novo**. Põe o texto dessa mensagem na caixa onde escreve, onde está o cursor, e leva o teclado para lá, para que o possa alterar antes de o enviar. Se o que já tinha escrito não terminar num espaço ou numa mudança de linha, o texto entra numa linha nova. O Waypoints nunca envia nada e nunca substitui nem apaga o que já tinha escrito. Os anexos não são copiados; numa mensagem que os tinha, a opção diz **Usar de novo (sem anexos)**. Num comando, recebe o que escreveu. Se a mensagem não puder ser lida, um aviso breve di-lo.
 
-Só funciona na sessão que está a ver: no menu de um quadrado, a opção fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo: o menu dela na conversa não tem essa opção e, no menu do seu quadrado, a opção fica desativada. Com as Configurações abertas, a faixa ao lado da conversa não é mostrada; onde a faixa está na margem da janela, a opção no menu de um quadrado não faz nada até fechar as Configurações.
+Só funciona na sessão que está a ver: no menu de um quadrado, a opção fica desativada quando não pode ser usada. Uma mensagem só com anexos não tem texto para usar de novo: o menu dela na conversa não tem essa opção e, no menu do seu quadrado, a opção fica desativada. Com as Configurações abertas, a faixa do cabeçalho não é mostrada; onde a faixa está na margem da janela, a opção no menu de um quadrado não faz nada até fechar as Configurações.
 
 #### Compactação
 
@@ -210,7 +210,7 @@ Uma linha curta entre dois quadrados mostra onde o contexto foi compactado. Deix
 
 #### Dias
 
-Uma linha pontilhada entre dois quadrados mostra onde começa um novo dia, segundo o relógio deste computador. Deixe o ponteiro sobre ela para ver o dia. Uma sessão que cabe num só dia não tem nenhuma.
+Dois pontos entre dois quadrados (uma linha pontilhada numa janela estreita) mostram onde começa um novo dia, segundo o relógio deste computador. Deixe o ponteiro sobre eles para ver o dia. Uma sessão que cabe num só dia não tem nenhuma.
 
 </details>
 
@@ -258,13 +258,13 @@ A interface de plugins do OpenCode Desktop ainda é experimental, e o Waypoints 
 
 ## No terminal
 
-No terminal do OpenCode (OpenCode 2.6.6 ou posterior), o Waypoints mostra os mesmos números numa grelha de quadrados na barra lateral. A instalação acima também serve para o terminal.
+No terminal do OpenCode (OpenCode 2.6.6 ou posterior), o Waypoints mostra os mesmos números numa grelha na barra lateral. A instalação acima também serve para o terminal.
 
-<img width="100%" alt="Uma sessão de exemplo no terminal do OpenCode, com os textos do Waypoints em português do Brasil. Na barra lateral à direita, por baixo de Context, a grelha do Waypoints: os quadrados 1 a 3, uma linha pontilhada que diz hoje, 4 e 5 (5 a verde), uma linha contínua onde o contexto foi compactado e depois 6 a 10 (7 a roxo)" src="docs/screenshots/br/terminal.png">
+<img width="100%" alt="Uma sessão de exemplo no terminal do OpenCode, com os textos do Waypoints em português do Brasil. Na barra lateral à direita, por baixo de Context, a grelha do Waypoints: de 1 a 3 por baixo de «ontem» e de 4 a 10 por baixo de «hoje», com o 5 em fundo verde, o 7 em fundo roxo e uma barra fina depois do 5, onde o contexto foi compactado" src="docs/screenshots/br/terminal.png">
 
-- **Clique** num quadrado, ou escreva `/wp 7`, para saltar para a mensagem 7.
-- **Clique com o botão direito** num quadrado, ou escreva `/wp-mark 7`, para o marcar.
-- **★** mostra apenas os quadrados marcados; **↩** leva-o de volta.
+- **Clique** num número, ou escreva `/wp 7`, para saltar para a mensagem 7.
+- **Clique com o botão direito** num número, ou escreva `/wp-mark 7`, para o marcar.
+- **★** mostra apenas os números marcados; **↩** leva-o de volta.
 
 <details>
 <summary><strong>O terminal: instalação, utilização e limites</strong></summary>
@@ -281,12 +281,12 @@ Qualquer uma das formas acima põe o Waypoints no `opencode.json`, e é daí que
 
 #### Utilização
 
-A grelha fica na barra lateral, por baixo de **Context**, com a mensagem mais antiga primeiro e os mesmos números que o OpenCode Desktop mostra. O cabeçalho diz **Waypoints · 230** assim que a lista completa das mensagens da sessão é conhecida. Um quadrado marcado fica com a cor da sua marca. Uma linha pontilhada com a data mostra onde começa um novo dia, e uma contínua onde o contexto foi compactado. Uma mensagem só com anexos fica a cinzento; uma que espera na fila fica esbatida e sem número. Numa sessão longa, a grelha mostra a primeira mensagem e as mais recentes, com **[ … ]** no lugar das restantes: clique nele para ver as mensagens que esconde. As sessões de subagentes não têm grelha.
+A grelha fica na barra lateral, por baixo de **Context**, com a mensagem mais antiga primeiro e os mesmos números que o OpenCode Desktop mostra. O cabeçalho diz **Waypoints · 230** assim que a lista completa das mensagens da sessão é conhecida. Um número marcado fica com a cor da sua marca como fundo. Numa sessão de vários dias, o nome de cada dia fica por cima dos seus números. Uma barra fina entre dois números mostra onde o contexto foi compactado: deixe o ponteiro sobre ela para ver se a compactação foi automática ou manual, e quando. Uma mensagem só com anexos fica a cinzento; uma que espera na fila é um ponto cinzento, sem número. Quando os números não cabem todos, a grelha mostra-os por páginas, sempre com a primeira e a última mensagem: clique em **‹** para as mensagens anteriores e em **›** para as seguintes. Deixe o ponteiro sobre uma seta para ver quais mostra. As sessões de subagentes não têm grelha.
 
-- **Saltar:** clique num quadrado ou escreva `/wp 7` na caixa onde escreve.
-- **Marcar:** clique com o botão direito num quadrado ou escreva `/wp-mark 7`. Uma caixa de diálogo mostra a hora e o início da mensagem, as cinco cores e **Remover marca**.
-- **★** no cabeçalho mostra apenas os quadrados marcados; volte a clicar para os ver todos.
-- **↩** no cabeçalho volta ao quadrado para onde saltou antes, ou ao fim da conversa depois do primeiro salto.
+- **Saltar:** clique num número ou escreva `/wp 7` na caixa onde escreve.
+- **Marcar:** clique com o botão direito num número ou escreva `/wp-mark 7`. Uma caixa de diálogo mostra a hora e o início da mensagem, as cinco cores e **Remover marca**.
+- **★** no cabeçalho mostra apenas os números marcados; volte a clicar para os ver todos.
+- **↩** no cabeçalho volta ao número para onde saltou antes, ou ao fim da conversa depois do primeiro salto.
 - **Ctrl+P** lista os comandos do terminal: **Waypoints: ir para a mensagem…** e **Waypoints: marcar uma mensagem…** pedem o número; **Waypoints: voltar**, **Waypoints: mostrar ou ocultar a grade** e **Waypoints: diagnóstico** não pedem nada.
 
 Os textos seguem o idioma definido pelo seu sistema (`LC_ALL`, `LC_MESSAGES` ou `LANG`); como não há português europeu, aparecem em português do Brasil. As palavras do próprio terminal, como **Jump to message**, estão em inglês.
@@ -294,14 +294,14 @@ Os textos seguem o idioma definido pelo seu sistema (`LC_ALL`, `LC_MESSAGES` ou 
 #### Limites
 
 - Com 120 colunas ou menos, o terminal esconde a barra lateral, e com ela a grelha. Prima **Ctrl+X** e depois **B** para a mostrar. O terminal guarda esta escolha no seu `cli.json` e mantém-na em todas as sessões, mesmo numa janela mais larga: prima as mesmas teclas para a mudar. `/wp 7` e `/wp-mark 7` funcionam com a barra lateral escondida.
-- Não é possível ir para uma mensagem que só tem anexos: um clique no seu quadrado abre antes o **Jump to message** do terminal, com um aviso breve. O Waypoints faz o mesmo sempre que não tem a certeza de chegar à mensagem certa.
+- Não é possível ir para uma mensagem que só tem anexos: um clique no seu número abre antes o **Jump to message** do terminal, com um aviso breve. O Waypoints faz o mesmo sempre que não tem a certeza de chegar à mensagem certa.
 - **↩** só conhece os saltos feitos com o Waypoints, não os deslocamentos feitos à mão.
-- As marcas feitas no terminal ficam guardadas no computador onde ele corre, à parte das do OpenCode Desktop: um quadrado marcado num não aparece marcado no outro.
+- As marcas feitas no terminal ficam guardadas no computador onde ele corre, à parte das do OpenCode Desktop: um número marcado num não aparece marcado no outro.
 - Não há pré-visualização, nem nomes nas marcas, nem **Usar de novo**, nem número ou hora por baixo das respostas, nem destaque da mensagem que está a ler.
 - Precisa do OpenCode 2.6.6 ou posterior no terminal.
 - Com o Waypoints no `opencode.json`, o terminal também o carrega, mesmo quando uma atualização traz a parte do terminal, e não pergunta antes: o terminal não tem janela de consentimento para plugins. **Waypoints: mostrar ou ocultar a grade** esconde a grelha.
 
-Verificado no terminal do OpenCode 2.6.7 em Linux, executado sem ecrã num perfil descartável, com sessões de exemplo respondidas por um modelo falso: a grelha em sessões de 2, 30 e 230 mensagens, cliques e `/wp` perto do início, a meio e no fim, o primeiro salto num terminal acabado de abrir, numa sessão com respostas em markdown e um resumo de compactação, a paleta de comandos aberta logo após um salto (continua aberta), um salto escolhido na paleta de comandos, uma mensagem só com um anexo, marcas feitas com o botão direito e com `/wp-mark` que se mantêm após um reinício, **★**, **↩**, as linhas de compactação e de dia, um terminal estreito e outro baixo, uma sessão de subagente, mensagens na fila, o Waypoints no `opencode.json`, no `cli.json` e instalado a partir de um registo npm local e descartável, uma cópia local (ZIP ou repositório clonado) em qualquer um dos dois ficheiros, os textos em espanhol, e que nenhuma sessão muda. A versão 0.6.0 foi também instalada a partir do npm e da sua tag do GitHub, verificando a grelha, saltos com um clique e **Waypoints: diagnóstico**, além de `opencode plugin remove` no caso do npm. Os cliques e as teclas foram simulados. Não verificado: Windows, macOS, um modelo real, um servidor noutro computador e temas que não sejam o predefinido.
+Verificado no terminal do OpenCode 2.6.7 em Linux, executado sem ecrã num perfil descartável, com sessões de exemplo respondidas por um modelo falso: a grelha em sessões de 2, 30 e 230 mensagens, cliques e `/wp` perto do início, a meio e no fim, o primeiro salto num terminal acabado de abrir, numa sessão com respostas em markdown e um resumo de compactação, a paleta de comandos aberta logo após um salto (continua aberta), um salto escolhido na paleta de comandos, uma mensagem só com um anexo, marcas feitas com o botão direito e com `/wp-mark` que se mantêm após um reinício, **★**, **↩**, a barra de compactação e o seu texto, os nomes dos dias, as setas e o seu texto, um terminal estreito e outro baixo, uma sessão de subagente, mensagens na fila, o Waypoints no `opencode.json`, no `cli.json` e instalado a partir de um registo npm local e descartável, uma cópia local (ZIP ou repositório clonado) em qualquer um dos dois ficheiros, os textos em espanhol, e que nenhuma sessão muda. A versão 0.6.0 foi também instalada a partir do npm e da sua tag do GitHub, verificando a grelha, saltos com um clique e **Waypoints: diagnóstico**, além de `opencode plugin remove` no caso do npm. Os cliques e as teclas foram simulados. Não verificado: Windows, macOS, um modelo real, um servidor noutro computador e temas que não sejam o predefinido.
 
 </details>
 

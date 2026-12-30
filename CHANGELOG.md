@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.9.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.9.0) — The strip goes in the header, and a clearer grid in the terminal
+
+In OpenCode Desktop:
+
+- The strip is now in the session's header, in its middle, oldest message first.
+  Beside the text it could cover part of a wide table; in the header it covers
+  nothing.
+- It looks like one piece: only the message you are reading and the marked ones
+  have a box of their own. ↩ goes before it and ★ after it.
+- When it does not fit in the middle (a long title, the side panel open in a
+  small window, the tabs on the left), it goes beside the header's buttons, with
+  fewer squares if need be. In a narrow window it is still a column at the
+  window's right edge.
+- A compaction is a short line between two squares, and a new day is two dots.
+  The dots of "…" still take the colours of the marks it hides; its days and
+  compactions are now only in its hover text.
+- Cards and hover texts open below the strip. The left and right arrow keys move
+  along it too.
+
+In the terminal:
+
+- The numbers have no brackets and stand in straight columns. A mark fills its
+  number with its colour.
+- A compaction is a thin bar between two numbers; rest the pointer on it for its
+  text. In a session of several days, the name of each day goes over its numbers.
+- ‹ and › turn the pages of a session that does not fit, in place of "[ … ]".
+  Rest the pointer on one to see which messages it shows.
+- The title stands out like the sidebar's own, with ★ and ↩ at the end of its
+  line.
+- From message 100 on, a row has six numbers instead of seven, so a long session
+  may need one more page.
+
+The guides in other languages were translated without a native speaker's review.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.9.0`.
+
 ## [0.8.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.8.0) — The strip goes in the conversation
 
 - In OpenCode Desktop, the strip is now right beside the conversation's text, on
