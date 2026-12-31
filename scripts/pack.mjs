@@ -11,7 +11,9 @@ const pictures = `https://raw.githubusercontent.com/itsfinidi/opencode-waypoints
 const stage = mkdtempSync(join(tmpdir(), "waypoints-pack-"))
 try {
   for (const file of ["gui", "tui", "LICENSE"]) cpSync(new URL(`../${file}`, import.meta.url), join(stage, file), { recursive: true })
-  const manifest = { name, version, description, keywords, license, repository, exports }
+  // npm compares this address with the repository that publishes: it needs the whole of it.
+  const source = { type: "git", url: `git+https://github.com/${repository.replace(/^github:/, "")}.git` }
+  const manifest = { name, version, description, keywords, license, repository: source, exports }
   writeFileSync(join(stage, "package.json"), JSON.stringify(manifest, null, 2) + "\n")
   writeFileSync(join(stage, "README.md"), `# OpenCode Waypoints
 
@@ -34,6 +36,8 @@ Already have it? \`opencode plugin update ${name}\`
 - **Marks.** Right-click a square to mark it or use it again. There are five colours, and **Add a name…** says what a mark is for. ★ shows only the marked ones.
 - **Mark from a reply.** Right-click a reply to mark the message it answers.
 - **Use again.** Your message goes back into the box where you type. Nothing is sent.
+- **Remind the agent.** After a compaction, right-click its line: the messages you marked before it go back into the box where you type, with their numbers and names. Nothing is sent.
+- **Find a message.** "Waypoints: find a message…" in the command palette filters your messages as you type.
 - **Number and time.** Under each reply, "↑ #7 · 4:37 PM" gives the number of the message it answers and when you sent it.
 - **Days and compactions.** Two dots for a new day, a short line where the context was compacted.
 
@@ -41,7 +45,7 @@ Already have it? \`opencode plugin update ${name}\`
 
 ## In the terminal
 
-A grid of the same numbers in the sidebar, with ‹ and › to turn its pages. Click a number or type \`/wp 7\` to jump to a message; right-click it or type \`/wp-mark 7\` to mark it. Marks have no names there, and there is no preview and no **Use again**.
+A grid of the same numbers in the sidebar, with ‹ and › to turn its pages. Click a number or type \`/wp 7\` to jump to a message, or \`/wp\` and some words to find it; right-click it or type \`/wp-mark 7\` to mark it. Marks have no names there, and there is no preview, no **Use again** and no way to remind the agent of what is marked.
 
 ![A sample session in OpenCode's terminal, with the Waypoints grid in the sidebar](${pictures}/terminal.png)
 
