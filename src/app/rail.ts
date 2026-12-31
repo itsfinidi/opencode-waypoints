@@ -45,6 +45,8 @@ const CONTROL_SPACE = 8
 const ARRIVAL_SECONDS = 1.5
 /** How long a click on the square that took a gap's place still counts as one more click on the gap, in seconds. */
 const LATE_SECONDS = 1.5
+/** What the header takes to get its whole width when the side panel closes, in seconds: about 0.2, and some more. */
+const GROW_SECONDS = 0.5
 
 export interface RailDeps {
   ui: Ui
@@ -165,6 +167,10 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   let tabs = false
   /** For the header `key` tells apart: a whole strip was drawn there, and one did not fit. */
   let fit = { key: "", whole: false, short: false }
+  /** The session whose side panel was open when the header was drawn last. */
+  let paneled: string | undefined
+  /** The wait for the header to get its whole width after that panel closes. */
+  let growing: { cancel(): void } | undefined
   /** The window's width as `window.right` last had it, in points. */
   let wide = 0
   /** Where the strip was drawn last. */
@@ -481,7 +487,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
    * Whether the strip goes short in the header `key` tells apart. The app says `compact` for what it drew
    * last: once the strip is short, the title fits and it no longer does. Growing back then would start all
    * over, for ever, so a whole strip that did not fit stays short until the header changes. What the app says
-   * before a whole one was drawn there is about the header before.
+   * before a whole one was drawn there is about the header before. A panel that closes gives its room back
+   * little by little, and what did not fit meanwhile is asked once more at the end (`grow`).
    */
   function short(compact: boolean, key: string): boolean {
     if (fit.key !== key) fit = { key, whole: false, short: false }
@@ -489,12 +496,40 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     else if (fit.whole) fit.short = true
     return compact || fit.short
   }
+  /** Sees the side panel of `sessionId` close, and asks again whether a whole strip fits once the header has grown. */
+  function grow(sessionId: string) {
+    const open = panelWidth() !== ""
+    const closed = !open && paneled === sessionId
+    paneled = open ? sessionId : undefined
+    if (!closed && !open) return
+    growing?.cancel()
+    growing = undefined
+    if (!closed) return
+    growing = guard(
+      "rail.grow",
+      () =>
+        deps.delay(GROW_SECONDS, () =>
+          guard(
+            "rail.grow",
+            () => {
+              growing = undefined
+              if (!fit.short || !fit.key.startsWith(`${sessionId}:`)) return
+              fit = { key: fit.key, whole: false, short: false }
+              fire()
+            },
+            undefined,
+          ),
+        ),
+      undefined,
+    )
+  }
   /**
    * How the strip goes in the header. In the middle, `room` is what it keeps free there, so the title ends
    * before it; `compact` says the title needs that room, and then the strip goes beside the controls.
    */
   function arrange(said: boolean, sessionId: unknown): { at: "header" | "center"; slots: number; room: number; middle: number } {
     const header = measure()
+    grow(String(sessionId))
     const compact = short(said, `${String(sessionId)}:${wide}:${tabs}:${header ? `${header.width}:${header.tail}` : panelWidth()}`)
     const beside = { at: "header" as const, slots: compact ? MIN_SLOTS : MAX_SLOTS, room: 0, middle: 0 }
     if (!header) return beside

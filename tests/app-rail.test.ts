@@ -822,6 +822,46 @@ test("a strip that got shorter to fit does not grow back until the header change
   expect(settle(at(1400), 9, true).slice(1)).toEqual([9, 9, 9, 9, 9, 9, 9])
 })
 
+test("closing the side panel: what did not fit while the header was still growing is asked again once it has grown", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  const centered = (compact: boolean) => middle(fake, 1400, compact).center !== null
+  expect(centered(false)).toBe(true)
+  const close = () => {
+    fake.panel(800)
+    middle(fake, 1400, true)
+    fake.panel(undefined)
+    // As the app says it while the panel leaves: the title fits, it does not, and it does again.
+    return [centered(false), centered(true), centered(false)]
+  }
+  expect(close()).toEqual([true, false, false])
+  const before = fake.signalOf("center")!.Version()
+  await fake.clock.advance(0.5)
+  expect(fake.signalOf("center")!.Version()).toBeGreaterThan(before)
+  expect(centered(false)).toBe(true)
+  // A title that needs the middle keeps it: asked once, not for ever.
+  close()
+  await fake.clock.advance(0.5)
+  expect([centered(false), centered(true), centered(false), centered(false)]).toEqual([true, false, false, false])
+  await fake.clock.advance(5)
+  expect(centered(false)).toBe(false)
+})
+
+test("opening the panel again before that keeps what the narrower header says", async () => {
+  const fake = await wide(30)
+  fake.read(msgID(15))
+  fake.panel(800)
+  middle(fake, 1400)
+  fake.panel(undefined)
+  middle(fake, 1400, true)
+  fake.panel(800)
+  const slots = (compact: boolean) => shownKeys(middle(fake, 1400, compact).room).length
+  const seen = [slots(false), slots(true), slots(false)]
+  expect(seen[2]).toBe(seen[1])
+  await fake.clock.advance(0.5)
+  expect(slots(false)).toBe(seen[1])
+})
+
 test("nor does it with the tabs down the left side, where the header's width is not known", async () => {
   const fake = await wide(30)
   fake.read(msgID(15))

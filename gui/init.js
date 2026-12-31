@@ -1694,6 +1694,7 @@ var TITLE = 260;
 var CONTROL_SPACE = 8;
 var ARRIVAL_SECONDS = 1.5;
 var LATE_SECONDS = 1.5;
+var GROW_SECONDS = 0.5;
 var appTexts = (i18n) => ({
   t: (key, args) => i18n.T(key, args),
   number: (n) => i18n.Number(n),
@@ -1750,6 +1751,8 @@ function addRail(ctx, deps) {
   let hangs = false;
   let tabs = false;
   let fit = { key: "", whole: false, short: false };
+  let paneled;
+  let growing;
   let wide = 0;
   let last;
   let moves = 0;
@@ -2012,8 +2015,35 @@ function addRail(ctx, deps) {
     else if (fit.whole) fit.short = true;
     return compact || fit.short;
   }
+  function grow(sessionId) {
+    const open = panelWidth() !== "";
+    const closed = !open && paneled === sessionId;
+    paneled = open ? sessionId : void 0;
+    if (!closed && !open) return;
+    growing?.cancel();
+    growing = void 0;
+    if (!closed) return;
+    growing = guard(
+      "rail.grow",
+      () => deps.delay(
+        GROW_SECONDS,
+        () => guard(
+          "rail.grow",
+          () => {
+            growing = void 0;
+            if (!fit.short || !fit.key.startsWith(`${sessionId}:`)) return;
+            fit = { key: fit.key, whole: false, short: false };
+            fire();
+          },
+          void 0
+        )
+      ),
+      void 0
+    );
+  }
   function arrange(said, sessionId) {
     const header = measure();
+    grow(String(sessionId));
     const compact = short(said, `${String(sessionId)}:${wide}:${tabs}:${header ? `${header.width}:${header.tail}` : panelWidth()}`);
     const beside2 = { at: "header", slots: compact ? MIN_SLOTS : MAX_SLOTS, room: 0, middle: 0 };
     if (!header) return beside2;
