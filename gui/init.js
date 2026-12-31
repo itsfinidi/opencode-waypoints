@@ -595,8 +595,35 @@ function addCommands(ctx, deps) {
     );
     into.push(ctx.AddCommand({ id: "back", title: i18n.T("command.back"), requiresSession: true, run: () => guard("command.back", () => rail?.back(), void 0) }));
     into.push(ctx.AddCommand({ id: "focus", title: i18n.T("command.focus"), requiresSession: true, run: () => guard("command.focus", () => rail?.focus(), void 0) }));
+    into.push(ctx.AddCommand({ id: "find", title: i18n.T("command.find"), requiresSession: true, run: () => guardAsync("command.find", deps.find) }));
+    into.push(ctx.AddCommand({ id: "remember", title: i18n.T("command.remember"), requiresSession: true, run: () => guardAsync("command.remember", deps.remind) }));
     into.push(ctx.AddCommand({ id: "diagnose", title: i18n.T("command.diagnose"), run: () => guardAsync("command.diagnose", deps.diagnose) }));
   });
+}
+
+// src/app/composer.ts
+var onItsOwnLine = (draft, text) => draft === "" || /\s$/.test(draft) ? text : `
+${text}`;
+function createComposer(ctx) {
+  const composer = () => ctx.GetService("Composer");
+  const routed = (sessionID) => safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID;
+  const draft = () => {
+    try {
+      const text = composer().Text();
+      return typeof text === "string" ? text : "";
+    } catch {
+      return "";
+    }
+  };
+  return {
+    routed,
+    writable: (sessionID) => composer().Active() === true && routed(sessionID),
+    insert(text) {
+      const box = composer();
+      box.InsertText(onItsOwnLine(draft(), text));
+      box.Focus();
+    }
+  };
 }
 
 // src/app/diagnose.ts
@@ -823,6 +850,22 @@ function sessionFacts(request) {
     if (facts === void 0) throw new SourceFailure("shape", "The session's details or its inbox are not what the server sends");
     return facts;
   };
+}
+
+// src/app/find.ts
+async function findMessage(ctx, deps) {
+  const { texts: x } = deps;
+  const shown = shownList(deps.feed, deps.session);
+  if (shown === void 0 || shown.model.count === 0) return deps.toast(x.t("find.none"));
+  const names = deps.marks.names(shown.key);
+  const marks = deps.marks.of(shown.key).marks;
+  const options = [...shown.model.waypoints.values()].reverse().map((item) => {
+    const name = marks[item.id] === void 0 ? void 0 : names[item.id];
+    const text = item.preview || x.t("preview.attachments", { count: item.files });
+    return { value: item.id, label: `#${x.number(item.number)} \xB7 ${name ? `${name} \xB7 ` : ""}${text}`, description: formatTime(x.date, item.created, x.now()) };
+  });
+  const picked = await ctx.GetService("Dialog").SelectAsync({ title: x.t("find.title"), placeholder: x.t("find.placeholder"), options });
+  if (typeof picked === "string") deps.jump(shown.sessionID, picked);
 }
 
 // src/app/footer.ts
@@ -1200,6 +1243,34 @@ function withDays(items, dayOf2) {
   return rows;
 }
 
+// src/model/remember.ts
+var REMEMBER_MAX = 20;
+var REMEMBER_LENGTH = 2e3;
+function remembered(model, marks, names, before) {
+  const found = [];
+  for (const item of model.items) {
+    if (item.kind === "compaction" && item.id === before) return found;
+    if (item.kind !== "waypoint" || marks.marks[item.id] === void 0) continue;
+    const name = Object.prototype.hasOwnProperty.call(names, item.id) ? names[item.id] : void 0;
+    if (item.preview !== "" || name) found.push({ id: item.id, number: item.number, ...name ? { name } : {} });
+  }
+  return before === void 0 ? found : [];
+}
+function excerpt(text, limit = REMEMBER_LENGTH) {
+  const whole2 = visible(text).trim();
+  let count = 0;
+  let end = 0;
+  for (const point of whole2) {
+    if (count++ === limit) return { text: `${whole2.slice(0, end).trimEnd()}\u2026`, cut: true };
+    end += point.length;
+  }
+  return { text: whole2, cut: false };
+}
+function reminder(intro, parts) {
+  const blocks = parts.map(({ number, name, text }) => [`#${number}${name ? ` \xB7 ${name}` : ""}`, ...text ? [text] : []].join("\n"));
+  return [intro, ...blocks].join("\n\n");
+}
+
 // src/model/window.ts
 var MAX_SLOTS = 9;
 var MIN_SLOTS = 5;
@@ -1510,9 +1581,12 @@ function dayLine(ui2, x, look, m, a, item, key, move) {
   return ui2.box({ key, ...lineBox(look), center: true, ...text.props, ...move }, [look.piece === void 0 ? dotted(ui2, look.square) : colon(ui2), ...text.children]);
 }
 function compactionLine(ui2, x, look, m, a, item, key, move) {
-  const text = explain(ui2, look, look.line, m, a, key, compactionHelp(x, item));
-  return ui2.box(
-    { key, ...lineBox(look), center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, ...text.props, ...move },
+  const recalls = m.recalls?.has(item.id) === true;
+  const text = explain(ui2, look, look.line, m, a, key, recalls ? `${compactionHelp(x, item)}
+${x.t("remember.hint")}` : compactionHelp(x, item));
+  const menu = recalls ? { role: "button", radius: RADIUS, hover: "surface-hover", onContextMenu: (event) => a.lineMenu(item.id, event?.x ?? 0, event?.y ?? 0) } : {};
+  return ui2[recalls ? "frame" : "box"](
+    { key, ...lineBox(look), center: true, ...item.status === "running" ? { opacity: 0.4 } : {}, ...text.props, ...menu, ...move },
     [ui2.box({ ...look.piece === void 0 ? { w: look.square - 4, h: 2, fill: "text-muted" } : { w: 2, h: 12, fill: "text-weak" }, radius: 1 }), ...text.children]
   );
 }
@@ -1620,8 +1694,14 @@ var TITLE = 260;
 var CONTROL_SPACE = 8;
 var ARRIVAL_SECONDS = 1.5;
 var LATE_SECONDS = 1.5;
+var appTexts = (i18n) => ({
+  t: (key, args) => i18n.T(key, args),
+  number: (n) => i18n.Number(n),
+  date: { date: (ms, style) => i18n.Date(ms, style), relativeDay: (days) => i18n.RelativeDay(days) ?? null },
+  now: () => Date.now()
+});
 function addRail(ctx, deps) {
-  const { ui: ui2, feed, session, marks, store, replies, reuse } = deps;
+  const { ui: ui2, feed, session, marks, store, replies, reuse, remember } = deps;
   const timeline = ctx.GetService("Timeline");
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), void 0);
   const i18n = ctx.GetService("I18n");
@@ -1629,12 +1709,7 @@ function addRail(ctx, deps) {
   const toaster = ctx.GetService("Toast");
   const redraw = ctx.CreateSignal();
   const fire = () => redraw.Fire();
-  const texts = {
-    t: (key2, args) => i18n.T(key2, args),
-    number: (n) => i18n.Number(n),
-    date: { date: (ms, style) => i18n.Date(ms, style), relativeDay: (days) => i18n.RelativeDay(days) ?? null },
-    now: () => Date.now()
-  };
+  const texts = appTexts(i18n);
   const toast = (text) => void toaster.Show({ title: text });
   const jumper = createJumper({
     scroll: (sessionID, messageID) => guard("rail.scroll", () => timeline.ScrollToMessage(sessionID, messageID, { highlight: true }) === true, false),
@@ -1820,21 +1895,48 @@ function addRail(ctx, deps) {
     if (typeof typed !== "string" || marks.setName(key2, id, typed)) return;
     if (cleanName(typed) !== "" || marks.of(key2).marks[id] !== void 0) toast(texts.t("name.failed"));
   }
+  async function pick(spec) {
+    menuOpen = true;
+    try {
+      return await menu.OpenAsync(spec);
+    } finally {
+      menuOpen = false;
+    }
+  }
+  const closeCard = () => {
+    if (previewID === void 0) return;
+    previewID = void 0;
+    fire();
+  };
+  async function openLineMenu(id, x, y) {
+    const shown = shownSession();
+    const line = lookup?.model.items.find((item) => item.kind === "compaction" && item.id === id);
+    if (!shown || line?.kind !== "compaction") return;
+    closeCard();
+    const count = remember.count(shown.id, id);
+    const picked = await pick({
+      x,
+      y,
+      items: [
+        { id: "when", title: compactionHelp(texts, line), enabled: false },
+        { kind: "separator" },
+        { id: "remember", title: texts.t("menu.remember", { count: texts.number(count) }), enabled: count > 0 }
+      ]
+    });
+    if (picked === "remember") remember.run(shown.id, id);
+  }
   async function openMenu(id, x, y) {
     const shown = shownSession();
     const number = lookup?.model.numbers.get(id);
     if (!shown || number === void 0) return;
-    if (previewID !== void 0) {
-      previewID = void 0;
-      fire();
-    }
+    closeCard();
     const current = marks.of(shown.key).marks[id];
     const dialog = guard("rail.name", () => {
       const service = ctx.GetService("Dialog");
       return typeof service.PromptAsync === "function" ? service : void 0;
     }, void 0);
     const again = reuse.state(shown.id, id);
-    const spec = {
+    const picked = await pick({
       x,
       y,
       items: [
@@ -1846,14 +1948,7 @@ function addRail(ctx, deps) {
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" }
       ]
-    };
-    let picked;
-    menuOpen = true;
-    try {
-      picked = await menu.OpenAsync(spec);
-    } finally {
-      menuOpen = false;
-    }
+    });
     if (picked === "reuse") return reuse.run(shown.id, id);
     if (picked === "name") return dialog && askName(dialog, shown.key, id, number);
     if (picked === "unmark") marks.set(shown.key, id, void 0);
@@ -1862,6 +1957,7 @@ function addRail(ctx, deps) {
   const actions = {
     jump: (id) => guard("rail.jump", () => late?.id === id ? expectLate(id) : jumpTo(id), void 0),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
+    lineMenu: (id, x, y) => guardAsync("rail.menu", () => openLineMenu(id, x, y)),
     page: (target, from) => guard("rail.page", () => {
       previewID = void 0;
       const { order, slots } = drawn;
@@ -1953,6 +2049,11 @@ function addRail(ctx, deps) {
     const bottom = !held ? (room - used) / 2 : held.from === "tail" ? held.bottom : held.bottom + held.used - used;
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, room };
     if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = void 0;
+    const names = marks.names(shown.key);
+    const recalls = /* @__PURE__ */ new Set();
+    if (hasMarks) {
+      for (const entry of entries) if (entry.kind === "compaction" && entry.status === "completed" && remembered(model, book, names, entry.id).length > 0) recalls.add(entry.id);
+    }
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
       ui2,
@@ -1963,7 +2064,8 @@ function addRail(ctx, deps) {
         ...activeUser !== void 0 ? { activeID: activeUser } : {},
         ...cursor !== void 0 ? { cursorID: cursor } : {},
         marks: book,
-        names: marks.names(shown.key),
+        names,
+        recalls,
         onlyMarked,
         hasMarks,
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,
@@ -2084,6 +2186,9 @@ function addRail(ctx, deps) {
   );
   return {
     place,
+    jump(sessionID, id) {
+      if (shownSession()?.id === sessionID) jumpTo(id);
+    },
     back,
     focus() {
       const shown = shownSession();
@@ -2099,6 +2204,45 @@ function addRail(ctx, deps) {
       settle();
       jumper.cancel();
       stopArrival();
+    }
+  };
+}
+
+// src/app/remember.ts
+function createRemember(deps) {
+  const { feed, session, marks, composer, request, toast, t } = deps;
+  let busy = false;
+  const list = (sessionID, before) => {
+    const shown = shownList(feed, session);
+    return shown?.sessionID === sessionID ? remembered(shown.model, marks.of(shown.key), marks.names(shown.key), before) : void 0;
+  };
+  async function remind(sessionID, before) {
+    const current = session.current();
+    if (current?.id !== sessionID || !composer.routed(sessionID)) return;
+    const found = composer.writable(sessionID) ? list(sessionID, before) : void 0;
+    if (found === void 0) return toast(t("remember.failed"));
+    if (found.length === 0) return toast(t("remember.none"));
+    const picked = found.slice(-REMEMBER_MAX);
+    let shortened = picked.length < found.length;
+    const parts = [];
+    for (const { id, number, name } of picked) {
+      const message = await fetchUserText(request(current.server), sessionID, id).catch(() => void 0);
+      if (session.current()?.server !== current.server || !composer.writable(sessionID)) return;
+      if (message === void 0) return toast(t("remember.failed"));
+      const { text, cut } = excerpt(message.text);
+      shortened || (shortened = cut);
+      if (text || name) parts.push({ number, ...name ? { name } : {}, text });
+    }
+    if (parts.length === 0) return toast(t("remember.none"));
+    composer.insert(reminder(t("remember.intro"), parts));
+    if (shortened) toast(t("remember.shortened"));
+  }
+  return {
+    count: (sessionID, before) => guard("remember.count", () => composer.writable(sessionID) ? list(sessionID, before)?.length ?? 0 : 0, 0),
+    run(sessionID, before) {
+      if (busy) return;
+      busy = true;
+      guardAsync("remember.run", () => remind(sessionID, before).finally(() => busy = false));
     }
   };
 }
@@ -2216,39 +2360,25 @@ function trackReplies(ctx, session) {
 }
 
 // src/app/reuse.ts
-var onItsOwnLine = (draft, text) => draft === "" || /\s$/.test(draft) ? text : `
-${text}`;
-function createReuse(ctx, deps) {
-  const { feed, session, request, toast, t } = deps;
-  const composer = () => ctx.GetService("Composer");
-  const writable = (sessionID) => composer().Active() === true && safeID(shape(ctx.GetService("Sessions").Routed())?.id) === sessionID;
+function createReuse(deps) {
+  const { feed, session, composer, request, toast, t } = deps;
   async function reuse(sessionID, id) {
     const messageID = safeID(id);
     const current = session.current();
     if (messageID === void 0 || current === void 0) return;
-    if (safeID(sessionID) === void 0 || current.id !== sessionID || safeID(shape(ctx.GetService("Sessions").Routed())?.id) !== sessionID) return;
+    if (safeID(sessionID) === void 0 || current.id !== sessionID || !composer.routed(sessionID)) return;
     let message;
     try {
       message = await fetchUserText(request(current.server), current.id, messageID);
     } catch {
       message = void 0;
     }
-    if (!writable(current.id)) return;
+    if (!composer.writable(current.id)) return;
     if (message === void 0 || message.text.trim() === "") {
       toast(t("reuse.failed"));
       return;
     }
-    const box = composer();
-    box.InsertText(onItsOwnLine(draftOf(box), message.text));
-    box.Focus();
-  }
-  function draftOf(box) {
-    try {
-      const text = box.Text();
-      return typeof text === "string" ? text : "";
-    } catch {
-      return "";
-    }
+    composer.insert(message.text);
   }
   return {
     state: (sessionID, id) => guard(
@@ -2257,7 +2387,7 @@ function createReuse(ctx, deps) {
         const shown = shownList(feed, session);
         if (shown === void 0 || typeof sessionID !== "string" || shown.sessionID !== sessionID || typeof id !== "string") return "unavailable";
         const waypoint = shown.model.waypoints.get(id);
-        if (waypoint === void 0 || waypoint.preview === "" || !writable(sessionID)) return "unavailable";
+        if (waypoint === void 0 || waypoint.preview === "" || !composer.writable(sessionID)) return "unavailable";
         return waypoint.files > 0 ? "ready-without-files" : "ready";
       },
       "unavailable"
@@ -2314,19 +2444,27 @@ function startWindow(ctx, host) {
         return shown?.id === sessionID ? markKey(shown.server, shown.id) : void 0;
       });
       const parts = createParts();
-      const reuse = createReuse(ctx, {
+      const reads = {
         feed,
         session,
+        composer: createComposer(ctx),
         request: (route) => serverRequest(server, route),
-        toast: (text) => guard("reuse.toast", () => void ctx.GetService("Toast").Show({ title: text }), void 0),
+        toast: (text) => guard("toast", () => void ctx.GetService("Toast").Show({ title: text }), void 0),
         t: (key) => ctx.GetService("I18n").T(key)
-      });
+      };
+      const reuse = createReuse(reads);
+      const remember = createRemember({ ...reads, marks });
+      const find = () => findMessage(ctx, { feed, session, marks, texts: appTexts(ctx.GetService("I18n")), toast: reads.toast, jump: (sessionID, id) => rail?.jump(sessionID, id) });
+      const remind = () => {
+        const current = session.current();
+        if (current) remember.run(current.id);
+      };
       let rail;
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })));
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse, remember })));
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
       addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));
-      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts, place: () => rail?.place() }) }));
+      parts.add("commands", () => addCommands(ctx, { store, rail, find, remind, diagnose: () => showDiagnose(ctx, { feed, parts, place: () => rail?.place() }) }));
       guard(
         "dispose",
         () => ctx.Disposing.Connect(

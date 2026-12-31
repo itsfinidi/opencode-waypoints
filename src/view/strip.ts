@@ -62,6 +62,8 @@ export interface StripModel {
   marks: Marks
   /** The names of marks, by message. One whose message has no mark is not shown. */
   names?: Readonly<Record<MessageID, string>>
+  /** The compactions with something marked before them: their lines have a menu. */
+  recalls?: ReadonlySet<MessageID>
   onlyMarked: boolean
   hasMarks: boolean
   canGoBack: boolean
@@ -77,6 +79,8 @@ export interface StripActions {
   jump(id: MessageID): void
   /** A right click on a square, at window coordinates. */
   menu(id: MessageID, x: number, y: number): void
+  /** A right click on the line of a compaction in `recalls`, at window coordinates. */
+  lineMenu(id: MessageID, x: number, y: number): void
   /** The gap `id` was pressed: show the messages around `target`. */
   page(target: number, id: Gap["id"]): void
   back(): void
@@ -351,11 +355,13 @@ function dayLine(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, i
   return ui.box({ key, ...lineBox(look), center: true, ...text.props, ...move }, [look.piece === undefined ? dotted(ui, look.square) : colon(ui), ...text.children])
 }
 
-/** A compaction between the two squares where it happened; dimmed while it runs. */
+/** A compaction between the two squares where it happened; dimmed while it runs. A right click opens its menu when it has one. */
 function compactionLine(ui: Ui, x: Texts, look: Look, m: StripModel, a: StripActions, item: Compaction, key: string, move: Move): Node {
-  const text = explain(ui, look, look.line, m, a, key, compactionHelp(x, item))
-  return ui.box(
-    { key, ...lineBox(look), center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), ...text.props, ...move },
+  const recalls = m.recalls?.has(item.id) === true
+  const text = explain(ui, look, look.line, m, a, key, recalls ? `${compactionHelp(x, item)}\n${x.t("remember.hint")}` : compactionHelp(x, item))
+  const menu = recalls ? { role: "button" as const, radius: RADIUS, hover: "surface-hover" as const, onContextMenu: (event: UiEvent) => a.lineMenu(item.id, event?.x ?? 0, event?.y ?? 0) } : {}
+  return ui[recalls ? "frame" : "box"](
+    { key, ...lineBox(look), center: true, ...(item.status === "running" ? { opacity: 0.4 } : {}), ...text.props, ...menu, ...move },
     [ui.box({ ...(look.piece === undefined ? { w: look.square - 4, h: 2, fill: "text-muted" as const } : { w: 2, h: 12, fill: "text-weak" as const }), radius: 1 }), ...text.children],
   )
 }

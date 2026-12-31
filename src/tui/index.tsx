@@ -7,12 +7,14 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createEffect, createRoot, createSignal, untrack } from "solid-js"
 import { guard, guardAsync, problems } from "../guard"
+import { find } from "../model/find"
+import { preview } from "../model/build"
 import type { MessageID } from "../model/types"
 import { SAFE_ID } from "../source/messages"
 import type { FeedState } from "../source/feed"
 import type { Texts } from "../view/texts"
 import { whenLive } from "./commands"
-import { diagnoseLines } from "./dialogs"
+import { diagnoseLines, findChoices } from "./dialogs"
 import { Grid, type GridApp } from "./GridView"
 import { createJumper, morePages, targetOf, type Jumper, type StoreMessage } from "./jump"
 import { whenQuiet, type Timers } from "./settle"
@@ -79,7 +81,7 @@ function setup(context: Context): () => void {
   }
 
   /** Runs `fn` with the routed session's complete list, or says it is still loading. */
-  const withList = async (input: string | undefined, title: string, fn: (sessionID: string, id: MessageID, number: number) => unknown) => {
+  const withList = async (input: string | undefined, title: string, fn: (sessionID: string, id: MessageID, number: number) => unknown, words = false) => {
     const now = live
     const sessionID = now?.routed()
     if (now === undefined || sessionID === undefined || now.isChild(sessionID)) return
@@ -92,7 +94,17 @@ function setup(context: Context): () => void {
     if (text === undefined) return
     const ready = now.shown()
     if (ready === undefined || ready.sessionID !== sessionID) return void toast(texts.t("tui.loading"))
-    const target = targetOf(ready.model, text)
+    let target = targetOf(ready.model, text)
+    if (target === undefined && words && text.trim() !== "") {
+      const found = find(ready.model, text)
+      if (found.length === 0 && !/^#?\d+$/.test(text.trim())) return void toast(texts.t("tui.find.none", { query: preview(text, 40) }))
+      if (found.length === 1) target = found[0]
+      else if (found.length > 1) {
+        const picked = await context.ui.dialog.select({ title: texts.t("find.title"), options: findChoices(texts, found) })
+        if (picked === undefined || now.routed() !== sessionID) return
+        target = found.find((item) => item.id === picked)
+      }
+    }
     if (target === undefined) return void toast(texts.t("tui.jump.unknown", { number: text.trim().slice(0, 12) }))
     await fn(sessionID, target.id, target.number)
   }
@@ -110,7 +122,7 @@ function setup(context: Context): () => void {
         group: GROUP,
         palette: true,
         slash: { name: "wp", arguments: true },
-        run: command("tui.command.jump", (part, input?: string) => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => part.jumper.jump(sessionID, id, number))),
+        run: command("tui.command.jump", (part, input?: string) => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => part.jumper.jump(sessionID, id, number), true)),
       },
       {
         id: "waypoints.mark",

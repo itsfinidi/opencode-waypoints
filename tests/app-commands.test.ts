@@ -21,18 +21,20 @@ async function shown(messages: { id: string; type: string }[] = transcript(30)) 
 
 const command = (fake: ReturnType<typeof fakeCtx>, id: string) => (fake.added.commands as Command[]).find((each) => each.id === id)!
 
-test("four commands, no default keybinds", async () => {
+test("six commands, no default keybinds", async () => {
   const fake = await shown()
   const commands = fake.added.commands as Command[]
   expect(commands.map((each) => [each.id, each.title, each.requiresSession === true])).toEqual([
     ["toggle", "Waypoints: show or hide the strip", false],
     ["back", "Waypoints: go back", true],
     ["focus", "Waypoints: go to the strip", true],
+    ["find", "Waypoints: find a message…", true],
+    ["remember", "Waypoints: remind the agent of what is marked", true],
     ["diagnose", "Waypoints: diagnostics", false],
   ])
   expect(commands.every((each) => each.bind === undefined)).toBe(true)
   fake.speak("es")
-  expect((fake.added.commands as Command[]).map((each) => each.title)).toEqual(["Waypoints: mostrar u ocultar la tira", "Waypoints: volver", "Waypoints: ir a la tira", "Waypoints: diagnóstico"])
+  expect((fake.added.commands as Command[]).map((each) => each.title)).toEqual(["Waypoints: mostrar u ocultar la tira", "Waypoints: volver", "Waypoints: ir a la tira", "Waypoints: buscar un mensaje…", "Waypoints: recordar lo marcado", "Waypoints: diagnóstico"])
 })
 
 test("toggle hides and shows the strip", async () => {

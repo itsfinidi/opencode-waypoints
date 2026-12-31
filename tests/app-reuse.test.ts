@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest"
 import { problems } from "../src/guard"
+import { createComposer } from "../src/app/composer"
 import { createReuse } from "../src/app/reuse"
 import { serverRequest, sessionFacts, trackSession } from "../src/app/session"
 import { safeDelay } from "../src/app/window"
@@ -37,7 +38,7 @@ async function opened(list: { id: string; type: string }[] = SAMPLE) {
   })
   const tracker = trackSession(fake.ctx, feed)
   const toast = vi.fn()
-  const reuse = createReuse(fake.ctx, { feed, session: tracker, request: (route) => serverRequest(server, route), toast, t: (key) => messages.en[key as keyof typeof messages.en] })
+  const reuse = createReuse({ feed, session: tracker, composer: createComposer(fake.ctx), request: (route) => serverRequest(server, route), toast, t: (key) => messages.en[key as keyof typeof messages.en] })
   tracker.start()
   await fake.clock.flush()
   return { fake, reuse, toast }
@@ -89,7 +90,7 @@ test("reuse is unavailable before the list is complete", async () => {
     now: () => AT,
   })
   const tracker = trackSession(fake.ctx, feed)
-  const reuse = createReuse(fake.ctx, { feed, session: tracker, request: (route) => serverRequest(server, route), toast: vi.fn(), t: (key) => key })
+  const reuse = createReuse({ feed, session: tracker, composer: createComposer(fake.ctx), request: (route) => serverRequest(server, route), toast: vi.fn(), t: (key) => key })
   tracker.start()
   expect(reuse.state(SESSION, msgID(1))).toBe("unavailable")
   await fake.clock.flush()
@@ -258,7 +259,7 @@ test("reuse is unavailable, without throwing, when the composer service is", asy
   const feed = createFeed({ request: (path, route) => serverRequest(server, route)(path), facts: (sessionID, route) => sessionFacts(serverRequest(server, route))(sessionID), delay: safeDelay(fake.host.task), now: () => AT })
   const tracker = trackSession(fake.ctx, feed)
   const toast = vi.fn()
-  const reuse = createReuse(fake.ctx, { feed, session: tracker, request: (route) => serverRequest(server, route), toast, t: (key) => key })
+  const reuse = createReuse({ feed, session: tracker, composer: createComposer(fake.ctx), request: (route) => serverRequest(server, route), toast, t: (key) => key })
   tracker.start()
   await fake.clock.flush()
   expect(reuse.state(SESSION, msgID(1))).toBe("unavailable")

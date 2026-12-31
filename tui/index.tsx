@@ -164,6 +164,99 @@ function describe(error) {
   }
 }
 
+// src/model/find.ts
+var fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+function find(model, query) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return [...model.waypoints.values()].reverse().filter((item) => {
+    const text = fold(item.preview);
+    return words.every((word2) => text.includes(word2));
+  });
+}
+
+// src/model/plain.ts
+var TAG_END = 917631;
+var isTag = (code) => code >= 917536 && code <= TAG_END;
+var BLACK_FLAG = 127988;
+function hidden(point, before) {
+  const code = point.codePointAt(0) ?? 0;
+  if (code < 32) return code !== 9 && code !== 10 && code !== 13;
+  if (code < 127) return false;
+  if (code <= 159) return true;
+  if (code >= 917504 && code <= TAG_END) {
+    const last = before?.codePointAt(0) ?? 0;
+    return !(isTag(code) && (last === BLACK_FLAG || isTag(last) && last !== TAG_END));
+  }
+  return code >= 8234 && code <= 8238 || code >= 8288 && code <= 8297 || code === 8203 || code === 65279;
+}
+
+// src/model/build.ts
+var PREVIEW_MAX = 280;
+var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map(), waypoints: /* @__PURE__ */ new Map() };
+function preview(text, limit = PREVIEW_MAX) {
+  const points = [];
+  let space = false;
+  for (const point of text) {
+    if (hidden(point, points.at(-1))) continue;
+    if (/\s/.test(point)) {
+      space = points.length > 0;
+      continue;
+    }
+    if (space) points.push(" ");
+    space = false;
+    points.push(point);
+    if (points.length > limit) break;
+  }
+  if (points.length <= limit) return points.join("");
+  let cut2 = limit;
+  while (cut2 > 0 && !cutsCleanly(points, cut2)) cut2--;
+  return `${points.slice(0, cut2 || limit).join("").trimEnd()}…`;
+}
+var ZWJ = "‍";
+var regional = (point) => {
+  const code = point?.codePointAt(0) ?? 0;
+  return code >= 127462 && code <= 127487;
+};
+function cutsCleanly(points, cut2) {
+  if (joins(points[cut2]) || points[cut2 - 1] === ZWJ) return false;
+  if (!regional(points[cut2])) return true;
+  let start2 = cut2;
+  while (regional(points[start2 - 1])) start2--;
+  return (cut2 - start2) % 2 === 0;
+}
+var joins = (point) => {
+  const code = point?.codePointAt(0) ?? 0;
+  return code >= 768 && code <= 879 || code >= 6832 && code <= 6911 || code >= 8400 && code <= 8447 || code >= 65056 && code <= 65071 || code === 8205 || code === 65038 || code === 65039 || code >= 127995 && code <= 127999;
+};
+function buildModel(input) {
+  if (input.child) return EMPTY;
+  const pending = new Set(input.pending.map((item) => item.id));
+  const boundary = input.revertMessageID;
+  const hidden2 = (id) => boundary !== void 0 && id >= boundary;
+  const compactions = input.compactions.filter((item) => item.status !== "failed" && !hidden2(item.id)).toSorted((left, right) => left.created - right.created);
+  const items = [];
+  const numbers = /* @__PURE__ */ new Map();
+  const waypoints = /* @__PURE__ */ new Map();
+  let next = 0;
+  const placeCompactionsBefore = (created2) => {
+    for (let item = compactions[next]; item && item.created < created2; item = compactions[++next])
+      items.push({ kind: "compaction", id: item.id, created: item.created, status: item.status, reason: item.reason });
+  };
+  for (const user of input.users) {
+    if (pending.has(user.id) || hidden2(user.id) || numbers.has(user.id)) continue;
+    placeCompactionsBefore(user.created);
+    const number = numbers.size + 1;
+    numbers.set(user.id, number);
+    const waypoint = { kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files };
+    waypoints.set(user.id, waypoint);
+    items.push(waypoint);
+  }
+  placeCompactionsBefore(Infinity);
+  for (const item of input.pending) items.push({ kind: "pending", id: item.id, delivery: item.delivery, preview: preview(item.text) });
+  return { items, count: numbers.size, numbers, waypoints };
+}
+
 // src/tui/commands.ts
 async function whenLive(live, name, run, unavailable) {
   const part = guard(name, live, void 0);
@@ -334,6 +427,9 @@ function markChoices(texts, item, current) {
     options: choices.map((value) => ({ title: texts.t(`mark.${value}`), value, category: help })),
     current
   };
+}
+function findChoices(texts, found) {
+  return found.map((item) => ({ title: `${texts.number(item.number)}  ${item.preview}`, value: item.id, footer: formatTime(texts.date, item.created, texts.now()) }));
 }
 function diagnoseLines(texts, diagnosis) {
   const { t } = texts;
@@ -1072,6 +1168,18 @@ var en = {
   "menu.reuse": "Use again",
   "menu.reuse.files": "Use again (without attachments)",
   "reuse.failed": "Couldn't read that message.",
+  "menu.remember": "Remind the agent of what is marked ({{count}})",
+  "remember.hint": "Right-click to remind the agent of what you marked before",
+  "remember.intro": "Keep in mind these earlier messages of mine:",
+  "remember.none": "There is no marked message to remind the agent of.",
+  "remember.failed": "Couldn't read the marked messages.",
+  "remember.shortened": "Part of it was left out to keep it short.",
+  "command.remember": "Waypoints: remind the agent of what is marked",
+  "command.find": "Waypoints: find a message…",
+  "find.title": "Find one of your messages",
+  "find.placeholder": "Type a word or a number",
+  "find.none": "There are no messages to search right now.",
+  "tui.find.none": "No message found for “{{query}}”.",
   "diagnose.title": "Waypoints diagnostics",
   "diagnose.services": "Services",
   "diagnose.slots": "Parts added",
@@ -1153,6 +1261,18 @@ var es = {
   "menu.reuse": "Volver a usar",
   "menu.reuse.files": "Volver a usar (sin adjuntos)",
   "reuse.failed": "No se pudo leer el mensaje.",
+  "menu.remember": "Recordar lo marcado ({{count}})",
+  "remember.hint": "Clic derecho para recordar al agente lo que marcaste antes",
+  "remember.intro": "Ten en cuenta estos mensajes míos anteriores:",
+  "remember.none": "No hay ningún mensaje marcado que recordar.",
+  "remember.failed": "No se pudieron leer los mensajes marcados.",
+  "remember.shortened": "Se ha dejado fuera una parte para que no sea muy largo.",
+  "command.remember": "Waypoints: recordar lo marcado",
+  "command.find": "Waypoints: buscar un mensaje…",
+  "find.title": "Buscar uno de tus mensajes",
+  "find.placeholder": "Escribe una palabra o un número",
+  "find.none": "Ahora no hay mensajes en los que buscar.",
+  "tui.find.none": "No hay ningún mensaje con «{{query}}».",
   "diagnose.title": "Diagnóstico de Waypoints",
   "diagnose.services": "Servicios",
   "diagnose.slots": "Partes añadidas",
@@ -1234,6 +1354,18 @@ var fr = {
   "menu.reuse": "Réutiliser",
   "menu.reuse.files": "Réutiliser (sans pièces jointes)",
   "reuse.failed": "Impossible de lire ce message.",
+  "menu.remember": "Rappeler ce qui est marqué ({{count}})",
+  "remember.hint": "Clic droit pour rappeler à l’agent ce que vous avez marqué avant",
+  "remember.intro": "Garde à l’esprit ces messages que j'ai envoyés plus tôt :",
+  "remember.none": "Aucun message marqué à rappeler.",
+  "remember.failed": "Impossible de lire les messages marqués.",
+  "remember.shortened": "Une partie a été omise pour rester court.",
+  "command.remember": "Waypoints: rappeler ce qui est marqué",
+  "command.find": "Waypoints: chercher un message…",
+  "find.title": "Chercher un de vos messages",
+  "find.placeholder": "Saisissez un mot ou un numéro",
+  "find.none": "Aucun message où chercher pour le moment.",
+  "tui.find.none": "Aucun message trouvé pour « {{query}} ».",
   "diagnose.title": "Diagnostic de Waypoints",
   "diagnose.services": "Services",
   "diagnose.slots": "Éléments ajoutés",
@@ -1315,6 +1447,18 @@ var de = {
   "menu.reuse": "Erneut verwenden",
   "menu.reuse.files": "Erneut verwenden (ohne Anhänge)",
   "reuse.failed": "Nachricht konnte nicht gelesen werden.",
+  "menu.remember": "An Markiertes erinnern ({{count}})",
+  "remember.hint": "Rechtsklick, um den Agenten an vorher Markiertes zu erinnern",
+  "remember.intro": "Berücksichtige diese früheren Nachrichten von mir:",
+  "remember.none": "Es gibt keine markierte Nachricht, an die erinnert werden kann.",
+  "remember.failed": "Die markierten Nachrichten konnten nicht gelesen werden.",
+  "remember.shortened": "Ein Teil wurde weggelassen, damit es kurz bleibt.",
+  "command.remember": "Waypoints: an Markiertes erinnern",
+  "command.find": "Waypoints: Nachricht suchen…",
+  "find.title": "Eine deiner Nachrichten suchen",
+  "find.placeholder": "Wort oder Nummer eingeben",
+  "find.none": "Im Moment gibt es keine Nachrichten zum Durchsuchen.",
+  "tui.find.none": "Keine Nachricht zu „{{query}}“ gefunden.",
   "diagnose.title": "Waypoints-Diagnose",
   "diagnose.services": "Dienste",
   "diagnose.slots": "Hinzugefügte Teile",
@@ -1396,6 +1540,18 @@ var it = {
   "menu.reuse": "Usa di nuovo",
   "menu.reuse.files": "Usa di nuovo (senza allegati)",
   "reuse.failed": "Impossibile leggere il messaggio.",
+  "menu.remember": "Ricorda ciò che è contrassegnato ({{count}})",
+  "remember.hint": "Clic destro per ricordare all’agente ciò che hai contrassegnato prima",
+  "remember.intro": "Tieni presenti questi miei messaggi precedenti:",
+  "remember.none": "Nessun messaggio contrassegnato da ricordare.",
+  "remember.failed": "Impossibile leggere i messaggi contrassegnati.",
+  "remember.shortened": "Una parte è stata omessa per restare breve.",
+  "command.remember": "Waypoints: ricorda ciò che è contrassegnato",
+  "command.find": "Waypoints: cerca un messaggio…",
+  "find.title": "Cerca uno dei tuoi messaggi",
+  "find.placeholder": "Scrivi una parola o un numero",
+  "find.none": "Al momento non ci sono messaggi in cui cercare.",
+  "tui.find.none": "Nessun messaggio trovato per “{{query}}”.",
   "diagnose.title": "Diagnostica di Waypoints",
   "diagnose.services": "Servizi",
   "diagnose.slots": "Parti aggiunte",
@@ -1477,6 +1633,18 @@ var br = {
   "menu.reuse": "Usar de novo",
   "menu.reuse.files": "Usar de novo (sem anexos)",
   "reuse.failed": "Não foi possível ler a mensagem.",
+  "menu.remember": "Lembrar o que está marcado ({{count}})",
+  "remember.hint": "Clique com o botão direito para lembrar ao agente o que você marcou antes",
+  "remember.intro": "Leve em conta estas minhas mensagens anteriores:",
+  "remember.none": "Não há mensagem marcada para lembrar.",
+  "remember.failed": "Não foi possível ler as mensagens marcadas.",
+  "remember.shortened": "Uma parte ficou de fora para não ficar longo.",
+  "command.remember": "Waypoints: lembrar o que está marcado",
+  "command.find": "Waypoints: buscar uma mensagem…",
+  "find.title": "Buscar uma das suas mensagens",
+  "find.placeholder": "Digite uma palavra ou um número",
+  "find.none": "Não há mensagens para buscar no momento.",
+  "tui.find.none": "Nenhuma mensagem encontrada para “{{query}}”.",
   "diagnose.title": "Diagnóstico do Waypoints",
   "diagnose.services": "Serviços",
   "diagnose.slots": "Partes adicionadas",
@@ -1558,6 +1726,18 @@ var zh = {
   "menu.reuse": "再次使用",
   "menu.reuse.files": "再次使用（不含附件）",
   "reuse.failed": "无法读取该消息。",
+  "menu.remember": "提醒智能体已标记的内容（{{count}}）",
+  "remember.hint": "右键单击，提醒智能体你之前标记的内容",
+  "remember.intro": "请记住我之前的这些消息：",
+  "remember.none": "没有可提醒的已标记消息。",
+  "remember.failed": "无法读取已标记的消息。",
+  "remember.shortened": "为保持简短，省略了一部分内容。",
+  "command.remember": "Waypoints: 提醒智能体已标记的内容",
+  "command.find": "Waypoints: 查找消息…",
+  "find.title": "查找你的消息",
+  "find.placeholder": "输入文字或编号",
+  "find.none": "现在没有可查找的消息。",
+  "tui.find.none": "找不到与“{{query}}”匹配的消息。",
   "diagnose.title": "Waypoints 诊断",
   "diagnose.services": "服务",
   "diagnose.slots": "已添加的部分",
@@ -1639,6 +1819,18 @@ var ja = {
   "menu.reuse": "もう一度使う",
   "menu.reuse.files": "もう一度使う（添付ファイルなし）",
   "reuse.failed": "メッセージを読み込めませんでした。",
+  "menu.remember": "マークした内容をエージェントに伝え直す ({{count}})",
+  "remember.hint": "右クリックすると、これより前にマークした内容をエージェントに伝え直せます",
+  "remember.intro": "以前に送った次のメッセージを踏まえてください:",
+  "remember.none": "伝え直すマーク付きメッセージはありません。",
+  "remember.failed": "マークしたメッセージを読み取れませんでした。",
+  "remember.shortened": "長くなりすぎないよう、一部を省きました。",
+  "command.remember": "Waypoints: マークした内容を伝え直す",
+  "command.find": "Waypoints: メッセージを検索…",
+  "find.title": "自分のメッセージを検索",
+  "find.placeholder": "単語または番号を入力",
+  "find.none": "今は検索できるメッセージがありません。",
+  "tui.find.none": "「{{query}}」に一致するメッセージはありません。",
   "diagnose.title": "Waypoints の診断",
   "diagnose.services": "サービス",
   "diagnose.slots": "追加した部分",
@@ -1720,6 +1912,18 @@ var ko = {
   "menu.reuse": "다시 사용",
   "menu.reuse.files": "다시 사용(첨부 파일 제외)",
   "reuse.failed": "메시지를 읽을 수 없습니다.",
+  "menu.remember": "마크한 내용 다시 알리기 ({{count}})",
+  "remember.hint": "마우스 오른쪽 버튼으로 클릭하면 이전에 마크한 내용을 에이전트에게 다시 알립니다",
+  "remember.intro": "내가 전에 보낸 다음 메시지를 기억해 줘:",
+  "remember.none": "다시 알릴 마크된 메시지가 없습니다.",
+  "remember.failed": "마크한 메시지를 읽지 못했습니다.",
+  "remember.shortened": "너무 길어지지 않도록 일부를 뺐습니다.",
+  "command.remember": "Waypoints: 마크한 내용 다시 알리기",
+  "command.find": "Waypoints: 메시지 찾기…",
+  "find.title": "내 메시지 찾기",
+  "find.placeholder": "단어나 번호 입력",
+  "find.none": "지금은 찾을 메시지가 없습니다.",
+  "tui.find.none": "“{{query}}”에 해당하는 메시지가 없습니다.",
   "diagnose.title": "Waypoints 진단",
   "diagnose.services": "서비스",
   "diagnose.slots": "추가한 부분",
@@ -1792,88 +1996,6 @@ function modelInput(users, compactions, facts) {
   };
   if (facts.revertMessageID !== void 0) input.revertMessageID = facts.revertMessageID;
   return input;
-}
-
-// src/model/plain.ts
-var TAG_END = 917631;
-var isTag = (code) => code >= 917536 && code <= TAG_END;
-var BLACK_FLAG = 127988;
-function hidden(point, before) {
-  const code = point.codePointAt(0) ?? 0;
-  if (code < 32) return code !== 9 && code !== 10 && code !== 13;
-  if (code < 127) return false;
-  if (code <= 159) return true;
-  if (code >= 917504 && code <= TAG_END) {
-    const last = before?.codePointAt(0) ?? 0;
-    return !(isTag(code) && (last === BLACK_FLAG || isTag(last) && last !== TAG_END));
-  }
-  return code >= 8234 && code <= 8238 || code >= 8288 && code <= 8297 || code === 8203 || code === 65279;
-}
-
-// src/model/build.ts
-var PREVIEW_MAX = 280;
-var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map(), waypoints: /* @__PURE__ */ new Map() };
-function preview(text, limit = PREVIEW_MAX) {
-  const points = [];
-  let space = false;
-  for (const point of text) {
-    if (hidden(point, points.at(-1))) continue;
-    if (/\s/.test(point)) {
-      space = points.length > 0;
-      continue;
-    }
-    if (space) points.push(" ");
-    space = false;
-    points.push(point);
-    if (points.length > limit) break;
-  }
-  if (points.length <= limit) return points.join("");
-  let cut2 = limit;
-  while (cut2 > 0 && !cutsCleanly(points, cut2)) cut2--;
-  return `${points.slice(0, cut2 || limit).join("").trimEnd()}…`;
-}
-var ZWJ = "‍";
-var regional = (point) => {
-  const code = point?.codePointAt(0) ?? 0;
-  return code >= 127462 && code <= 127487;
-};
-function cutsCleanly(points, cut2) {
-  if (joins(points[cut2]) || points[cut2 - 1] === ZWJ) return false;
-  if (!regional(points[cut2])) return true;
-  let start2 = cut2;
-  while (regional(points[start2 - 1])) start2--;
-  return (cut2 - start2) % 2 === 0;
-}
-var joins = (point) => {
-  const code = point?.codePointAt(0) ?? 0;
-  return code >= 768 && code <= 879 || code >= 6832 && code <= 6911 || code >= 8400 && code <= 8447 || code >= 65056 && code <= 65071 || code === 8205 || code === 65038 || code === 65039 || code >= 127995 && code <= 127999;
-};
-function buildModel(input) {
-  if (input.child) return EMPTY;
-  const pending = new Set(input.pending.map((item) => item.id));
-  const boundary = input.revertMessageID;
-  const hidden2 = (id) => boundary !== void 0 && id >= boundary;
-  const compactions = input.compactions.filter((item) => item.status !== "failed" && !hidden2(item.id)).toSorted((left, right) => left.created - right.created);
-  const items = [];
-  const numbers = /* @__PURE__ */ new Map();
-  const waypoints = /* @__PURE__ */ new Map();
-  let next = 0;
-  const placeCompactionsBefore = (created2) => {
-    for (let item = compactions[next]; item && item.created < created2; item = compactions[++next])
-      items.push({ kind: "compaction", id: item.id, created: item.created, status: item.status, reason: item.reason });
-  };
-  for (const user of input.users) {
-    if (pending.has(user.id) || hidden2(user.id) || numbers.has(user.id)) continue;
-    placeCompactionsBefore(user.created);
-    const number = numbers.size + 1;
-    numbers.set(user.id, number);
-    const waypoint = { kind: "waypoint", id: user.id, number, created: user.created, preview: preview(user.displayText ?? user.text), files: user.files };
-    waypoints.set(user.id, waypoint);
-    items.push(waypoint);
-  }
-  placeCompactionsBefore(Infinity);
-  for (const item of input.pending) items.push({ kind: "pending", id: item.id, delivery: item.delivery, preview: preview(item.text) });
-  return { items, count: numbers.size, numbers, waypoints };
 }
 
 // src/source/feed.ts
@@ -2238,7 +2360,7 @@ function createTexts(lang, now, dictionaries = messages) {
     }
     return String(n);
   };
-  const find = (dictionary, rules, key, count) => {
+  const find2 = (dictionary, rules, key, count) => {
     if (dictionary === void 0) return void 0;
     if (typeof count === "number") {
       const plural = word(dictionary, `${key}.${category(rules, count)}`) ?? word(dictionary, `${key}.other`);
@@ -2275,7 +2397,7 @@ function createTexts(lang, now, dictionaries = messages) {
     t(key, args) {
       try {
         const count = args?.count;
-        const text = find(own, plurals(), key, count) ?? find(english, englishPlurals(), key, count) ?? key;
+        const text = find2(own, plurals(), key, count) ?? find2(english, englishPlurals(), key, count) ?? key;
         return fill(text, args);
       } catch {
         return key;
@@ -2349,7 +2471,7 @@ function setup(context) {
     if (typeof input === "string" && input.trim() !== "") return input;
     return await context.ui.dialog.prompt({ title });
   };
-  const withList = async (input, title, fn) => {
+  const withList = async (input, title, fn, words = false) => {
     const now = live;
     const sessionID = now?.routed();
     if (now === void 0 || sessionID === void 0 || now.isChild(sessionID)) return;
@@ -2361,7 +2483,17 @@ function setup(context) {
     if (text === void 0) return;
     const ready = now.shown();
     if (ready === void 0 || ready.sessionID !== sessionID) return void toast(texts.t("tui.loading"));
-    const target = targetOf(ready.model, text);
+    let target = targetOf(ready.model, text);
+    if (target === void 0 && words && text.trim() !== "") {
+      const found = find(ready.model, text);
+      if (found.length === 0 && !/^#?\d+$/.test(text.trim())) return void toast(texts.t("tui.find.none", { query: preview(text, 40) }));
+      if (found.length === 1) target = found[0];
+      else if (found.length > 1) {
+        const picked = await context.ui.dialog.select({ title: texts.t("find.title"), options: findChoices(texts, found) });
+        if (picked === void 0 || now.routed() !== sessionID) return;
+        target = found.find((item) => item.id === picked);
+      }
+    }
     if (target === void 0) return void toast(texts.t("tui.jump.unknown", { number: text.trim().slice(0, 12) }));
     await fn(sessionID, target.id, target.number);
   };
@@ -2376,7 +2508,7 @@ function setup(context) {
         group: GROUP,
         palette: true,
         slash: { name: "wp", arguments: true },
-        run: command("tui.command.jump", (part, input) => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => part.jumper.jump(sessionID, id, number)))
+        run: command("tui.command.jump", (part, input) => withList(input, texts.t("tui.command.jump"), (sessionID, id, number) => part.jumper.jump(sessionID, id, number), true))
       },
       {
         id: "waypoints.mark",
