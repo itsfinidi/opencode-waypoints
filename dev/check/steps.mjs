@@ -924,6 +924,42 @@ export const STEPS = [
     },
   },
   {
+    id: "L6b",
+    title: "the side panel opens and closes: the strip goes back to the middle of the header",
+    run: async (c) => {
+      await open(c, c.sessions.days)
+      const panel = async (wanted) => {
+        const isOpen = (all) => all.some((each) => each.key === "side-panel" && each.opacity > 0.5 && each.rect[2] > 100)
+        if (isOpen(await elements(c)) !== wanted) await c.app.ins.action("side-toggle", "click")
+        // Until it stops moving, and what the strip waits after that.
+        await sleep(1500)
+        const all = await elements(c)
+        expect(isOpen(all) === wanted, `the side panel is not ${wanted ? "open" : "closed"}`)
+        const header = all.find((each) => each.key === "session-header")?.rect
+        const { column } = checkPlace(all, home(c))
+        return { off: Math.round(column[0] + column[2] / 2 - (header[0] + header[2] / 2)), wide: Math.round(header[2]) }
+      }
+      const seen = []
+      try {
+        const before = await panel(false)
+        expect(Math.abs(before.off) <= 1, `with the panel closed the strip is ${before.off} points off the middle`)
+        for (const width of [800, 926]) {
+          await panel(true)
+          await c.helper.order("resizeSide", { width })
+          const narrow = await panel(true)
+          const after = await panel(false)
+          await shot(c, `l6b-closed-${width}`)
+          expect(Math.abs(after.off) <= 1, `after a panel of ${width} the strip is ${after.off} points off the middle`)
+          seen.push(`panel ${width}: header ${narrow.wide}, then ${after.wide} with the strip in its middle`)
+        }
+        await checkSteady(c)
+      } finally {
+        await panel(false).catch(() => {})
+      }
+      return pass(seen.join("; "))
+    },
+  },
+  {
     id: "L7",
     title: "a real mouse resting on a gap and clicking on: the gap stays put, and at the end the squares close up and the clicks do nothing",
     run: async (c) => {

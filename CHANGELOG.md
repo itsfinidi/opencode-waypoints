@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- In OpenCode Desktop, the strip goes back to the middle of the header when the
+  side panel closes. It stayed beside the header's buttons until the session,
+  the window or the panel changed.
+
 ## [0.10.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.10.0) — Remind the agent of what you marked, and find a message
 
 In OpenCode Desktop:
