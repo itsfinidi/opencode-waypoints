@@ -5,7 +5,7 @@ import type { Texts } from "../../src/view/texts"
 import type { Ui } from "../../src/view/ui"
 
 export interface FakeNode {
-  type: "box" | "col" | "row" | "frame" | "tooltip" | "text" | "switch" | "settingsRow" | "settingsList"
+  type: "box" | "col" | "row" | "frame" | "tooltip" | "text" | "switch" | "settingsRow" | "settingsList" | "virtualList"
   props: Record<string, any>
   children: FakeNode[]
   /** A text node's content. */
@@ -25,6 +25,7 @@ export function fakeUi(): Ui {
     switch: (props: Record<string, any>) => ({ type: "switch", props, children: [] }),
     settingsRow: (props: Record<string, any>, control?: unknown) => ({ type: "settingsRow", props, children: control ? [control] : [] }),
     settingsList: container("settingsList"),
+    virtualList: (props: Record<string, any>) => ({ type: "virtualList", props, children: [] }),
   }
   return fake as unknown as Ui
 }

@@ -98,7 +98,7 @@ After a compaction, your marked messages back in the box where you type. Nothing
 </tr>
 </table>
 
-## Install · v0.10.0
+## Install · v0.10.1
 
 **Already have Waypoints?** For npm, run `opencode plugin update opencode-waypoints` instead. For a GitHub tag or a local copy, first remove it: your command with `remove` instead of `add`, or its path in `opencode.json(c)`.
 
@@ -109,16 +109,16 @@ opencode plugin add opencode-waypoints
 Enable it when OpenCode Desktop asks; it requests no capability. Or, to pin this release:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.10.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.10.1
 ```
 
 <details>
 <summary><strong>Local folder, ZIP or by hand</strong></summary>
 
-1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.10.0.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
+1. Extract the [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.10.1.zip) to a permanent folder or clone the repository. The built plugin is included; no npm install is needed.
 
    ```sh
-   git clone --branch v0.10.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.10.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. In that folder, run the installer (Node.js 24 or newer). Review the preview and confirm.

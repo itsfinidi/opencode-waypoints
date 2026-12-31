@@ -7,6 +7,7 @@ import { addCommands } from "./commands"
 import { createComposer } from "./composer"
 import { createParts } from "./contributions"
 import { showDiagnose } from "./diagnose"
+import { trackEnds } from "./ends"
 import { findMessage } from "./find"
 import { addFooter } from "./footer"
 import { guard } from "../guard"
@@ -88,7 +89,7 @@ export function startWindow(ctx: WindowContext, host: Host): void {
         if (current) remember.run(current.id)
       }
       let rail: Rail | undefined
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse, remember })))
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, ends: trackEnds(ctx, { ui: host.ui, session, replies, delay }), reuse, remember })))
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }))
       addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))

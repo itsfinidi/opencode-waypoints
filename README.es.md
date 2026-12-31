@@ -98,7 +98,7 @@ Tras una compactación, tus mensajes marcados de vuelta en el cuadro donde escri
 </tr>
 </table>
 
-## Instalación · v0.10.0
+## Instalación · v0.10.1
 
 **¿Ya tienes Waypoints?** Si lo instalaste con npm, basta con `opencode plugin update opencode-waypoints`. Si viene de una etiqueta de GitHub o es una copia local, quítalo antes: el comando que usaste con `remove` en lugar de `add`, o su ruta en `opencode.json(c)`.
 
@@ -109,16 +109,16 @@ opencode plugin add opencode-waypoints
 Actívalo cuando OpenCode Desktop te lo pregunte; no pide ningún permiso especial. O, para fijar esta versión:
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.10.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.10.1
 ```
 
 <details>
 <summary><strong>Carpeta local, ZIP o a mano</strong></summary>
 
-1. Descomprime el [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.10.0.zip) en una carpeta permanente o clona el repositorio. El plugin compilado ya viene incluido; no hace falta instalar nada con npm.
+1. Descomprime el [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.10.1.zip) en una carpeta permanente o clona el repositorio. El plugin compilado ya viene incluido; no hace falta instalar nada con npm.
 
    ```sh
-   git clone --branch v0.10.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.10.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. En esa carpeta, ejecuta el instalador (Node.js 24 o posterior). Revisa la vista previa y confirma.

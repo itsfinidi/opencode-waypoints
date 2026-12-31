@@ -488,6 +488,125 @@ test("a message just sent is the one selected, until the reader scrolls back pas
   expect(selected()).toEqual([3])
 })
 
+/** Where the end of a reply is, as the app's list of one row under it says: on screen, or past its foot or its top. */
+const endOf = (fake: ReturnType<typeof fakeCtx>, reply: string, where: "seen" | "below" | "above", sessionId = SESSION) => {
+  const root = fake.render("end", { sessionId, messageId: reply }) as FakeNode | null
+  const list = root && walk(root).find((each) => each.type === "virtualList")
+  if (!list) return false
+  list.props.onVisibleRows({ kind: "visible-rows", ...{ seen: { first: 0, last: 1 }, below: { first: 0, last: 0 }, above: { first: 1, last: 1 } }[where] })
+  return true
+}
+const selectedOf = (fake: ReturnType<typeof fakeCtx>) => walk(draw(fake)!).filter((each) => each.props.selected === true).map((each) => each.props.key)
+/** Sends message `n` in the session shown; its reply is not there yet. */
+async function send(fake: ReturnType<typeof fakeCtx>, n: number) {
+  fake.server.sessions.get(`local/${SESSION}`)!.messages.push(user(msgID(n), 1797521900000))
+  fake.events.emit({ type: "session.inbox.delivered", data: { sessionID: SESSION }, serverId: "local" })
+  await fake.clock.advance(1)
+}
+
+test("after a send, scrolling up goes through every message, and back at the end the last one is selected again", async () => {
+  const fake = await shown(33)
+  fake.read(msgID(33, "a"))
+  endOf(fake, msgID(33, "a"), "seen")
+  await send(fake, 34)
+  expect(selectedOf(fake)).toEqual([square(34)])
+  // Its reply comes: a short one, so the reply to 33 still fills the top of the screen.
+  fake.loadTranscript(SESSION, transcript(34))
+  expect(endOf(fake, msgID(34, "a"), "seen")).toBe(true)
+  expect(selectedOf(fake)).toEqual([square(34)])
+  // Up, inside the reply to 33: the app says nothing new about what is at the top.
+  endOf(fake, msgID(34, "a"), "below")
+  expect(selectedOf(fake)).toEqual([square(33)])
+  endOf(fake, msgID(33, "a"), "below")
+  fake.read(msgID(32, "a"))
+  expect(selectedOf(fake)).toEqual([square(32)])
+  // Down to the end again.
+  fake.read(msgID(33, "a"))
+  expect(selectedOf(fake)).toEqual([square(33)])
+  endOf(fake, msgID(33, "a"), "seen")
+  endOf(fake, msgID(34, "a"), "seen")
+  expect(selectedOf(fake)).toEqual([square(34)])
+})
+
+test("while the last message has no reply yet, scrolling up lets it go and coming back selects it", async () => {
+  const fake = await shown(3)
+  fake.read(msgID(3, "a"))
+  endOf(fake, msgID(3, "a"), "seen")
+  await send(fake, 4)
+  expect(selectedOf(fake)).toEqual([square(4)])
+  endOf(fake, msgID(3, "a"), "below")
+  expect(selectedOf(fake)).toEqual([square(3)])
+  endOf(fake, msgID(3, "a"), "seen")
+  expect(selectedOf(fake)).toEqual([square(4)])
+})
+
+test("with no reply yet and a short one before, the end selects the last message whatever is at the top", async () => {
+  const fake = await shown(4)
+  fake.read(msgID(3, "a"))
+  endOf(fake, msgID(4, "a"), "seen")
+  await send(fake, 5)
+  expect(selectedOf(fake)).toEqual([square(5)])
+  endOf(fake, msgID(4, "a"), "below")
+  expect(selectedOf(fake)).toEqual([square(3)])
+  endOf(fake, msgID(4, "a"), "seen")
+  expect(selectedOf(fake)).toEqual([square(5)])
+})
+
+test("a message sent while reading further up stays selected until the app has gone to the end and the reader leaves it", async () => {
+  const fake = await shown(3)
+  fake.read(msgID(3, "a"))
+  endOf(fake, msgID(3, "a"), "below")
+  await send(fake, 4)
+  expect(selectedOf(fake)).toEqual([square(4)])
+  endOf(fake, msgID(3, "a"), "seen")
+  expect(selectedOf(fake)).toEqual([square(4)])
+  endOf(fake, msgID(3, "a"), "below")
+  expect(selectedOf(fake)).toEqual([square(3)])
+})
+
+test("only the last two replies are watched, only in the session shown", async () => {
+  const fake = await shown(5)
+  const drawn = (n: number, sessionId = SESSION) => fake.render("end", { sessionId, messageId: msgID(n, "a") }) !== null
+  expect([1, 2, 3, 4, 5].map((n) => drawn(n))).toEqual([false, false, false, true, true])
+  expect(drawn(5, OTHER)).toBe(false)
+})
+
+test("an end that went away without a word is forgotten, and one still there says so again", async () => {
+  const fake = await shown(9)
+  fake.read(msgID(8, "a"))
+  endOf(fake, msgID(9, "a"), "seen")
+  expect(selectedOf(fake)).toEqual([square(9)])
+  // Short replies: another one is at the top and the end is still on screen, as the new list says.
+  fake.read(msgID(7, "a"))
+  endOf(fake, msgID(9, "a"), "seen")
+  await fake.clock.advance(1)
+  expect(selectedOf(fake)).toEqual([square(9)])
+  // Far away at once: the app took the end off the screen and nobody said it.
+  fake.read(msgID(2))
+  await fake.clock.advance(1)
+  expect(selectedOf(fake)).toEqual([square(2)])
+})
+
+test("a square of the last screenful is the one selected after clicking it, until the reader moves", async () => {
+  const fake = await shown(9)
+  fake.read(msgID(6, "a"))
+  endOf(fake, msgID(9, "a"), "seen")
+  byKey(draw(fake)!, square(8))!.props.onPress({ kind: "press" })
+  await fake.clock.advance(7)
+  // 8 is on screen, but the conversation has no room to put it at the top.
+  expect(selectedOf(fake)).toEqual([square(8)])
+  endOf(fake, msgID(9, "a"), "below")
+  expect(selectedOf(fake)).toEqual([square(6)])
+  endOf(fake, msgID(9, "a"), "seen")
+  expect(selectedOf(fake)).toEqual([square(9)])
+})
+
+test("without the slot under the replies the strip still follows the top of the screen", async () => {
+  const fake = await shown(5, rootSession(SESSION), true, { refused: ["session.message.footer"] })
+  fake.read(msgID(4, "a"))
+  expect(selectedOf(fake)).toEqual([square(4)])
+})
+
 // ---- In the session's header, or at the edge of a narrow window, which has no such header.
 
 const HEADER_PROPS = { sessionId: SESSION, directory: "/sample/project", active: true, compact: false }

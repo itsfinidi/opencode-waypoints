@@ -17,6 +17,7 @@ import { guard, guardAsync } from "../guard"
 import { createJumper } from "./jump"
 import type { MarkStore } from "./marks"
 import { readSettings, settingsValue } from "./settings"
+import type { Ends } from "./ends"
 import type { Replies } from "./replies"
 import type { Remember } from "./remember"
 import type { Reuse } from "./reuse"
@@ -56,6 +57,8 @@ export interface RailDeps {
   store: StoreService
   delay: FeedDeps["delay"]
   replies: Replies
+  /** Whether the end of the last replies is on screen. */
+  ends: Ends
   /** "Use again" in the square's menu. */
   reuse: Reuse
   /** The marked messages, from a compaction line's menu. */
@@ -97,7 +100,7 @@ export interface Rail {
 }
 
 export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
-  const { ui, feed, session, marks, store, replies, reuse, remember } = deps
+  const { ui, feed, session, marks, store, replies, ends, reuse, remember } = deps
   const timeline = ctx.GetService("Timeline")
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), undefined)
   const i18n = ctx.GetService("I18n")
@@ -197,20 +200,46 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     return question !== undefined && lookup.model.numbers.has(question) ? question : undefined
   }
   /**
-   * The message just sent, and what the app read when it came. The app reads the message at the top
-   * of the screen, and right after a send that is still the reply before: the new message stays
-   * selected until the reader scrolls back past the message before it.
+   * The message just sent, until its reply says where it ends or the reader leaves the end. The app
+   * reads the message at the top of the screen, and right after a send that is still the reply before.
+   * `reached`: the end of that reply has been on screen since, so its going below is the reader's doing.
    */
-  let sent: { id: MessageID; number: number; raw: string | undefined } | undefined
-  /** The user message to show as being read. */
+  let sent: { id: MessageID; number: number; raw: string | undefined; reached: boolean } | undefined
+  /** The message of the last jump, until the reader moves: at the end there may be no room to put it at the top. */
+  let jumped: MessageID | undefined
+  const numberOf = (id: MessageID | undefined) => (id === undefined ? undefined : lookup?.model.numbers.get(id))
+  /** The last message and the one before it. */
+  const lastTwo = () => ({ last: lookup?.ids.at(-1), before: lookup?.ids.at(-2) })
+  /**
+   * The end of the conversation is on screen: the end of the last reply or, while the last message has
+   * none, of the reply before.
+   */
+  const atEnd = () => {
+    const { last, before } = lastTwo()
+    if (last === undefined) return false
+    const where = ends.of(last)
+    if (where !== undefined) return where === "seen"
+    return before !== undefined && ends.of(before) === "seen"
+  }
+  /** The user message to show as being read: the last one at the end of the conversation, or the one at the top of the screen. */
   const reading = (): MessageID | undefined => {
     // No list for a moment (a failed refresh): nothing is shown, and the message just sent is kept.
     if (lookup === undefined) return undefined
     const base = userOf(rawActive)
-    if (sent !== undefined && lookup?.model.numbers.get(sent.id) === sent.number) {
-      if (rawActive === sent.raw) return sent.id
-      const at = base === undefined ? undefined : lookup.model.numbers.get(base)
-      if (at === undefined || at === sent.number || at === sent.number - 1) return sent.id
+    const { last, before } = lastTwo()
+    const where = before === undefined ? undefined : ends.of(before)
+    if (sent !== undefined && where === "seen") sent.reached = true
+    if (last !== undefined && atEnd()) {
+      // What is after the message at the top is on screen too.
+      const target = numberOf(jumped)
+      return target !== undefined && target >= (numberOf(base) ?? Infinity) ? jumped : last
+    }
+    if (sent !== undefined && numberOf(sent.id) === sent.number && ends.of(sent.id) === undefined) {
+      if (!(sent.reached && where === "below")) {
+        if (rawActive === sent.raw) return sent.id
+        const at = numberOf(base)
+        if (at === undefined || at === sent.number || at === sent.number - 1) return sent.id
+      }
     }
     sent = undefined
     return base
@@ -230,6 +259,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
           const ids: MessageID[] = []
           for (const item of state.model.items) if (item.kind === "waypoint") ids[item.number - 1] = item.id
           lookup = { sessionID: state.sessionID, model: state.model, ids }
+          ends.watch(ids.slice(-2))
           // Only a later list of the same session brings arrivals: never the first one, another session's or a reload.
           const before = known?.sessionID === state.sessionID ? known.ids : undefined
           const brought = before ? ids.filter((id) => id !== undefined && !before.has(id)) : []
@@ -239,7 +269,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
             arriving = brought
             const newest = brought.reduce((last, id) => ((state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last) ?? 0) ? id : last))
             const number = state.model.numbers.get(newest)
-            if (number !== undefined) sent = { id: newest, number, raw: rawActive }
+            if (number !== undefined) sent = { id: newest, number, raw: rawActive, reached: false }
+            jumped = undefined
             forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => ((arriving = []), (forget = undefined), fire()), undefined)), undefined)
           }
         } else lookup = undefined
@@ -255,7 +286,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     known = undefined
     previewID = undefined
     menuOpen = false
-    sent = undefined
+    sent = jumped = undefined
     lookup = activeUser = cursor = undefined
     unpin()
     onlyMarked = false
@@ -275,12 +306,25 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     guard(
       "rail.active",
       () => {
-        rawActive = typeof id === "string" ? id : undefined
+        const next = typeof id === "string" ? id : undefined
+        if (next !== rawActive) {
+          rawActive = next
+          if (jumper.seeking() === undefined) jumped = undefined
+          // Another message at the top, not one of the last two: is the end that was on screen still there?
+          const { last, before } = lastTwo()
+          const base = userOf(next)
+          const near = base !== undefined && (base === last || base === before)
+          if (!near && [last, before].some((each) => each !== undefined && ends.of(each) === "seen")) ends.ask()
+        }
         follow()
       },
       undefined,
     ),
   )
+  ends.onChange(() => {
+    if (jumper.seeking() === undefined && !atEnd()) jumped = undefined
+    follow()
+  })
   // The app loaded or dropped part of the conversation: the reply being read may now have its question.
   replies.onChange(() => guard("rail.replies", () => {
     follow()
@@ -297,7 +341,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const number = lookup?.model.numbers.get(id)
     if (!shown || number === undefined) return
     if (id !== activeUser) stacks.set(shown.key, pushBack(stacks.get(shown.key) ?? [], activeUser ? { kind: "message", messageID: activeUser } : { kind: "end" }))
+    jumped = id
     jumper.jump(shown.id, id, number, lookup?.ids[number - 2])
+    follow()
     fire()
   }
 
@@ -311,7 +357,11 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const id = point.kind === "end" ? lookup.ids[lookup.ids.length - 1] : point.messageID
     const number = id === undefined ? undefined : lookup.model.numbers.get(id)
     if (id === undefined || number === undefined) toast(texts.t("back.failed"))
-    else jumper.jump(shown.id, id, number, lookup.ids[number - 2])
+    else {
+      jumped = id
+      jumper.jump(shown.id, id, number, lookup.ids[number - 2])
+      follow()
+    }
     fire()
   }
 

@@ -1,10 +1,27 @@
 # Changelog
 
-## Unreleased
+## [0.10.1](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.10.1) — The right square at the end of the conversation
 
-- In OpenCode Desktop, the strip goes back to the middle of the header when the
-  side panel closes. It stayed beside the header's buttons until the session,
-  the window or the panel changed.
+In OpenCode Desktop:
+
+- The last message is the one selected whenever the end of the conversation is on
+  screen. After sending a message, scrolling up skipped the square of the message
+  before it, and back at the end that one stayed selected instead of the last.
+- Clicking a square near the end selects it even when the conversation has no
+  room to put its message at the top.
+- The strip goes back to the middle of the header when the side panel closes. It
+  stayed beside the header's buttons until the session, the window or the panel
+  changed.
+
+Known limit: when the last replies are so short that they fit on one screen,
+scrolling up can go from the last square to the one of the message at the top
+without selecting those in between.
+
+Nothing changes in the terminal.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.10.1`.
 
 ## [0.10.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.10.0) — Remind the agent of what you marked, and find a message
 
