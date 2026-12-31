@@ -41,7 +41,11 @@ var created = (message) => {
 async function fetchAll(request, sessionID, cancelled, type) {
   const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMITS[type]}&type=${type}`;
   const pick = type === "user" ? toUserInput : toCompactionInput;
-  const keep = (data) => data.map(pick).filter((item) => item !== void 0);
+  const keep = (data) => {
+    const kept = data.map(pick).filter((item) => item !== void 0);
+    if (type === "user" && kept.length < data.length) throw new SourceFailure("shape", "The message list has a question that cannot be read");
+    return kept;
+  };
   const newestFirst = [];
   const cursors = /* @__PURE__ */ new Set();
   let cursor;
@@ -180,6 +184,7 @@ function setMark(marks, id, color) {
   return { version: 1, marks: next };
 }
 function pruneMarks(marks, existing) {
+  if (existing.size === 0) return marks;
   const kept = Object.entries(marks.marks).filter(([id]) => existing.has(id));
   if (kept.length === Object.keys(marks.marks).length) return marks;
   return { version: 1, marks: Object.fromEntries(kept) };
@@ -442,10 +447,10 @@ function windowItems(items, focus, slots, marks) {
       }
       index++;
     } else {
-      const hidden = index > 0 && !shown(index - 1) ? index - 1 : index < count && !shown(index) ? index : -1;
-      if (hidden < 0) entries.push(item);
-      else if (item.kind === "day") gapOf(hidden).days++;
-      else gapOf(hidden).compactions++;
+      const hidden2 = index > 0 && !shown(index - 1) ? index - 1 : index < count && !shown(index) ? index : -1;
+      if (hidden2 < 0) entries.push(item);
+      else if (item.kind === "day") gapOf(hidden2).days++;
+      else gapOf(hidden2).compactions++;
     }
   }
   return entries;
@@ -1789,6 +1794,22 @@ function modelInput(users, compactions, facts) {
   return input;
 }
 
+// src/model/plain.ts
+var TAG_END = 917631;
+var isTag = (code) => code >= 917536 && code <= TAG_END;
+var BLACK_FLAG = 127988;
+function hidden(point, before) {
+  const code = point.codePointAt(0) ?? 0;
+  if (code < 32) return code !== 9 && code !== 10 && code !== 13;
+  if (code < 127) return false;
+  if (code <= 159) return true;
+  if (code >= 917504 && code <= TAG_END) {
+    const last = before?.codePointAt(0) ?? 0;
+    return !(isTag(code) && (last === BLACK_FLAG || isTag(last) && last !== TAG_END));
+  }
+  return code >= 8234 && code <= 8238 || code >= 8288 && code <= 8297 || code === 8203 || code === 65279;
+}
+
 // src/model/build.ts
 var PREVIEW_MAX = 280;
 var EMPTY = { items: [], count: 0, numbers: /* @__PURE__ */ new Map(), waypoints: /* @__PURE__ */ new Map() };
@@ -1796,6 +1817,7 @@ function preview(text, limit = PREVIEW_MAX) {
   const points = [];
   let space = false;
   for (const point of text) {
+    if (hidden(point, points.at(-1))) continue;
     if (/\s/.test(point)) {
       space = points.length > 0;
       continue;
@@ -1830,8 +1852,8 @@ function buildModel(input) {
   if (input.child) return EMPTY;
   const pending = new Set(input.pending.map((item) => item.id));
   const boundary = input.revertMessageID;
-  const hidden = (id) => boundary !== void 0 && id >= boundary;
-  const compactions = input.compactions.filter((item) => item.status !== "failed" && !hidden(item.id)).toSorted((left, right) => left.created - right.created);
+  const hidden2 = (id) => boundary !== void 0 && id >= boundary;
+  const compactions = input.compactions.filter((item) => item.status !== "failed" && !hidden2(item.id)).toSorted((left, right) => left.created - right.created);
   const items = [];
   const numbers = /* @__PURE__ */ new Map();
   const waypoints = /* @__PURE__ */ new Map();
@@ -1841,7 +1863,7 @@ function buildModel(input) {
       items.push({ kind: "compaction", id: item.id, created: item.created, status: item.status, reason: item.reason });
   };
   for (const user of input.users) {
-    if (pending.has(user.id) || hidden(user.id) || numbers.has(user.id)) continue;
+    if (pending.has(user.id) || hidden2(user.id) || numbers.has(user.id)) continue;
     placeCompactionsBefore(user.created);
     const number = numbers.size + 1;
     numbers.set(user.id, number);

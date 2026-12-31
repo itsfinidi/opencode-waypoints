@@ -50,6 +50,11 @@ test("pruneMarks removes only marks of messages that no longer exist", () => {
   expect(pruneMarks(marks, new Set(["msg_1", "msg_2"])).marks).toEqual({ msg_1: "red" })
 })
 
+test("pruneMarks keeps every mark when the list is empty: an empty answer proves nothing", () => {
+  const marks = setMark(none, "msg_1", "red")
+  expect(pruneMarks(marks, new Set())).toBe(marks)
+})
+
 test("pruneMarks returns the same object when every marked message exists", () => {
   const marks: Marks = { version: 1, marks: { msg_1: "red" } }
   expect(pruneMarks(marks, new Set(["msg_1"]))).toBe(marks)

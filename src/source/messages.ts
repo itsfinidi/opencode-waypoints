@@ -80,8 +80,8 @@ const created = (message: Shape): number | undefined => {
 
 /**
  * Every message of one `type` of a session, oldest first, from `GET /api/session/<id>/message?type=`,
- * as Waypoints reads it (`toUserInput`, `toCompactionInput`): of each page only that is kept, and a
- * message it cannot read is left out.
+ * as Waypoints reads it (`toUserInput`, `toCompactionInput`): of each page only that is kept. A
+ * question it cannot read makes the whole list fail (`shape`); such a compaction is only left out.
  *
  * The server pages from the newest message back and its cursor carries the order. It never
  * returns part of the list: a failed page, an empty page with a cursor, a repeated cursor or too
@@ -91,7 +91,12 @@ const created = (message: Shape): number | undefined => {
 export async function fetchAll<K extends ListedType>(request: Request, sessionID: string, cancelled: () => boolean, type: K): Promise<readonly Listed[K][]> {
   const base = `/api/session/${encodeURIComponent(sessionID)}/message?limit=${PAGE_LIMITS[type]}&type=${type}`
   const pick = (type === "user" ? toUserInput : toCompactionInput) as (message: unknown) => Listed[K] | undefined
-  const keep = (data: readonly unknown[]) => data.map(pick).filter((item) => item !== undefined)
+  const keep = (data: readonly unknown[]) => {
+    const kept = data.map(pick).filter((item) => item !== undefined)
+    // Without one of the questions every number after it would be wrong, and its mark would be taken for a gone one.
+    if (type === "user" && kept.length < data.length) throw new SourceFailure("shape", "The message list has a question that cannot be read")
+    return kept
+  }
   const newestFirst: Listed[K][] = []
   const cursors = new Set<string>()
   let cursor: string | undefined

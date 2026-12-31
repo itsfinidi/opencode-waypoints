@@ -1,6 +1,7 @@
 // The names the user gives to marks, kept apart from the colours: a version of the plugin that
 // knows no names reads the marks as they are, and a broken name never costs a mark.
 import { preview } from "./build"
+import { visible } from "./plain"
 import type { MessageID } from "./types"
 
 /** Longest name, in code points. */
@@ -22,7 +23,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 /** What the user typed as a name: one line, at most `NAME_MAX` code points, cut between two characters. Empty when nothing is left. */
 export function cleanName(text: string): string {
-  const line = text.replace(CONTROL, " ").replace(/\s+/g, " ").trim()
+  const line = visible(text.replace(CONTROL, " ")).replace(/\s+/g, " ").trim()
   const cut = preview(line, NAME_MAX)
   // `preview` ends what it cut with an ellipsis; a name is stored without one.
   return cut === line ? line : cut.slice(0, -1).trimEnd()

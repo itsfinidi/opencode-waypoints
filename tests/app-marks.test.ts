@@ -79,8 +79,17 @@ test("a names store that fails leaves the colours working", () => {
   expect(marks.of(HERE).marks).toEqual({ [msgID(1)]: "red" })
   expect(marks.names(HERE)).toEqual({})
   expect(marks.setName(HERE, msgID(1), "Decision")).toBe(false)
-  marks.prune(HERE, new Set())
+  marks.prune(HERE, new Set([msgID(2)]))
   expect(marks.of(HERE).marks).toEqual({})
+})
+
+test("an empty list, as after rewinding to the start, keeps marks and names", () => {
+  const marks = createMarkStore(fakeStore() as unknown as StoreService)
+  marks.set(HERE, msgID(1), "red")
+  marks.setName(HERE, msgID(1), "Decision")
+  marks.prune(HERE, new Set())
+  expect(marks.of(HERE).marks).toEqual({ [msgID(1)]: "red" })
+  expect(marks.names(HERE)).toEqual({ [msgID(1)]: "Decision" })
 })
 
 test("names go with the messages and the sessions that are gone, and listeners hear every change", () => {
@@ -113,6 +122,16 @@ function marked(count: number) {
   fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: transcript(count), inbox: [] })
   return fake
 }
+
+test("a list with a question that cannot be read removes no mark", async () => {
+  const fake = marked(2)
+  const [first, ...rest] = transcript(2)
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: [{ ...first, time: {} } as never, ...rest], inbox: [] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(Object.keys(book(fake)!.sessions[HERE]!)).toHaveLength(3)
+})
 
 test("marks pruned only on ready", async () => {
   const fake = marked(2)
