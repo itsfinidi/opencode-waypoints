@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.10.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.10.0) — Remind the agent of what you marked, and find a message
+
+In OpenCode Desktop:
+
+- **Remind the agent of what is marked.** After a compaction, right-click its
+  line: the messages you marked before it go into the box where you type, each
+  with its number, the name of its mark and its text. What you had written stays,
+  and nothing is sent. The command of the same name takes all the marked messages
+  of the session. At most the last 20 go in, up to 2,000 characters of each, and
+  a notice says when something is left out.
+- **Find a message.** "Waypoints: find a message…", in the command palette, lists
+  your messages and filters them as you type, by the name of the mark and the
+  start of the message.
+
+In the terminal:
+
+- `/wp` takes words too: `/wp cache` goes to the message that has them at its
+  start, or lists them if there are several.
+
+Safer:
+
+- An empty or unreadable answer from the server no longer clears marks or their
+  names. We know of no case where it happened.
+- Control characters, zero-width spaces and the characters that turn the
+  direction of the text around are taken out of previews and of the names of
+  marks.
+- The npm package is now built from the version's tag on GitHub, and npm shows
+  the commit it comes from.
+
+The guides in other languages were translated without a native speaker's review.
+
+An npm entry moves to it with `opencode plugin update opencode-waypoints`. A
+GitHub entry stays on its tag: remove it and add
+`github:itsfinidi/opencode-waypoints#v0.10.0`.
+
 ## [0.9.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.9.0) — The strip goes in the header, and a clearer grid in the terminal
 
 In OpenCode Desktop:

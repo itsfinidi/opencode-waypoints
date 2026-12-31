@@ -925,6 +925,46 @@ const STEPS = [
     },
   },
   {
+    id: "T18",
+    title: "find by words",
+    run: async (c) => {
+      await c.term.open("long")
+      const count = async () => (await c.api.messages(c.sessions.long)).length
+      const before = await count()
+      const run = async (text) => {
+        await c.term.type(text)
+        await c.term.settle(0.4, 3)
+        await c.term.enterWhen((screen) => screen.promptText() === text, `the box where you type holding "${text}"`)
+      }
+      // One match: straight to it.
+      await run("/wp message 137")
+      const one = await c.term.wait(atTop("message 137"), 8000)
+      await c.term.dump("t18-one", "T18: /wp message 137")
+      expect(one !== null, "/wp message 137 did not land on message 137")
+      // Several: a list to pick from, newest first.
+      await run("/wp MESSAGE 22")
+      const listed = await c.term.wait(c.texts.en["find.title"], 5000)
+      const list = await c.term.screen()
+      await c.term.dump("t18-list", "T18: /wp MESSAGE 22")
+      expect(listed !== null && list.has("229  message 229"), "/wp MESSAGE 22 gave no list with message 229")
+      await c.term.type("message 122")
+      await c.term.settle(0.4, 3)
+      await c.term.dump("t18-picked", "T18: message 122 typed in the list")
+      await c.term.enterWhen((screen) => screen.has("122  message 122"), "the list holding message 122")
+      const picked = await c.term.wait(atTop("message 122"), 8000)
+      expect(picked !== null, "picking message 122 did not land on it")
+      // None: a toast, and nothing sent.
+      await run("/wp nothing like this")
+      const toast = await c.term.wait("No message found for", 5000)
+      await c.term.dump("t18-none", "T18: /wp nothing like this")
+      expect(toast !== null, "no toast for words no message has")
+      await sleep(1500)
+      const after = await count()
+      expect(after === before, `the session has ${after} messages, not ${before}: something was sent`)
+      return { status: "PASS", detail: `one match in ${one.toFixed(2)} s, a list for several, a toast for none; ${after} messages before and after` }
+    },
+  },
+  {
     id: "T17",
     title: "can't run",
     run: async (c) => {

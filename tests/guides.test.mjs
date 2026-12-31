@@ -33,7 +33,7 @@ const times = { en: "4:37 PM", es: "16:37", fr: "16:37", de: "16:37", it: "16:37
 // guide shows the Brazilian interface, like its labels.
 const pictures = { "": "en", es: "es", fr: "fr", de: "de", it: "it", pt: "br", br: "br", zh: "zh", ja: "ja", ko: "ko" }
 // The pictures of OpenCode Desktop, and the terminal's (dev/tui/demo.mjs).
-const views = ["hero-dark", "hero-light", "jump", "preview", "marks", "time", "reuse", "days", "terminal"]
+const views = ["hero-dark", "hero-light", "jump", "preview", "marks", "time", "reuse", "remember", "days", "terminal"]
 const file = (code) => (code ? `README.${code}.md` : "README.md")
 const text = (code) => readFileSync(join(root, file(code)), "utf8")
 const english = text("")
@@ -77,8 +77,11 @@ test.each(Object.keys(guides))("guide %s shows every picture of its own language
 test.each(Object.entries(guides))("guide %s quotes the interface as its reader sees it (%s)", (code, locale) => {
   const guide = text(code)
   const ui = messages[locale]
-  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "name.add", "name.change", "menu.mark.red", "menu.reuse", "menu.reuse.files"]
+  const keys = ["settings.rail", "settings.numbers", "command.toggle", "command.back", "command.focus", "command.diagnose", "mark.submenu", "mark.remove", "name.add", "name.change", "menu.mark.red", "menu.reuse", "menu.reuse.files", "command.find", "command.remember"]
   for (const key of keys) expect(guide, key).toContain(`**${ui[key]}**`)
+  expect(guide, "menu.remember").toContain(`**${ui["menu.remember"].replace("{{count}}", "2")}**`)
+  // The French guide sets off the colon with a no-break space, the text for the composer with a plain one.
+  expect(guide.replace(/\u00a0/g, " "), "remember.intro").toContain(ui["remember.intro"].replace(/\u00a0/g, " "))
   // The terminal's commands, and its section (the terminal's own words are English).
   const terminal = section(guide, 3)
   for (const key of ["tui.command.jump", "tui.command.mark", "tui.command.back", "tui.command.toggle", "command.diagnose", "mark.remove"]) expect(terminal, key).toContain(`**${ui[key]}**`)

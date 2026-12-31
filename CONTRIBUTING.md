@@ -48,8 +48,9 @@ Rules the code must keep:
   that its session does not exist.
 - Only `src/app` talks to the app, and only the session's own server is
   contacted.
-- Message text goes only into `ui.text` content, hover texts and the composer
-  when the user asks to use a message again, never into keys, ids or node names.
+- Message text goes only into `ui.text` content, hover texts, the search dialog and
+  the composer when the user asks to use a message again or to remind the agent of
+  the marked ones, never into keys, ids or node names.
   A mark's name is the user's own text: it is stored, shown in the preview card
   and read out with its square, and never logged.
 
@@ -84,9 +85,9 @@ It prints one line per step, `PASS`, `FAIL` or `SKIP`, then the totals.
   its own inspection socket and asks this plugin for what only a plugin can
   read (the routed session, the message being read, slot props).
 - `dev/screenshots.mjs` takes the pictures of the guides from the made-up
-  sessions of `dev/demo.mjs`, in each guide's language (`--only en,es` for some),
+  sessions of `dev/demo.mjs`, in each guide's language (`--only en,es` for some, `--picture remember` for one picture),
   one disposable profile per language, at display scale 2: into
-  `docs/screenshots/<language>/` the window in the light and dark themes and six
+  `docs/screenshots/<language>/` the window in the light and dark themes and seven
   feature pictures of one frame size, cut by `dev/crop.py` (Python 3 with Pillow).
   With `--labels` it also prints the app's own words the guides quote, in each of
   its nine languages.
@@ -123,8 +124,11 @@ After testing, run `npm run pack:plugin` with Node.js 24 and npm. This builds
 the plugin and packs a temporary directory, leaving the checkout private.
 Inspect `opencode-waypoints-<version>.tgz`: only `package.json`, `README.md`,
 `LICENSE`, the files of `gui/` and `tui/index.tsx` belong there. Creating the
-archive does not publish it. Only the reviewed archive from the tagged commit is
-eligible for a separately authorized npm release. Never publish the checkout.
+archive does not publish it. Never publish the checkout. A release goes to npm
+from `.github/workflows/publish.yml`: a version tag builds and packs again and
+sends the archive to npm's staging area, where the maintainer compares it with
+the reviewed one and approves it. The actions the workflows use are pinned to a
+commit; change the commit and the version in its comment together.
 
 Test Git and the local installer in fresh profiles. For Git, run
 `opencode plugin add <specifier>` and check for a single global entry in
@@ -142,10 +146,11 @@ Use a separate profile with sample sessions:
 1. Open a long session. Check the numbers on the strip and under the replies against the messages.
 2. Jump to an old message, then use **↩**. Jump twice to the same message.
 3. Mark two squares, one from its square and one from the message's menu, name one, mark a third from its reply, filter with **★**, restart the app and check the marks and the name.
-4. Compact the session and check the line and the numbers.
+4. Compact the session and check the line and the numbers. Right-click the line and choose **Remind the agent of what is marked**: the marked messages before it go into the box, after what you had written, and nothing is sent.
 5. Rewind to an earlier message, redo, then rewind and send something else.
 6. Send a message while the agent is busy and watch the dimmed square.
 7. Open the side panel, make the window narrow and wide again, and open Settings: the strip stays in the session's header, goes to the window's edge while the window is narrow, and is never over Settings.
 8. Turn both switches off and on in **Settings › Waypoints**. Turn the plugin off in **Settings › Extensions**.
 9. Run **Waypoints: go to the strip** and move with the arrow keys.
-10. Run **Waypoints: diagnostics** and read its report.
+10. Run **Waypoints: find a message…**, type a word and pick a message.
+11. Run **Waypoints: diagnostics** and read its report.
