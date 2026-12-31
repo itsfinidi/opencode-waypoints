@@ -98,7 +98,7 @@
 </tr>
 </table>
 
-## 安装 · v0.10.0
+## 安装 · v0.10.1
 
 **已经装过 Waypoints？** 通过 npm 安装的，改为运行 `opencode plugin update opencode-waypoints`。从 GitHub 标签安装的或本地副本，请先移除：把之前所用命令中的 `add` 换成 `remove` 再运行，或从 `opencode.json(c)` 中删除其路径。
 
@@ -109,16 +109,16 @@ opencode plugin add opencode-waypoints
 OpenCode Desktop 询问时启用它即可；它不请求任何特殊权限。如要固定到此版本，可改用：
 
 ```sh
-opencode plugin add github:itsfinidi/opencode-waypoints#v0.10.0
+opencode plugin add github:itsfinidi/opencode-waypoints#v0.10.1
 ```
 
 <details>
 <summary><strong>本地文件夹、ZIP 或手动安装</strong></summary>
 
-1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.10.0.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需运行 npm install。
+1. 将 [ZIP](https://github.com/itsfinidi/opencode-waypoints/archive/refs/tags/v0.10.1.zip) 解压到长期保留的文件夹，或克隆此仓库。已包含编译好的插件，无需运行 npm install。
 
    ```sh
-   git clone --branch v0.10.0 https://github.com/itsfinidi/opencode-waypoints.git
+   git clone --branch v0.10.1 https://github.com/itsfinidi/opencode-waypoints.git
    ```
 
 2. 在该文件夹中运行安装程序（需要 Node.js 24 或更高版本）。检查预览后确认。

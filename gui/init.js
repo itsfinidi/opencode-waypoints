@@ -627,7 +627,7 @@ function createComposer(ctx) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.10.0" : "dev";
+var VERSION = true ? "0.10.1" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has2 = (name) => {
