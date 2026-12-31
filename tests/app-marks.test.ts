@@ -2,7 +2,7 @@ import { expect, test } from "vitest"
 import { createMarkStore } from "../src/app/marks"
 import { startWindow } from "../src/app/window"
 import { markKey } from "../src/model/marks"
-import { msgID, rootSession, transcript, unreachable } from "./fixtures/api"
+import { inboxItem, msgID, rootSession, transcript, unreachable } from "./fixtures/api"
 import { fakeCtx, fakeStore, session } from "./fixtures/ctx"
 import { byKey, node } from "./fixtures/ui"
 
@@ -110,6 +110,15 @@ test("names go with the messages and the sessions that are gone, and listeners h
   marks.drop(HERE)
   expect(marks.names(HERE)).toEqual({})
   expect(marks.names(far)).toEqual({ [msgID(1)]: "Decision" })
+})
+
+test("an empty list with a prompt still queued drops nothing either", async () => {
+  const fake = marked(2)
+  fake.server.put("local", SESSION, { data: rootSession(SESSION), messages: [], inbox: [inboxItem(msgID(9), SESSION)] })
+  fake.route(session(SESSION))
+  startWindow(fake.ctx, fake.host)
+  await fake.clock.flush()
+  expect(Object.keys(book(fake)!.sessions[HERE]!)).toHaveLength(3)
 })
 
 /** A window with marks on messages 1 and 2 of `SESSION`, of which only 1 to `count` exist. */

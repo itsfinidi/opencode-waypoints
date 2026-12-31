@@ -54,7 +54,7 @@ describe("diagnoseLines", () => {
     const ready = diagnoseLines(texts, {
       ...base,
       missing: ["client.message.list", "data.on"],
-      feed: { status: "ready", sessionID: SESSION, model, existing: new Set(), loadedAt: NOW },
+      feed: { status: "ready", sessionID: SESSION, model, existing: new Set(), prunes: false, loadedAt: NOW },
       problems: new Map([["tui.grid", "TypeError: failed"]]),
       parts: ["sidebar.content 36×40", "commands"],
     })

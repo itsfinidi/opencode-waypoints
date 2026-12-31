@@ -63,7 +63,7 @@
   "remember.hint": "Rechtsklick, um den Agenten an vorher Markiertes zu erinnern",
   "remember.intro": "Berücksichtige diese früheren Nachrichten von mir:",
   "remember.none": "Es gibt keine markierte Nachricht, an die erinnert werden kann.",
-  "remember.shortened": "Ein Teil wurde weggelassen, damit es kurz bleibt.",
+  "remember.shortened": "Ein Teil des Markierten wurde weggelassen.",
   "reuse.failed": "Nachricht konnte nicht gelesen werden.",
   "settings.numbers": "Nummer an jeder Nachricht anzeigen",
   "settings.rail": "Nachrichtenleiste anzeigen",

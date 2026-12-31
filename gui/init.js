@@ -241,9 +241,9 @@ var isTag = (code) => code >= 917536 && code <= TAG_END;
 var BLACK_FLAG = 127988;
 function hidden(point, before) {
   const code = point.codePointAt(0) ?? 0;
-  if (code < 32) return code !== 9 && code !== 10 && code !== 13;
+  if (code < 32) return code < 9 || code > 13;
   if (code < 127) return false;
-  if (code <= 159) return true;
+  if (code <= 159) return code !== 133;
   if (code >= 917504 && code <= TAG_END) {
     const last = before?.codePointAt(0) ?? 0;
     return !(isTag(code) && (last === BLACK_FLAG || isTag(last) && last !== TAG_END));
@@ -255,7 +255,7 @@ function visible(text) {
   let before;
   for (const point of text) {
     if (hidden(point, before)) continue;
-    kept += point;
+    kept += /[\v\f\x85]/.test(point) ? "\n" : point;
     before = point;
   }
   return kept;
@@ -269,7 +269,7 @@ function preview(text, limit = PREVIEW_MAX) {
   let space = false;
   for (const point of text) {
     if (hidden(point, points.at(-1))) continue;
-    if (/\s/.test(point)) {
+    if (/[\s\x85]/.test(point)) {
       space = points.length > 0;
       continue;
     }
@@ -434,7 +434,7 @@ function createFeed(deps) {
       const existing = /* @__PURE__ */ new Set([...users.value.map((user) => user.id), ...read.value.pending.map((item) => item.id)]);
       failures = 0;
       shown = true;
-      set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() });
+      set({ status: "ready", sessionID, model, existing, prunes: users.value.length > 0, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
     } catch {
       if (live()) fail(sessionID, gen, "other");
@@ -627,7 +627,7 @@ function createComposer(ctx) {
 }
 
 // src/app/diagnose.ts
-var VERSION = true ? "0.9.0" : "dev";
+var VERSION = true ? "0.10.0" : "dev";
 var SERVICES = ["Sessions", "Timeline", "Server", "Store", "I18n", "Menu", "Toast", "Layout", "Dialog", "Composer"];
 function diagnoseLines(ctx, deps, t) {
   const has2 = (name) => {
@@ -1067,8 +1067,8 @@ function keepMarks(feed, marks, keyOf) {
         if (state.status !== "ready" && state.status !== "gone") return;
         const key = keyOf(state.sessionID);
         if (key === void 0) return;
-        if (state.status === "ready") marks.prune(key, state.existing);
-        else marks.drop(key);
+        if (state.status === "gone") marks.drop(key);
+        else if (state.prunes) marks.prune(key, state.existing);
       },
       void 0
     )
@@ -1247,24 +1247,24 @@ function withDays(items, dayOf2) {
 var REMEMBER_MAX = 20;
 var REMEMBER_LENGTH = 2e3;
 function remembered(model, marks, names, before) {
-  const found = [];
+  const messages = [];
+  let skipped = 0;
   for (const item of model.items) {
-    if (item.kind === "compaction" && item.id === before) return found;
+    if (item.kind === "compaction" && item.id === before) return { messages, skipped };
     if (item.kind !== "waypoint" || marks.marks[item.id] === void 0) continue;
     const name = Object.prototype.hasOwnProperty.call(names, item.id) ? names[item.id] : void 0;
-    if (item.preview !== "" || name) found.push({ id: item.id, number: item.number, ...name ? { name } : {} });
+    if (item.preview !== "" || name) messages.push({ id: item.id, number: item.number, ...name ? { name } : {} });
+    else skipped++;
   }
-  return before === void 0 ? found : [];
+  return before === void 0 ? { messages, skipped } : { messages: [], skipped: 0 };
 }
 function excerpt(text, limit = REMEMBER_LENGTH) {
   const whole2 = visible(text).trim();
-  let count = 0;
-  let end = 0;
-  for (const point of whole2) {
-    if (count++ === limit) return { text: `${whole2.slice(0, end).trimEnd()}\u2026`, cut: true };
-    end += point.length;
-  }
-  return { text: whole2, cut: false };
+  const points = Array.from(whole2);
+  if (points.length <= limit) return { text: whole2, cut: false };
+  let cut = limit;
+  while (cut > 0 && !cutsCleanly(points, cut)) cut--;
+  return { text: `${points.slice(0, cut || limit).join("").trimEnd()}\u2026`, cut: true };
 }
 function reminder(intro, parts) {
   const blocks = parts.map(({ number, name, text }) => [`#${number}${name ? ` \xB7 ${name}` : ""}`, ...text ? [text] : []].join("\n"));
@@ -2052,7 +2052,7 @@ function addRail(ctx, deps) {
     const names = marks.names(shown.key);
     const recalls = /* @__PURE__ */ new Set();
     if (hasMarks) {
-      for (const entry of entries) if (entry.kind === "compaction" && entry.status === "completed" && remembered(model, book, names, entry.id).length > 0) recalls.add(entry.id);
+      for (const entry of entries) if (entry.kind === "compaction" && entry.status === "completed" && remembered(model, book, names, entry.id).messages.length > 0) recalls.add(entry.id);
     }
     const severalDays = times.length > 1 && dayOf(times[0]) !== dayOf(times[times.length - 1]);
     const content = strip(
@@ -2211,38 +2211,41 @@ function addRail(ctx, deps) {
 // src/app/remember.ts
 function createRemember(deps) {
   const { feed, session, marks, composer, request, toast, t } = deps;
-  let busy = false;
+  let reading;
   const list = (sessionID, before) => {
     const shown = shownList(feed, session);
     return shown?.sessionID === sessionID ? remembered(shown.model, marks.of(shown.key), marks.names(shown.key), before) : void 0;
   };
-  async function remind(sessionID, before) {
+  async function remind(sessionID, before, live) {
     const current = session.current();
     if (current?.id !== sessionID || !composer.routed(sessionID)) return;
     const found = composer.writable(sessionID) ? list(sessionID, before) : void 0;
     if (found === void 0) return toast(t("remember.failed"));
-    if (found.length === 0) return toast(t("remember.none"));
-    const picked = found.slice(-REMEMBER_MAX);
-    let shortened = picked.length < found.length;
+    const { messages, skipped } = found;
+    if (messages.length === 0) return toast(t("remember.none"));
+    const picked = messages.slice(-REMEMBER_MAX);
+    let shortened = skipped > 0 || picked.length < messages.length;
     const parts = [];
     for (const { id, number, name } of picked) {
       const message = await fetchUserText(request(current.server), sessionID, id).catch(() => void 0);
-      if (session.current()?.server !== current.server || !composer.writable(sessionID)) return;
+      if (!live() || session.current()?.server !== current.server || !composer.writable(sessionID)) return;
       if (message === void 0) return toast(t("remember.failed"));
       const { text, cut } = excerpt(message.text);
       shortened || (shortened = cut);
       if (text || name) parts.push({ number, ...name ? { name } : {}, text });
+      else shortened = true;
     }
     if (parts.length === 0) return toast(t("remember.none"));
     composer.insert(reminder(t("remember.intro"), parts));
     if (shortened) toast(t("remember.shortened"));
   }
   return {
-    count: (sessionID, before) => guard("remember.count", () => composer.writable(sessionID) ? list(sessionID, before)?.length ?? 0 : 0, 0),
+    count: (sessionID, before) => guard("remember.count", () => composer.writable(sessionID) ? list(sessionID, before)?.messages.length ?? 0 : 0, 0),
     run(sessionID, before) {
-      if (busy) return;
-      busy = true;
-      guardAsync("remember.run", () => remind(sessionID, before).finally(() => busy = false));
+      if (reading?.sessionID === sessionID) return;
+      const mine = reading = { sessionID };
+      const live = () => reading === mine;
+      guardAsync("remember.run", () => remind(sessionID, before, live).finally(() => void (live() && (reading = void 0))));
     }
   };
 }

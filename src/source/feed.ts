@@ -17,6 +17,8 @@ export type FeedState =
       model: Model
       /** Every question of the complete list and of the inbox: what marks, only ever on questions, may be pruned against. */
       existing: ReadonlySet<MessageID>
+      /** Whether marks may be dropped against `existing`. Not with a list of no questions, whatever waits in the inbox: a session with marks had some, so it proves too little to lose them for. */
+      prunes: boolean
       loadedAt: number
     }
   /**
@@ -158,7 +160,7 @@ export function createFeed(deps: FeedDeps): Feed {
       const existing = new Set([...users.value.map((user) => user.id), ...read.value.pending.map((item) => item.id)])
       failures = 0
       shown = true
-      set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() })
+      set({ status: "ready", sessionID, model, existing, prunes: users.value.length > 0, loadedAt: deps.now() })
       if (again && live()) load(sessionID)
     } catch {
       if (live()) fail(sessionID, gen, "other")

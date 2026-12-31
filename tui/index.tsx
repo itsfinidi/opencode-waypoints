@@ -166,7 +166,9 @@ function describe(error) {
 
 // src/model/find.ts
 var fold = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+var isNumber = (query) => /^#?\d+$/.test(query.trim());
 function find(model, query) {
+  if (isNumber(query)) return [];
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   return [...model.waypoints.values()].reverse().filter((item) => {
@@ -181,9 +183,9 @@ var isTag = (code) => code >= 917536 && code <= TAG_END;
 var BLACK_FLAG = 127988;
 function hidden(point, before) {
   const code = point.codePointAt(0) ?? 0;
-  if (code < 32) return code !== 9 && code !== 10 && code !== 13;
+  if (code < 32) return code < 9 || code > 13;
   if (code < 127) return false;
-  if (code <= 159) return true;
+  if (code <= 159) return code !== 133;
   if (code >= 917504 && code <= TAG_END) {
     const last = before?.codePointAt(0) ?? 0;
     return !(isTag(code) && (last === BLACK_FLAG || isTag(last) && last !== TAG_END));
@@ -199,7 +201,7 @@ function preview(text, limit = PREVIEW_MAX) {
   let space = false;
   for (const point of text) {
     if (hidden(point, points.at(-1))) continue;
-    if (/\s/.test(point)) {
+    if (/[\s\x85]/.test(point)) {
       space = points.length > 0;
       continue;
     }
@@ -1173,7 +1175,7 @@ var en = {
   "remember.intro": "Keep in mind these earlier messages of mine:",
   "remember.none": "There is no marked message to remind the agent of.",
   "remember.failed": "Couldn't read the marked messages.",
-  "remember.shortened": "Part of it was left out to keep it short.",
+  "remember.shortened": "Part of what you marked was left out.",
   "command.remember": "Waypoints: remind the agent of what is marked",
   "command.find": "Waypoints: find a message…",
   "find.title": "Find one of your messages",
@@ -1266,7 +1268,7 @@ var es = {
   "remember.intro": "Ten en cuenta estos mensajes míos anteriores:",
   "remember.none": "No hay ningún mensaje marcado que recordar.",
   "remember.failed": "No se pudieron leer los mensajes marcados.",
-  "remember.shortened": "Se ha dejado fuera una parte para que no sea muy largo.",
+  "remember.shortened": "Se ha dejado fuera una parte de lo marcado.",
   "command.remember": "Waypoints: recordar lo marcado",
   "command.find": "Waypoints: buscar un mensaje…",
   "find.title": "Buscar uno de tus mensajes",
@@ -1356,10 +1358,10 @@ var fr = {
   "reuse.failed": "Impossible de lire ce message.",
   "menu.remember": "Rappeler ce qui est marqué ({{count}})",
   "remember.hint": "Clic droit pour rappeler à l’agent ce que vous avez marqué avant",
-  "remember.intro": "Garde à l’esprit ces messages que j'ai envoyés plus tôt :",
+  "remember.intro": "Garde à l’esprit ces messages que j’ai envoyés plus tôt :",
   "remember.none": "Aucun message marqué à rappeler.",
   "remember.failed": "Impossible de lire les messages marqués.",
-  "remember.shortened": "Une partie a été omise pour rester court.",
+  "remember.shortened": "Une partie de ce qui est marqué a été omise.",
   "command.remember": "Waypoints: rappeler ce qui est marqué",
   "command.find": "Waypoints: chercher un message…",
   "find.title": "Chercher un de vos messages",
@@ -1452,7 +1454,7 @@ var de = {
   "remember.intro": "Berücksichtige diese früheren Nachrichten von mir:",
   "remember.none": "Es gibt keine markierte Nachricht, an die erinnert werden kann.",
   "remember.failed": "Die markierten Nachrichten konnten nicht gelesen werden.",
-  "remember.shortened": "Ein Teil wurde weggelassen, damit es kurz bleibt.",
+  "remember.shortened": "Ein Teil des Markierten wurde weggelassen.",
   "command.remember": "Waypoints: an Markiertes erinnern",
   "command.find": "Waypoints: Nachricht suchen…",
   "find.title": "Eine deiner Nachrichten suchen",
@@ -1545,7 +1547,7 @@ var it = {
   "remember.intro": "Tieni presenti questi miei messaggi precedenti:",
   "remember.none": "Nessun messaggio contrassegnato da ricordare.",
   "remember.failed": "Impossibile leggere i messaggi contrassegnati.",
-  "remember.shortened": "Una parte è stata omessa per restare breve.",
+  "remember.shortened": "Una parte di ciò che è contrassegnato è stata omessa.",
   "command.remember": "Waypoints: ricorda ciò che è contrassegnato",
   "command.find": "Waypoints: cerca un messaggio…",
   "find.title": "Cerca uno dei tuoi messaggi",
@@ -1638,7 +1640,7 @@ var br = {
   "remember.intro": "Leve em conta estas minhas mensagens anteriores:",
   "remember.none": "Não há mensagem marcada para lembrar.",
   "remember.failed": "Não foi possível ler as mensagens marcadas.",
-  "remember.shortened": "Uma parte ficou de fora para não ficar longo.",
+  "remember.shortened": "Uma parte do que está marcado ficou de fora.",
   "command.remember": "Waypoints: lembrar o que está marcado",
   "command.find": "Waypoints: buscar uma mensagem…",
   "find.title": "Buscar uma das suas mensagens",
@@ -1731,7 +1733,7 @@ var zh = {
   "remember.intro": "请记住我之前的这些消息：",
   "remember.none": "没有可提醒的已标记消息。",
   "remember.failed": "无法读取已标记的消息。",
-  "remember.shortened": "为保持简短，省略了一部分内容。",
+  "remember.shortened": "已标记的内容省略了一部分。",
   "command.remember": "Waypoints: 提醒智能体已标记的内容",
   "command.find": "Waypoints: 查找消息…",
   "find.title": "查找你的消息",
@@ -1824,7 +1826,7 @@ var ja = {
   "remember.intro": "以前に送った次のメッセージを踏まえてください:",
   "remember.none": "伝え直すマーク付きメッセージはありません。",
   "remember.failed": "マークしたメッセージを読み取れませんでした。",
-  "remember.shortened": "長くなりすぎないよう、一部を省きました。",
+  "remember.shortened": "マークした内容の一部を省きました。",
   "command.remember": "Waypoints: マークした内容を伝え直す",
   "command.find": "Waypoints: メッセージを検索…",
   "find.title": "自分のメッセージを検索",
@@ -1917,7 +1919,7 @@ var ko = {
   "remember.intro": "내가 전에 보낸 다음 메시지를 기억해 줘:",
   "remember.none": "다시 알릴 마크된 메시지가 없습니다.",
   "remember.failed": "마크한 메시지를 읽지 못했습니다.",
-  "remember.shortened": "너무 길어지지 않도록 일부를 뺐습니다.",
+  "remember.shortened": "마크한 내용 중 일부를 뺐습니다.",
   "command.remember": "Waypoints: 마크한 내용 다시 알리기",
   "command.find": "Waypoints: 메시지 찾기…",
   "find.title": "내 메시지 찾기",
@@ -2078,7 +2080,7 @@ function createFeed(deps) {
       const existing = /* @__PURE__ */ new Set([...users.value.map((user) => user.id), ...read.value.pending.map((item) => item.id)]);
       failures = 0;
       shown = true;
-      set({ status: "ready", sessionID, model, existing, loadedAt: deps.now() });
+      set({ status: "ready", sessionID, model, existing, prunes: users.value.length > 0, loadedAt: deps.now() });
       if (again && live()) load(sessionID);
     } catch {
       if (live()) fail(sessionID, gen, "other");
@@ -2444,7 +2446,7 @@ function has2(object, key) {
 }
 
 // src/tui/index.tsx
-var VERSION = true ? "0.9.0" : "dev";
+var VERSION = true ? "0.10.0" : "dev";
 var GROUP = "Waypoints";
 var timers = { now: () => Date.now(), setTimeout: (fn, ms) => void setTimeout(fn, ms) };
 var index_default = Plugin.define({
@@ -2486,7 +2488,7 @@ function setup(context) {
     let target = targetOf(ready.model, text);
     if (target === void 0 && words && text.trim() !== "") {
       const found = find(ready.model, text);
-      if (found.length === 0 && !/^#?\d+$/.test(text.trim())) return void toast(texts.t("tui.find.none", { query: preview(text, 40) }));
+      if (found.length === 0 && !isNumber(text)) return void toast(texts.t("tui.find.none", { query: preview(text, 40) }));
       if (found.length === 1) target = found[0];
       else if (found.length > 1) {
         const picked = await context.ui.dialog.select({ title: texts.t("find.title"), options: findChoices(texts, found) });
@@ -2569,7 +2571,7 @@ function start(context, texts, cleanups, parts, measured) {
         () => {
           const now = feed.state();
           setFeedState(now);
-          if (now.status === "ready") void state.prune(now.sessionID, now.existing);
+          if (now.status === "ready" && now.prunes) void state.prune(now.sessionID, now.existing);
         },
         void 0
       )

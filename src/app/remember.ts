@@ -31,31 +31,36 @@ export interface RememberDeps {
 
 export function createRemember(deps: RememberDeps): Remember {
   const { feed, session, marks, composer, request, toast, t } = deps
-  /** A second press while the messages are being read must not put them in twice. */
-  let busy = false
+  /**
+   * The reading under way. A second press in its session must not put the messages in twice; one in
+   * another session takes its place, so that a reading that never ends stops nothing there.
+   */
+  let reading: { sessionID: string } | undefined
 
   const list = (sessionID: string, before: MessageID | undefined) => {
     const shown = shownList(feed, session)
     return shown?.sessionID === sessionID ? remembered(shown.model, marks.of(shown.key), marks.names(shown.key), before) : undefined
   }
 
-  async function remind(sessionID: string, before: MessageID | undefined): Promise<void> {
+  async function remind(sessionID: string, before: MessageID | undefined, live: () => boolean): Promise<void> {
     const current = session.current()
     if (current?.id !== sessionID || !composer.routed(sessionID)) return
     const found = composer.writable(sessionID) ? list(sessionID, before) : undefined
     if (found === undefined) return toast(t("remember.failed"))
-    if (found.length === 0) return toast(t("remember.none"))
-    const picked = found.slice(-REMEMBER_MAX)
-    let shortened = picked.length < found.length
+    const { messages, skipped } = found
+    if (messages.length === 0) return toast(t("remember.none"))
+    const picked = messages.slice(-REMEMBER_MAX)
+    let shortened = skipped > 0 || picked.length < messages.length
     const parts: Parameters<typeof reminder>[1][number][] = []
     for (const { id, number, name } of picked) {
       const message = await fetchUserText(request(current.server), sessionID, id).catch(() => undefined)
       // The user may have gone to another session meanwhile: nothing to say or insert there.
-      if (session.current()?.server !== current.server || !composer.writable(sessionID)) return
+      if (!live() || session.current()?.server !== current.server || !composer.writable(sessionID)) return
       if (message === undefined) return toast(t("remember.failed"))
       const { text, cut } = excerpt(message.text)
       shortened ||= cut
       if (text || name) parts.push({ number, ...(name ? { name } : {}), text })
+      else shortened = true
     }
     if (parts.length === 0) return toast(t("remember.none"))
     composer.insert(reminder(t("remember.intro"), parts))
@@ -63,11 +68,12 @@ export function createRemember(deps: RememberDeps): Remember {
   }
 
   return {
-    count: (sessionID, before) => guard("remember.count", () => (composer.writable(sessionID) ? (list(sessionID, before)?.length ?? 0) : 0), 0),
+    count: (sessionID, before) => guard("remember.count", () => (composer.writable(sessionID) ? (list(sessionID, before)?.messages.length ?? 0) : 0), 0),
     run(sessionID, before) {
-      if (busy) return
-      busy = true
-      guardAsync("remember.run", () => remind(sessionID, before).finally(() => (busy = false)))
+      if (reading?.sessionID === sessionID) return
+      const mine = (reading = { sessionID })
+      const live = () => reading === mine
+      guardAsync("remember.run", () => remind(sessionID, before, live).finally(() => void (live() && (reading = undefined))))
     },
   }
 }

@@ -63,7 +63,7 @@
   "remember.hint": "右键单击，提醒智能体你之前标记的内容",
   "remember.intro": "请记住我之前的这些消息：",
   "remember.none": "没有可提醒的已标记消息。",
-  "remember.shortened": "为保持简短，省略了一部分内容。",
+  "remember.shortened": "已标记的内容省略了一部分。",
   "reuse.failed": "无法读取该消息。",
   "settings.numbers": "在每条消息上显示编号",
   "settings.rail": "显示消息条",

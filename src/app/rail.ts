@@ -541,7 +541,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = undefined
     const names = marks.names(shown.key)
     const recalls = new Set<MessageID>()
-    if (hasMarks) for (const entry of entries) if (entry.kind === "compaction" && entry.status === "completed" && remembered(model, book, names, entry.id).length > 0) recalls.add(entry.id)
+    if (hasMarks) for (const entry of entries) if (entry.kind === "compaction" && entry.status === "completed" && remembered(model, book, names, entry.id).messages.length > 0) recalls.add(entry.id)
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,

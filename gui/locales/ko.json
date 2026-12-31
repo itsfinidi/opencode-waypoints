@@ -63,7 +63,7 @@
   "remember.hint": "마우스 오른쪽 버튼으로 클릭하면 이전에 마크한 내용을 에이전트에게 다시 알립니다",
   "remember.intro": "내가 전에 보낸 다음 메시지를 기억해 줘:",
   "remember.none": "다시 알릴 마크된 메시지가 없습니다.",
-  "remember.shortened": "너무 길어지지 않도록 일부를 뺐습니다.",
+  "remember.shortened": "마크한 내용 중 일부를 뺐습니다.",
   "reuse.failed": "메시지를 읽을 수 없습니다.",
   "settings.numbers": "각 메시지에 번호 표시",
   "settings.rail": "메시지 스트립 표시",

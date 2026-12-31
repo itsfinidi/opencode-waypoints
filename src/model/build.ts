@@ -20,7 +20,7 @@ export function preview(text: string, limit = PREVIEW_MAX): string {
   let space = false
   for (const point of text) {
     if (hidden(point, points.at(-1))) continue
-    if (/\s/.test(point)) {
+    if (/[\s\x85]/.test(point)) {
       space = points.length > 0
       continue
     }
@@ -43,7 +43,7 @@ const regional = (point: string | undefined) => {
 }
 
 /** Whether a cut between two code points leaves both characters whole. */
-function cutsCleanly(points: readonly string[], cut: number) {
+export function cutsCleanly(points: readonly string[], cut: number) {
   if (joins(points[cut]) || points[cut - 1] === ZWJ) return false
   if (!regional(points[cut])) return true
   // Consecutive regional indicators pair from the start of the run.

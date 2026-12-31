@@ -63,7 +63,7 @@
   "remember.hint": "Right-click to remind the agent of what you marked before",
   "remember.intro": "Keep in mind these earlier messages of mine:",
   "remember.none": "There is no marked message to remind the agent of.",
-  "remember.shortened": "Part of it was left out to keep it short.",
+  "remember.shortened": "Part of what you marked was left out.",
   "reuse.failed": "Couldn't read that message.",
   "settings.numbers": "Show the number on each message",
   "settings.rail": "Show the message strip",

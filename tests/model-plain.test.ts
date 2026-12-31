@@ -13,6 +13,12 @@ test("lines, joiners, right-to-left marks and flags stay", () => {
   for (const text of ["one\n\ttwo\r\n", "👩\u200d💻", "می\u200cخواهم", "\u200fשלום", SCOTLAND, "👍🏽 ❤️"]) expect(visible(text)).toBe(text)
 })
 
+test("a line break of a word processor keeps the words apart", () => {
+  expect(preview("one\vtwo\fthree\u0085four")).toBe("one two three four")
+  expect(cleanName("one\vtwo\u0085three")).toBe("one two three")
+  expect(visible("one\vtwo\fthree\u0085four")).toBe("one\ntwo\nthree\nfour")
+})
+
 test("tags after a whole flag are left out", () => {
   expect(visible(`${SCOTLAND}\u{E0041}\u{E0042}`)).toBe(SCOTLAND)
 })

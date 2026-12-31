@@ -115,8 +115,8 @@ export function keepMarks(feed: Feed, marks: MarkStore, keyOf: (sessionID: strin
         if (state.status !== "ready" && state.status !== "gone") return
         const key = keyOf(state.sessionID)
         if (key === undefined) return
-        if (state.status === "ready") marks.prune(key, state.existing)
-        else marks.drop(key)
+        if (state.status === "gone") marks.drop(key)
+        else if (state.prunes) marks.prune(key, state.existing)
       },
       undefined,
     ),

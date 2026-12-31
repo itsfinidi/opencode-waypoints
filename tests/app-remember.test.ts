@@ -146,12 +146,40 @@ test("a long message is cut and only the last 20 marked go in, and it says so", 
   await command(cut)
   expect(inserted(cut)[0]).toContain(`${"x".repeat(2000)}…`)
   expect(inserted(cut)[0]).not.toContain("x".repeat(2001))
-  expect(toasts(cut)).toEqual(["Part of it was left out to keep it short."])
+  expect(toasts(cut)).toEqual(["Part of what you marked was left out."])
   const many = await shown(transcript(25), Object.fromEntries(Array.from({ length: 25 }, (_, n) => [msgID(n + 1), "red"])), {})
   await command(many)
   for (let i = 0; i < 5; i++) await settle(many)
   expect(inserted(many)[0]!.match(/^#\d+/gm)).toEqual(Array.from({ length: 20 }, (_, n) => `#${n + 6}`))
-  expect(toasts(many)).toEqual(["Part of it was left out to keep it short."])
+  expect(toasts(many)).toEqual(["Part of what you marked was left out."])
+})
+
+test("a marked message with only an attachment and no name is left out, and it says so", async () => {
+  const list = [user(msgID(1), AT, "", { files: [{ name: "sample.png" }] }), ...transcript(2).slice(3)]
+  const fake = await shown(list, { [msgID(1)]: "red", [msgID(2)]: "red" }, {})
+  await command(fake)
+  expect(inserted(fake)[0]!.match(/^#\d+/gm)).toEqual(["#2"])
+  expect(toasts(fake)).toEqual(["Part of what you marked was left out."])
+})
+
+test("a reading that hangs does not stop the next one in another session, nor puts anything in later", async () => {
+  const fake = await shown()
+  const answer = fake.server.RequestAsync.getMockImplementation()!
+  const release = hold(fake)
+  await command(fake)
+  fake.server.put("local", OTHER, { data: rootSession(OTHER), messages: SAMPLE, inbox: [] })
+  fake.route(session(OTHER))
+  await settle(fake)
+  fake.server.RequestAsync.mockImplementation(answer)
+  await command(fake)
+  expect(toasts(fake)).toEqual(["There is no marked message to remind the agent of."])
+  fake.route(session(SESSION))
+  await settle(fake)
+  await command(fake)
+  expect(inserted(fake)).toHaveLength(1)
+  release()
+  await settle(fake)
+  expect(inserted(fake)).toHaveLength(1)
 })
 
 test("a message with only an attachment goes in by its name", async () => {

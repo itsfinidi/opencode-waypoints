@@ -63,7 +63,7 @@
   "remember.hint": "右クリックすると、これより前にマークした内容をエージェントに伝え直せます",
   "remember.intro": "以前に送った次のメッセージを踏まえてください:",
   "remember.none": "伝え直すマーク付きメッセージはありません。",
-  "remember.shortened": "長くなりすぎないよう、一部を省きました。",
+  "remember.shortened": "マークした内容の一部を省きました。",
   "reuse.failed": "メッセージを読み込めませんでした。",
   "settings.numbers": "各メッセージに番号を表示",
   "settings.rail": "メッセージバーを表示",

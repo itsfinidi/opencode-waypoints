@@ -12,9 +12,9 @@ const BLACK_FLAG = 0x1f3f4
  */
 export function hidden(point: string, before: string | undefined): boolean {
   const code = point.codePointAt(0) ?? 0
-  if (code < 0x20) return code !== 0x09 && code !== 0x0a && code !== 0x0d
+  if (code < 0x20) return code < 0x09 || code > 0x0d
   if (code < 0x7f) return false
-  if (code <= 0x9f) return true
+  if (code <= 0x9f) return code !== 0x85
   if (code >= 0xe0000 && code <= TAG_END) {
     const last = before?.codePointAt(0) ?? 0
     return !(isTag(code) && (last === BLACK_FLAG || (isTag(last) && last !== TAG_END)))
@@ -22,13 +22,13 @@ export function hidden(point: string, before: string | undefined): boolean {
   return (code >= 0x202a && code <= 0x202e) || (code >= 0x2060 && code <= 0x2069) || code === 0x200b || code === 0xfeff
 }
 
-/** The text without what `hidden` leaves out. Its lines stay as they are. */
+/** The text without what `hidden` leaves out. Its lines stay as they are; the other line breaks (vertical tab, form feed, next line) become plain ones. */
 export function visible(text: string): string {
   let kept = ""
   let before: string | undefined
   for (const point of text) {
     if (hidden(point, before)) continue
-    kept += point
+    kept += /[\v\f\x85]/.test(point) ? "\n" : point
     before = point
   }
   return kept

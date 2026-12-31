@@ -7,7 +7,7 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { createEffect, createRoot, createSignal, untrack } from "solid-js"
 import { guard, guardAsync, problems } from "../guard"
-import { find } from "../model/find"
+import { find, isNumber } from "../model/find"
 import { preview } from "../model/build"
 import type { MessageID } from "../model/types"
 import { SAFE_ID } from "../source/messages"
@@ -97,7 +97,7 @@ function setup(context: Context): () => void {
     let target = targetOf(ready.model, text)
     if (target === undefined && words && text.trim() !== "") {
       const found = find(ready.model, text)
-      if (found.length === 0 && !/^#?\d+$/.test(text.trim())) return void toast(texts.t("tui.find.none", { query: preview(text, 40) }))
+      if (found.length === 0 && !isNumber(text)) return void toast(texts.t("tui.find.none", { query: preview(text, 40) }))
       if (found.length === 1) target = found[0]
       else if (found.length > 1) {
         const picked = await context.ui.dialog.select({ title: texts.t("find.title"), options: findChoices(texts, found) })
@@ -188,7 +188,7 @@ function start(context: Context, texts: Texts, cleanups: (() => void)[], parts: 
           const now = feed.state()
           setFeedState(now)
           // Only a fresh complete list may drop marks: of messages it no longer has.
-          if (now.status === "ready") void state.prune(now.sessionID, now.existing)
+          if (now.status === "ready" && now.prunes) void state.prune(now.sessionID, now.existing)
         },
         undefined,
       ),
