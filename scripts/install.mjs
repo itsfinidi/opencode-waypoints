@@ -4,7 +4,7 @@
 // global opencode.json(c), keeps comments and formatting, writes a backup next to
 // the file it changes and puts the file back if the write fails.
 //
-// Waypoints has no terminal part, so cli.json is never read or written.
+// An entry in opencode.json reaches the terminal too, so cli.json is never read or written.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"

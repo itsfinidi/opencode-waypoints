@@ -905,7 +905,8 @@ export const STEPS = [
         await escape(c)
         await sleep(1000)
       }
-      await open(c, c.sessions.long)
+      // Not the long session: an earlier step leaves a terminal in its side panel, and the app keeps it there.
+      await open(c, c.sessions.days)
       await place("bottom")
       try {
         await c.helper.order("command", { id: "terminal.toggle" })
@@ -1715,6 +1716,101 @@ export const STEPS = [
     },
   },
   {
+    id: "M1",
+    title: "the compaction line's menu puts the marked messages before it in the composer: the draft stays, nothing is sent",
+    run: async (c) => {
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · remember", location: { directory: sandbox } })).id
+      const send = async (text) => {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      await send("Sample decision: keep the list offline")
+      await send("Sample second message,\nwith two lines")
+      await c.api.post(`/api/session/${id}/compact`, {})
+      await c.api.post(`/api/experimental/session/${id}/wait`)
+      await send("Sample message after the compaction")
+      await open(c, id)
+      await sleep(1500)
+      const line = async () => (await strip(c)).entries.find((entry) => entry.kind === "compaction")
+      const bare = await line()
+      expect(bare, `no compaction line: ${describeStrip(await strip(c))}`)
+      expect(!/Right-click/.test(bare.label ?? ""), `a line with nothing marked before it says ${visible(bare.label)}`)
+      for (const [number, color] of [[1, "green"], [2, "purple"], [3, "red"]]) await markSquare(c, number, color)
+      await nameMark(c, 1, "Offline")
+      const told = await until(async () => (/Right-click/.test((await line())?.label ?? "") ? line() : null), 5000)
+      expect(told, "the line does not say it has a menu")
+      const resting = c.tool("input.py", "hover", ...center(told), 2.5)
+      const hint = await until(async () => (await elements(c)).find((each) => /\nRight-click to remind/.test(each.text ?? "") && each.rect[2] > 1), 2200, 100)
+      await sleep(400)
+      await shot(c, "m1-line-hover")
+      await resting
+      expect(hint, "the line shows no hint under the pointer")
+      await sleep(500)
+      await c.helper.order("draft", { text: "Sample draft" })
+      const sent = (await c.api.messages(id)).length
+      // A right click of the pointer: the line is only 10 points wide.
+      await pointer(c, "rclick", told.rect)
+      const menu = await until(async () => readMenu(await elements(c)), 5000)
+      await sleep(400)
+      await shot(c, "m1-line-menu")
+      const row = menu?.rows.find((each) => each.key === "popup-item-remember")
+      expect(row?.label === "Remind the agent of what is marked (2)" && !row.disabled, `the line's menu: ${JSON.stringify(menu?.rows)}`)
+      await c.app.ins.action("popup-item-remember", "click")
+      const after = await composerWith(c, "with two lines")
+      await sleep(2000)
+      await shot(c, "m1-composer")
+      const wanted = "Sample draft\nKeep in mind these earlier messages of mine:\n\n#1 · Offline\nSample decision: keep the list offline\n\n#2\nSample second message,\nwith two lines"
+      expect(after.text === wanted, `the composer reads ${visible(after.text)}`)
+      // The command: every marked message, also the one after the compaction.
+      await c.helper.order("draft", { text: "" })
+      expect((await c.helper.order("command", { id: "opencode-waypoints.remember" })) === true, "the command did not run")
+      const all = await composerWith(c, "after the compaction")
+      expect(/#3\nSample message after the compaction$/.test(all.text), `the command gave ${visible(all.text)}`)
+      const count = (await c.api.messages(id)).length
+      expect(count === sent, `${count - sent} messages more in the session: something was sent`)
+      await c.helper.order("draft", { text: "" })
+      return pass(`"${row.label}" turned the draft into ${visible(after.text)} (focused: ${after.focused}); the command took all 3; ${count} messages before and after`)
+    },
+  },
+  {
+    id: "F1",
+    title: "Waypoints: find a message: typing filters the list, and picking one jumps to it",
+    run: async (c) => {
+      await open(c, c.sessions.long)
+      await sleep(800)
+      const started = Date.now()
+      expect((await c.helper.order("command", { id: "opencode-waypoints.find" })) === true, "the command did not run")
+      const rows = async () =>
+        (await elements(c)).filter((each) => /^plugin-prompt-opt-\d+$/.test(each.key ?? "")).map((each) => ({ text: each.label ?? "", rect: each.rect }))
+      try {
+        const opened = await until(async () => ((await rows()).length ? rows() : null), 8000)
+        const took = Date.now() - started
+        writeFileSync(join(c.shots, "f1-tree.json"), JSON.stringify(await elements(c), null, 1))
+        await shot(c, "f1-dialog")
+        expect(opened, "no list of messages")
+        expect(/^#230 · /.test(opened[0].text), `the first row is ${opened[0].text}`)
+        await type(c, "message 37")
+        const found = await until(async () => {
+          const now = await rows()
+          return now.length === 1 ? now : null
+        }, 5000)
+        await shot(c, "f1-filtered")
+        expect(found?.[0].text === "#37 · message 37", `"message 37" leaves ${(await rows()).slice(0, 5).map((each) => each.text).join(" | ")}`)
+        await pointer(c, "click", found[0].rect)
+        const landed = await until(async () => ((await reading(c, c.sessions.long)) === 37 ? 37 : null), 10_000)
+        await shot(c, "f1-landed")
+        expect(landed === 37, `it reads ${await reading(c, c.sessions.long)}`)
+        const selected = await until(async () => ((await strip(c)).squares.find((each) => each.selected)?.number === 37 ? 37 : null), 5000)
+        expect(selected === 37, `the square selected is not 37: ${describeStrip(await strip(c))}`)
+        return pass(`list of 230 in ${took} ms, newest first; "message 37" left one row; picking it landed on 37, its square selected`)
+      } catch (error) {
+        await escape(c) // the list must not stay over the next steps
+        throw error
+      }
+    },
+  },
+  {
     id: "R19",
     title: "the look, light and dark: active, marked, marked+active, gap dots, day line, ↩, ★",
     run: async (c) => {
@@ -1817,7 +1913,7 @@ export const STEPS = [
   },
   {
     id: "R24",
-    title: "the command palette lists the four commands, and picking one runs it",
+    title: "the command palette lists the six commands, and picking one runs it",
     run: async (c) => {
       await open(c, c.sessions.long)
       // OpenCode Desktop 2.6.1 and 2.6.4: mod+K (Ctrl+K on Linux) opens "Search files, commands, and sessions".
@@ -1826,7 +1922,7 @@ export const STEPS = [
       expect(input, "Ctrl+K opened no palette")
       await type(c, "Waypoints")
       // The rows are `palette-row-command:<id>` in 2.6.1 and `sw-command:<id>` in 2.6.4.
-      const ids = ["toggle", "back", "focus", "diagnose"].map((id) => `command:opencode-waypoints.${id}`)
+      const ids = ["toggle", "back", "focus", "find", "remember", "diagnose"].map((id) => `command:opencode-waypoints.${id}`)
       const rows = await until(async () => {
         const all = await elements(c)
         const found = ids.map((id) => all.find((each) => each.key === `palette-row-${id}` || each.key === `sw-${id}`))
@@ -1836,15 +1932,15 @@ export const STEPS = [
       if (!rows) {
         const seen = (await elements(c)).filter((each) => /^(palette-row-|sw-command:)/.test(each.key ?? "")).map((each) => each.label)
         await escape(c)
-        return fail(`not all four commands are listed for "Waypoints": ${seen.join(" | ")}`)
+        return fail(`not all six commands are listed for "Waypoints": ${seen.join(" | ")}`)
       }
-      await c.app.ins.action(rows[3].key, "click")
+      await c.app.ins.action(rows.at(-1).key, "click")
       const text = await until(async () => (await elements(c)).find((each) => /Problems:/.test(each.text ?? ""))?.text, 5000)
       const ok = (await elements(c)).find((each) => each.role === "button" && each.label === "OK")
       if (ok) await c.app.ins.action(ok.key ?? "", "click").catch(() => escape(c))
       else await escape(c)
       expect(text, "picking Waypoints: diagnostics in the palette showed no report")
-      return pass(`Ctrl+K, "Waypoints": ${rows.map((row) => row.label).join(" | ")}; picking "${rows[3].label}" showed the report`)
+      return pass(`Ctrl+K, "Waypoints": ${rows.map((row) => row.label).join(" | ")}; picking "${rows.at(-1).label}" showed the report`)
     },
   },
   {

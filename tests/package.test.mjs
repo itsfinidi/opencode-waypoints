@@ -75,6 +75,9 @@ test("the npm archive ships only the built plugin and public docs", () => {
   // What 0.7 added, and what the terminal leaves out.
   expect(readme).toContain("Add a name…")
   expect(readme).toContain("Right-click a reply")
+  // What 0.10 added.
+  expect(readme).toContain("**Remind the agent.**")
+  expect(readme).toContain(messages.en["command.find"])
   // npm has no copy of the pictures: they come from this version's tag, by absolute address.
   const pictures = [...readme.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1])
   expect(pictures.length).toBeGreaterThan(0)
@@ -87,7 +90,28 @@ test("the npm archive ships only the built plugin and public docs", () => {
   expect(manifest.name).toBe("opencode-waypoints")
   expect(manifest.version).toBe(pkg.version)
   expect(manifest.exports).toEqual(pkg.exports)
+  // The whole address: npm compares it with the repository that publishes.
+  expect(manifest.repository).toEqual({ type: "git", url: "git+https://github.com/itsfinidi/opencode-waypoints.git" })
   expect(manifest.keywords).toEqual(pkg.keywords)
   expect(manifest.keywords).toContain("opencode-plugin")
   for (const field of ["private", "scripts", "devDependencies", "dependencies", "type"]) expect(manifest, field).not.toHaveProperty(field)
+})
+
+test("the workflows run only actions pinned to a commit, and only the last job may reach npm", () => {
+  const dir = join(root, ".github/workflows")
+  for (const file of readdirSync(dir)) {
+    const text = readFileSync(join(dir, file), "utf8")
+    for (const [line, action] of text.matchAll(/^.*uses:\s*(\S+).*$/gm)) {
+      expect(action, file).toMatch(/^actions\/[a-z-]+@[0-9a-f]{40}$/)
+      expect(line, file).toMatch(/ # v\d+\.\d+\.\d+$/)
+    }
+    // No stored npm token, ever: npm trusts the workflow itself.
+    expect(text, file).not.toMatch(/secrets\.|NPM_TOKEN|NODE_AUTH_TOKEN/)
+  }
+  const publish = readFileSync(join(dir, "publish.yml"), "utf8")
+  const [pack, stage] = publish.split(/^  stage:$/m)
+  expect(pack).not.toContain("id-token")
+  expect(stage).toContain("id-token: write")
+  expect(stage).not.toMatch(/actions\/checkout|npm (ci|install)|npm publish/)
+  expect(stage).toContain("npm stage publish")
 })

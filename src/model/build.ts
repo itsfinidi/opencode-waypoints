@@ -1,3 +1,4 @@
+import { hidden } from "./plain"
 import type { Item, MessageID, Model, ModelInput, Waypoint } from "./types"
 
 /** Longest preview, in code points, before stepping back to a whole character. */
@@ -6,7 +7,7 @@ export const PREVIEW_MAX = 280
 const EMPTY: Model = { items: [], count: 0, numbers: new Map(), waypoints: new Map() }
 
 /**
- * One line of plain text for a preview: whitespace collapsed, cut after `limit` code
+ * One line of plain text for a preview: whitespace collapsed, what shows nothing left out (`hidden`), cut after `limit` code
  * points and then stepped back to a place between two characters. The engine has no
  * segmenter, so the cut follows a few rules: it counts code points (never half of a
  * surrogate pair) and never falls before a combining mark, a variation selector or a skin
@@ -18,7 +19,8 @@ export function preview(text: string, limit = PREVIEW_MAX): string {
   const points: string[] = []
   let space = false
   for (const point of text) {
-    if (/\s/.test(point)) {
+    if (hidden(point, points.at(-1))) continue
+    if (/[\s\x85]/.test(point)) {
       space = points.length > 0
       continue
     }
@@ -41,7 +43,7 @@ const regional = (point: string | undefined) => {
 }
 
 /** Whether a cut between two code points leaves both characters whole. */
-function cutsCleanly(points: readonly string[], cut: number) {
+export function cutsCleanly(points: readonly string[], cut: number) {
   if (joins(points[cut]) || points[cut - 1] === ZWJ) return false
   if (!regional(points[cut])) return true
   // Consecutive regional indicators pair from the start of the run.

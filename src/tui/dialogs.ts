@@ -1,6 +1,7 @@
 // What the terminal part's dialogs say: the mark dialog of a square and Waypoints: diagnostics.
 import { MARK_COLORS, type MarkColor } from "../model/marks"
 import type { FeedState } from "../source/feed"
+import { formatTime } from "../dates"
 import { squareHelp, type Texts, type Waypoint } from "../view/texts"
 
 export type MarkChoice = MarkColor | "remove"
@@ -24,6 +25,11 @@ export function markChoices(texts: Texts, item: Waypoint, current: MarkColor | u
     options: choices.map((value) => ({ title: texts.t(`mark.${value}`), value, category: help })),
     current,
   }
+}
+
+/** The messages `/wp` found for some words, as rows of the terminal's select dialog. */
+export function findChoices(texts: Texts, found: readonly Waypoint[]): { title: string; value: string; footer: string }[] {
+  return found.map((item) => ({ title: `${texts.number(item.number)}  ${item.preview}`, value: item.id, footer: formatTime(texts.date, item.created, texts.now()) }))
 }
 
 export interface Diagnosis {

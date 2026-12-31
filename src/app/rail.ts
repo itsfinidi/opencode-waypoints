@@ -5,18 +5,20 @@ import { popBack, pushBack, type ReadingPoint } from "../model/back"
 import { withDays } from "../model/days"
 import { MARK_COLORS, markKey, visibleItems } from "../model/marks"
 import { cleanName, NAME_MAX } from "../model/names"
+import { remembered } from "../model/remember"
 import type { MessageID, Model } from "../model/types"
 import { clampFocus, MAX_SLOTS, MIN_SLOTS, slotsFor, windowItems, type Gap } from "../model/window"
 import type { Feed, FeedDeps } from "../source/feed"
 import { isColor } from "../view/colors"
 import { EDGE, HEADER, PIECE, squareKey, strip, stripLength, tipKey, type StripActions } from "../view/strip"
-import type { Texts } from "../view/texts"
+import { compactionHelp, type Texts } from "../view/texts"
 import type { Ui } from "../view/ui"
 import { guard, guardAsync } from "../guard"
 import { createJumper } from "./jump"
 import type { MarkStore } from "./marks"
 import { readSettings, settingsValue } from "./settings"
 import type { Replies } from "./replies"
+import type { Remember } from "./remember"
 import type { Reuse } from "./reuse"
 import type { Routed, SessionTracker } from "./session"
 
@@ -54,7 +56,17 @@ export interface RailDeps {
   replies: Replies
   /** "Use again" in the square's menu. */
   reuse: Reuse
+  /** The marked messages, from a compaction line's menu. */
+  remember: Remember
 }
+
+/** The app's words, numbers, dates and clock, as the views take them. */
+export const appTexts = (i18n: I18nService): Texts => ({
+  t: (key, args) => i18n.T(key, args),
+  number: (n) => i18n.Number(n),
+  date: { date: (ms, style) => i18n.Date(ms, style), relativeDay: (days) => i18n.RelativeDay(days) ?? null },
+  now: () => Date.now(),
+})
 
 /** What one complete list gives the handlers, built once per list so they only look things up. */
 interface Lookup {
@@ -72,6 +84,8 @@ type Slot = Place | "center"
 export interface Rail {
   /** Where the strip goes now: in the session's header or at the window's edge. */
   place(): Place
+  /** Goes to a message of `sessionID`, as a click on its square does; nothing when another session is shown. */
+  jump(sessionID: string, id: MessageID): void
   /** Goes back to where the user was before the last jump. */
   back(): void
   /** Puts the keyboard on the square being read, or the first one shown, when the strip is drawn. */
@@ -81,7 +95,7 @@ export interface Rail {
 }
 
 export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
-  const { ui, feed, session, marks, store, replies, reuse } = deps
+  const { ui, feed, session, marks, store, replies, reuse, remember } = deps
   const timeline = ctx.GetService("Timeline")
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), undefined)
   const i18n = ctx.GetService("I18n")
@@ -90,12 +104,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const redraw = ctx.CreateSignal()
   const fire = () => redraw.Fire()
 
-  const texts: Texts = {
-    t: (key, args) => i18n.T(key, args),
-    number: (n) => i18n.Number(n),
-    date: { date: (ms, style) => i18n.Date(ms, style), relativeDay: (days) => i18n.RelativeDay(days) ?? null },
-    now: () => Date.now(),
-  }
+  const texts = appTexts(i18n)
   const toast = (text: string) => void toaster.Show({ title: text })
   const jumper = createJumper({
     scroll: (sessionID, messageID) => guard("rail.scroll", () => timeline.ScrollToMessage(sessionID, messageID, { highlight: true }) === true, false),
@@ -329,15 +338,46 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     if (cleanName(typed) !== "" || marks.of(key).marks[id] !== undefined) toast(texts.t("name.failed"))
   }
 
+  /** Opens a menu of the strip and gives the row picked. No card is open meanwhile. */
+  async function pick(spec: Parameters<typeof menu.OpenAsync>[0]) {
+    menuOpen = true
+    try {
+      return await menu.OpenAsync(spec)
+    } finally {
+      menuOpen = false
+    }
+  }
+  /** The popup can take the pointer without sending a leave to what is under it. */
+  const closeCard = () => {
+    if (previewID === undefined) return
+    previewID = undefined
+    fire()
+  }
+
+  /** The menu of a compaction line: to remind the agent of what was marked before it. */
+  async function openLineMenu(id: MessageID, x: number, y: number) {
+    const shown = shownSession()
+    const line = lookup?.model.items.find((item) => item.kind === "compaction" && item.id === id)
+    if (!shown || line?.kind !== "compaction") return
+    closeCard()
+    const count = remember.count(shown.id, id)
+    const picked = await pick({
+      x,
+      y,
+      items: [
+        { id: "when", title: compactionHelp(texts, line), enabled: false },
+        { kind: "separator" },
+        { id: "remember", title: texts.t("menu.remember", { count: texts.number(count) }), enabled: count > 0 },
+      ],
+    })
+    if (picked === "remember") remember.run(shown.id, id)
+  }
+
   async function openMenu(id: MessageID, x: number, y: number) {
     const shown = shownSession()
     const number = lookup?.model.numbers.get(id)
     if (!shown || number === undefined) return
-    // The popup can take the pointer without sending a leave to its square.
-    if (previewID !== undefined) {
-      previewID = undefined
-      fire()
-    }
+    closeCard()
     const current = marks.of(shown.key).marks[id]
     // Asked for here: without it only the name's row is off.
     const dialog = guard("rail.name", () => {
@@ -346,7 +386,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     }, undefined)
     // Read from the drawn list only: the message's text is fetched when the row is picked.
     const again = reuse.state(shown.id, id)
-    const spec: Parameters<typeof menu.OpenAsync>[0] = {
+    const picked = await pick({
       x,
       y,
       items: [
@@ -358,14 +398,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         { kind: "separator" },
         { id: "reuse", title: texts.t(again === "ready-without-files" ? "menu.reuse.files" : "menu.reuse"), enabled: again !== "unavailable" },
       ],
-    }
-    let picked: Awaited<ReturnType<typeof menu.OpenAsync>>
-    menuOpen = true
-    try {
-      picked = await menu.OpenAsync(spec)
-    } finally {
-      menuOpen = false
-    }
+    })
     // Only in the session the menu was opened on: `run` does nothing once another one is routed,
     // and checks the composer again before inserting anything.
     if (picked === "reuse") return reuse.run(shown.id, id)
@@ -378,6 +411,7 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
   const actions: StripActions = {
     jump: (id) => guard("rail.jump", () => (late?.id === id ? expectLate(id) : jumpTo(id)), undefined),
     menu: (id, x, y) => guardAsync("rail.menu", () => openMenu(id, x, y)),
+    lineMenu: (id, x, y) => guardAsync("rail.menu", () => openLineMenu(id, x, y)),
     page: (target, from) =>
       guard("rail.page", () => {
         // Its text goes with the press: it would cover the conversation while the user pages on.
@@ -505,6 +539,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
     const bottom = !held ? (room - used) / 2 : held.from === "tail" ? held.bottom : held.bottom + held.used - used
     drawn = { key: shown.key, focus, slots: fitted.n, order, shown: keys, bottom, used, room }
     if (previewID && !keys.has(previewID) && !entries.some((entry, index) => tipKey(entry, index) === previewID)) previewID = undefined
+    const names = marks.names(shown.key)
+    const recalls = new Set<MessageID>()
+    if (hasMarks) for (const entry of entries) if (entry.kind === "compaction" && entry.status === "completed" && remembered(model, book, names, entry.id).messages.length > 0) recalls.add(entry.id)
     const severalDays = times.length > 1 && dayOf(times[0]!) !== dayOf(times[times.length - 1]!)
     const content = strip(
       ui,
@@ -515,7 +552,8 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
         ...(activeUser !== undefined ? { activeID: activeUser } : {}),
         ...(cursor !== undefined ? { cursorID: cursor } : {}),
         marks: book,
-        names: marks.names(shown.key),
+        names,
+        recalls,
         onlyMarked,
         hasMarks,
         canGoBack: (stacks.get(shown.key)?.length ?? 0) > 0,
@@ -653,6 +691,9 @@ export function addRail(ctx: WindowContext, deps: RailDeps): Rail {
 
   return {
     place,
+    jump(sessionID, id) {
+      if (shownSession()?.id === sessionID) jumpTo(id)
+    },
     back,
     focus() {
       const shown = shownSession()

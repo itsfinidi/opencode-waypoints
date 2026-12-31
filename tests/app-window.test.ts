@@ -106,7 +106,7 @@ test("the menus failing to get I18n leave settings, commands and the strip worki
   startWindow(fake.ctx, fake.host)
   await fake.clock.flush()
   expect(fake.added.settings.length).toBe(1)
-  expect(fake.added.commands.map((command) => command.id)).toEqual(["toggle", "back", "focus", "diagnose"])
+  expect(fake.added.commands.map((command) => command.id)).toEqual(["toggle", "back", "focus", "find", "remember", "diagnose"])
   expect(fake.added.menuItems).toEqual([])
   expect(squares(fake)).toBe(3)
 })

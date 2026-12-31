@@ -4,13 +4,14 @@
 //   hero-dark.png, hero-light.png  the whole window (1400×868 points): the made-up session of
 //                dev/demo.mjs, a mark the gap hides, two marks in view, a jump to the 4th question
 //                (↩) and "↑ #n · time" under the replies, in the dark and light theme
-// and six feature pictures, in frames of 690×460 points (1380×920 pixels; jump.png 780×520), cut from the left of
+// and seven feature pictures, in frames of 690×460 points (1380×920 pixels; jump.png and remember.png 780×520), cut from the left of
 // a window whose side panel leaves the conversation that width, so the frame holds the session's
 // header, with the strip in it, and the start of the conversation under it.
 // Each shows another part of the conversation:
 //   jump.png     after the jump to 4: ↩, the square being read, and message 4 at the top
 //   time.png     an early question (2, else 3) with its reply and the "↑ #n · time" under it
 //   reuse.png    question 7 and its square's menu: "Mark ▸", "Add a name…", "Remove mark", "Use again"
+//   remember.png question 6 and the menu of the compaction line before it: "Remind the agent of what is marked"
 //   marks.png    question 8 (marked orange) and ★ on: the strip shows only the marked messages
 //   preview.png  the end of the conversation and the preview card of question 7, whose mark has a name,
 //                under the strip
@@ -24,9 +25,10 @@
 // With --labels it also reads, in each of the app's nine languages, the words of the app that the
 // guides quote (the Settings button and the tabs of Settings) and prints them as JSON.
 //
-// Usage: node dev/screenshots.mjs [--out DIR] [--only LANG[,LANG...]] [--labels] [--keep]
+// Usage: node dev/screenshots.mjs [--out DIR] [--only LANG[,LANG...]] [--picture NAME] [--labels] [--keep]
 //   --out DIR   Where the <lang>/ folders go. Default: docs/screenshots.
 //   --only      Only these languages (en es fr de it br zh ja ko). Default: all nine, one after another.
+//   --picture   Write only this one (time, reuse, remember, marks, preview or days) and leave the rest as they are.
 //   --labels    Also read the app's labels in en, es, fr, de, it, pt_BR, zh_CN, ja and ko (in the
 //               first language's profile).
 //   --keep      Stops everything but keeps the profile folders, and prints their paths.
@@ -83,8 +85,9 @@ const JUMP = { size: "2800x1784", scale: 2, name: "jump" }
 const TALL = { size: "2800x2024", scale: 2, name: "tall" }
 /** Room above a question's bubble under the header, in points. */
 const ROOM = 12
-/** The frame of the feature pictures, in points, and the one of jump.png. */
+/** The frame of the feature pictures, in points, and the one of jump.png and remember.png, whose menu is wide in some languages. */
 const FRAMES = { usual: { w: 690, h: 460 }, jump: { w: 780, h: 520 } }
+const PICTURES = ["time", "reuse", "remember", "marks", "preview", "days"]
 let FRAME = FRAMES.usual
 /**
  * When no message boundary gives a clean frame, the conversation is moved by `step` points at a
@@ -102,12 +105,14 @@ function parse(argv) {
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--out") opts.out = resolve(argv[++i])
     else if (argv[i] === "--only") opts.only = (argv[++i] ?? "").split(",").filter(Boolean)
+    else if (argv[i] === "--picture") opts.picture = argv[++i] ?? ""
     else if (argv[i] === "--labels") opts.labels = true
     else if (argv[i] === "--keep") opts.keep = true
     else throw new Error(`Unknown option ${argv[i]}. See the top of dev/screenshots.mjs.`)
   }
   const unknown = opts.only.filter((language) => !LANGUAGES[language])
   if (unknown.length || !opts.only.length) throw new Error(`--only takes some of ${Object.keys(LANGUAGES).join(",")}${unknown.length ? `, not ${unknown.join(",")}` : ""}`)
+  if (opts.picture !== undefined && !PICTURES.includes(opts.picture)) throw new Error(`--picture takes one of ${PICTURES.join(", ")}`)
   return opts
 }
 
@@ -617,6 +622,35 @@ async function reuse(c, sessionId, dir, files) {
   files["reuse.png"].rows = rows
 }
 
+/** remember.png: question 6 in view, and a right click on the line of the compaction before it: "Remind the agent of what is marked". */
+async function remember(c, sessionId, dir, files) {
+  let rows
+  FRAME = FRAMES.jump
+  files["remember.png"] = await around(c, sessionId, 6, "remember", async () => {
+    await bring(c, 6)
+    const line = (await strip(c)).entries.find((each) => each.kind === "compaction")
+    if (!line) throw new Error("no compaction line in the strip")
+    const [x, y, w, h] = line.rect
+    await c.tool("input.py", "rclick", Math.round(x + w / 2), Math.round(y + h / 2 + 32))
+    const menu = await until(async () => readMenu(await c.app.ins.elements()), 5000)
+    const row = menu?.rows.find((each) => each.key === "popup-item-remember")
+    if (!row || row.disabled) throw new Error(`the compaction line's menu has no row to use: ${JSON.stringify(menu?.rows)}`)
+    await sleep(600) // the menu fades in
+    return {
+      need: (all) => {
+        const now = readMenu(all) ?? menu
+        rows = now.rows.map((each) => each.label)
+        return [[now.rect[0] - 6, now.rect[1] - 4, now.rect[2] + 12, now.rect[3] + 12], stripRect(readStripOf(all))]
+      },
+      undo: async () => {
+        await c.app.ins.key("Escape")
+        await sleep(600)
+      },
+    }
+  }, join(dir, "remember.png")).finally(() => (FRAME = FRAMES.usual))
+  files["remember.png"].rows = rows
+}
+
 /** marks.png: question 8 (marked orange) in view, and ★ on: the strip shows only the marked messages. */
 async function marks(c, sessionId, dir, files) {
   let seen
@@ -799,6 +833,12 @@ async function run(language, opts, report, labels) {
     } catch {}
     throw error
   }
+  if (opts.picture) {
+    mkdirSync(final, { recursive: true })
+    copyFileSync(join(dir, `${opts.picture}.png`), join(final, `${opts.picture}.png`))
+    for (const name of Object.keys(files)) if (name !== `${opts.picture}.png`) delete files[name]
+    return rmSync(dir, { recursive: true, force: true })
+  }
   // The picture of the terminal is not taken here: it stays.
   const terminal = join(final, "terminal.png")
   if (existsSync(terminal)) copyFileSync(terminal, join(dir, "terminal.png"))
@@ -851,20 +891,26 @@ async function take(language, opts, report, labels, dir, files) {
               await open(c, sessions.demo.id)
               await beside(c)
             }
-            FRAME = FRAMES.jump
-            try {
-              await low(JUMP)
-              await jump(c, sessions.demo.id, dir, files)
-              await toTheEnd(c, sessions.demo.id)
-            } finally {
-              FRAME = FRAMES.usual
+            if (!opts.picture) {
+              FRAME = FRAMES.jump
+              try {
+                await low(JUMP)
+                await jump(c, sessions.demo.id, dir, files)
+                await toTheEnd(c, sessions.demo.id)
+              } finally {
+                FRAME = FRAMES.usual
+              }
             }
             await low(TALL)
-            await time(c, sessions.demo.id, dir, files)
-            await reuse(c, sessions.demo.id, dir, files)
-            await marks(c, sessions.demo.id, dir, files)
-            await preview(c, sessions.demo.id, language, dir, files)
-            await days(c, language, sessions, dir, files)
+            const scenes = {
+              time: () => time(c, sessions.demo.id, dir, files),
+              reuse: () => reuse(c, sessions.demo.id, dir, files),
+              remember: () => remember(c, sessions.demo.id, dir, files),
+              marks: () => marks(c, sessions.demo.id, dir, files),
+              preview: () => preview(c, sessions.demo.id, language, dir, files),
+              days: () => days(c, language, sessions, dir, files),
+            }
+            for (const name of opts.picture ? [opts.picture] : PICTURES) await scenes[name]()
           } catch (error) {
             // What the window showed when it went wrong, kept outside the checkout so that it never
             // lands among the published pictures (the profile itself is deleted).

@@ -15,7 +15,7 @@ export interface MarkStore {
   set(key: string, id: MessageID, color: MarkColor | undefined): void
   /** Names the mark of a message, or with an empty text removes its name. False when it was not saved: no mark, or no store. */
   setName(key: string, id: MessageID, text: string): boolean
-  /** Drops the marks of messages that a complete list no longer has. */
+  /** Drops the marks of messages that a complete list no longer has. An empty list drops none. */
   prune(key: string, existing: ReadonlySet<MessageID>): void
   /** Drops every mark of a session the server says is gone. */
   drop(key: string): void
@@ -115,8 +115,8 @@ export function keepMarks(feed: Feed, marks: MarkStore, keyOf: (sessionID: strin
         if (state.status !== "ready" && state.status !== "gone") return
         const key = keyOf(state.sessionID)
         if (key === undefined) return
-        if (state.status === "ready") marks.prune(key, state.existing)
-        else marks.drop(key)
+        if (state.status === "gone") marks.drop(key)
+        else if (state.prunes) marks.prune(key, state.existing)
       },
       undefined,
     ),

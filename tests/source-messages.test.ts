@@ -35,9 +35,21 @@ test("fetchAll keeps of each page only what the model reads", async () => {
   const heavy = user(msgID(1), 5, "Sample question", { files: [{ type: "file", mime: "image/png", source: { type: "inline" }, data: "x".repeat(1_000_000) }] })
   const list = await fetchAll(async () => page([heavy]), SESSION, running, "user")
   expect(list).toEqual([{ id: msgID(1), created: 5, text: "Sample question", files: 1 }])
-  // What the model cannot read is not kept.
-  expect(await fetchAll(async () => page([user("bad id!", 1), user(msgID(2), 2)]), SESSION, running, "user")).toEqual([{ id: msgID(2), created: 2, text: "Sample question", files: 0 }])
   expect(await fetchAll(async () => page([compaction(msgID(3, "c"), 3, "completed", "auto")]), SESSION, running, "compaction")).toEqual([{ id: msgID(3, "c"), created: 3, status: "completed", reason: "auto" }])
+})
+
+test("a question that cannot be read fails the list: the numbers after it would be wrong and its mark lost", async () => {
+  const { time: _time, ...undated } = user(msgID(1), 1) as Record<string, unknown>
+  for (const odd of [user("bad id!", 1), undated, { ...user(msgID(1), 1), type: "prompt" }, null, "text"]) {
+    const list = fetchAll(async () => page([user(msgID(2), 2), odd as never]), SESSION, running, "user")
+    await expect(list).rejects.toMatchObject({ name: "SourceFailure", kind: "shape" })
+  }
+})
+
+test("a compaction that cannot be read is only left out: it changes no number", async () => {
+  const odd = { ...compaction(msgID(3, "c"), 3), reason: "new-reason" }
+  const list = await fetchAll(async () => page([odd as never, compaction(msgID(4, "c"), 4)]), SESSION, running, "compaction")
+  expect(list.map((item) => item.id)).toEqual([msgID(4, "c")])
 })
 
 test("questions come in small pages, compactions in large ones", async () => {

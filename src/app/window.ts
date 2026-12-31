@@ -4,13 +4,16 @@ import { markKey } from "../model/marks"
 import { createFeed, type FeedDeps } from "../source/feed"
 import type { Ui } from "../view/ui"
 import { addCommands } from "./commands"
+import { createComposer } from "./composer"
 import { createParts } from "./contributions"
 import { showDiagnose } from "./diagnose"
+import { findMessage } from "./find"
 import { addFooter } from "./footer"
 import { guard } from "../guard"
 import { createMarkStore, keepMarks } from "./marks"
 import { addMenus } from "./menus"
-import { addRail, type Rail } from "./rail"
+import { addRail, appTexts, type Rail } from "./rail"
+import { createRemember } from "./remember"
 import { trackReplies } from "./replies"
 import { createReuse } from "./reuse"
 import { serverRequest, sessionFacts, trackSession } from "./session"
@@ -69,19 +72,27 @@ export function startWindow(ctx: WindowContext, host: Host): void {
       // Each part on its own: one that fails is left out and `diagnose` names it.
       const parts = createParts()
       // Reads a message only when asked to use it again, from the server of the session it is in.
-      const reuse = createReuse(ctx, {
+      const reads = {
         feed,
         session,
-        request: (route) => serverRequest(server, route),
-        toast: (text) => guard("reuse.toast", () => void ctx.GetService("Toast").Show({ title: text }), undefined),
-        t: (key) => ctx.GetService("I18n").T(key),
-      })
+        composer: createComposer(ctx),
+        request: (route: string) => serverRequest(server, route),
+        toast: (text: string) => guard("toast", () => void ctx.GetService("Toast").Show({ title: text }), undefined),
+        t: (key: string) => ctx.GetService("I18n").T(key),
+      }
+      const reuse = createReuse(reads)
+      const remember = createRemember({ ...reads, marks })
+      const find = () => findMessage(ctx, { feed, session, marks, texts: appTexts(ctx.GetService("I18n")), toast: reads.toast, jump: (sessionID, id) => rail?.jump(sessionID, id) })
+      const remind = () => {
+        const current = session.current()
+        if (current) remember.run(current.id)
+      }
       let rail: Rail | undefined
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse })))
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse, remember })))
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }))
       addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts })
       parts.add("settings", () => addSettingsPage(ctx, host.ui))
-      parts.add("commands", () => addCommands(ctx, { store, rail, diagnose: () => showDiagnose(ctx, { feed, parts, place: () => rail?.place() }) }))
+      parts.add("commands", () => addCommands(ctx, { store, rail, find, remind, diagnose: () => showDiagnose(ctx, { feed, parts, place: () => rail?.place() }) }))
       guard(
         "dispose",
         () =>
