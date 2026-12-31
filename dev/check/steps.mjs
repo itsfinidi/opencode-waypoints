@@ -2010,6 +2010,86 @@ export const STEPS = [
     },
   },
   {
+    id: "R25b",
+    title: "scrolling up after a send goes through every message, and back at the end the last one is selected",
+    run: async (c) => {
+      const sandbox = join(c.profile.root, "work", "sandbox")
+      const id = (await c.api.post("/api/session", { title: "waypoints · sent and scrolled", location: { directory: sandbox } })).id
+      for (const text of ["scroll 1, long reply please", "scroll 2, long reply please", "scroll 3, long reply please"]) {
+        await c.api.post(`/api/session/${id}/prompt`, { text })
+        await c.api.post(`/api/experimental/session/${id}/wait`)
+      }
+      await open(c, id)
+      await sleep(1500)
+      const all = await elements(c)
+      const box = all.find((each) => each.role === "textbox" && each.rect[1] > 600) ?? all.find((each) => each.role === "textbox")
+      const area = all.find((each) => each.key === `scroll-${id}`)
+      expect(box && area, "no composer or no conversation scroll area")
+      const at = [Math.round(area.rect[0] + area.rect[2] / 2), Math.round(area.rect[1] + area.rect[3] / 2)]
+      await pointer(c, "click", box.rect)
+      await sleep(300)
+      await type(c, "scroll 4")
+      await c.tool("input.py", "key", "ff0d")
+      const selected = async () => (await strip(c)).squares.find((entry) => entry.selected)?.number
+      expect(await until(async () => (await selected()) === 4, 8000), `message 4 is not selected after sending it: ${describeStrip(await strip(c))}`)
+      await sleep(2500)
+      // One turn of the wheel at a time: what the app reads at the top, and the square selected.
+      const trace = async (step, times) => {
+        const seen = [`${await reading(c, id)}→${await selected()}`]
+        for (let i = 0; i < times; i++) {
+          await c.helper.order("activeRate")
+          await c.tool("input.py", "scroll", ...at, step)
+          await sleep(350)
+          const { changes } = await c.helper.order("activeRate")
+          seen.push(`${await reading(c, id)}→${await selected()}(${changes})`)
+        }
+        return seen
+      }
+      const up = await trace(-2, 22)
+      await shot(c, "r25b-up")
+      const down = await trace(2, 26)
+      await shot(c, "r25b-end")
+      const number = (entry) => Number(/→(\d+)/.exec(entry)?.[1])
+      const text = `read→selected (signals), up: ${up.join(" ")}; down: ${down.join(" ")}`
+      for (const way of [up, down]) {
+        const numbers = way.map(number)
+        expect(numbers.every((n, i) => i === 0 || Math.abs(n - numbers[i - 1]) <= 1), `a message was skipped; ${text}`)
+      }
+      expect(up.some((entry) => number(entry) === 3), `3 was never selected on the way up; ${text}`)
+      expect(number(down.at(-1)) === 4, `back at the end, 4 is not selected; ${text}`)
+      // A jump far away takes the end off the screen at once.
+      const press = async (n) => pointer(c, "click", square(await strip(c), n).rect)
+      await press(1)
+      expect(await until(async () => (await selected()) === 1, 5000), `after a click on 1 the square selected is ${await selected()}`)
+      // The pointer stays off the strip, which follows the reading only then.
+      await c.tool("input.py", "scroll", ...at, 60)
+      expect(await until(async () => (await selected()) === 4, 5000), `at the end again the square selected is ${await selected()}`)
+      // A reply under way: nothing under it says where it ends.
+      const mock = `http://127.0.0.1:${c.profile.ports.mock}`
+      await fetch(`${mock}/hold`, { method: "POST" })
+      let held
+      try {
+        await pointer(c, "click", box.rect)
+        await type(c, "scroll 5, long reply please")
+        await c.tool("input.py", "key", "ff0d")
+        expect(await until(async () => (await selected()) === 5, 8000), `message 5 is not selected after sending it: ${describeStrip(await strip(c))}`)
+        await sleep(1500)
+        held = [await trace(-3, 5), await trace(3, 7)]
+        await shot(c, "r25b-held")
+      } finally {
+        await fetch(`${mock}/release`, { method: "POST" })
+      }
+      const heldText = `with the reply held, up: ${held[0].join(" ")}; down: ${held[1].join(" ")}`
+      expect(number(held[0].at(-1)) < 5 && number(held[1].at(-1)) === 5, heldText)
+      // The long reply comes and the app follows it.
+      await sleep(4000)
+      const done = `${await reading(c, id)}→${await selected()}`
+      await shot(c, "r25b-long")
+      expect(number(done) === 5, `after the long reply: ${done}`)
+      return pass(`${text}; ${heldText}; after the long reply ${done}`)
+    },
+  },
+  {
     id: "R23",
     title: "a session deleted on its server: its marks are never dropped before the server says it is gone",
     run: async (c) => {

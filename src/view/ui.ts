@@ -3,4 +3,5 @@
 
 export type Ui = Pick<typeof import("@opencode/ui"), "box" | "col" | "row" | "text" | "hex" | "frame" | "switch" | "settingsRow" | "settingsList"> & {
   tooltip?: typeof import("@opencode/ui").tooltip | undefined
+  virtualList?: typeof import("@opencode/ui").virtualList | undefined
 }

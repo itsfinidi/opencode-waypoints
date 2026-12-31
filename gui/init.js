@@ -671,6 +671,113 @@ function showDiagnose(ctx, deps) {
   ctx.GetService("Toast").Show({ title, description: body, persistent: true });
 }
 
+// src/app/ends.ts
+var ANSWER_SECONDS = 0.3;
+var ORDER = 1e3;
+function trackEnds(ctx, { ui: ui2, session, replies, delay }) {
+  const said = /* @__PURE__ */ new Map();
+  const listeners = [];
+  const redraw = ctx.CreateSignal();
+  let watched = [];
+  let round = 0;
+  let waiting;
+  const notify = () => {
+    for (const listener of listeners) guard("ends.listener", listener, void 0);
+  };
+  const stop = () => {
+    guard("ends.ask", () => waiting?.cancel(), void 0);
+    waiting = void 0;
+  };
+  session.onChange(() => {
+    stop();
+    said.clear();
+    watched = [];
+    round++;
+    redraw.Fire();
+  });
+  replies.onChange(() => redraw.Fire());
+  ctx.Disposing.Connect(() => guard("ends.dispose", stop, void 0));
+  guard(
+    "ends.slot",
+    () => ctx.AddSlot({
+      id: "end",
+      at: "session.message.footer",
+      order: ORDER,
+      render: (view, props) => guard(
+        "ends.render",
+        () => {
+          redraw.Version();
+          const reply = safeID(props?.messageId);
+          if (reply === void 0 || props?.sessionId !== session.current()?.id || typeof ui2.virtualList !== "function") return null;
+          const question = replies.questionOf(reply);
+          if (question === void 0 || !watched.includes(question)) return null;
+          const mine = round;
+          return view.Memo(
+            `end:${reply}`,
+            `${mine}:${question}`,
+            () => ui2.box({ key: "end", w: 0, h: 1 }, [
+              ui2.virtualList({
+                // Another key is another list, which says where it is as soon as it is drawn.
+                key: `end:${mine}`,
+                w: 1,
+                h: 1,
+                count: 1,
+                estimatedRowHeight: 1,
+                version: 0,
+                scrollY: false,
+                renderRow: () => ui2.box({ w: 1, h: 1 }),
+                onVisibleRows: (event) => guard(
+                  "ends.visible",
+                  () => {
+                    const { first, last } = event ?? {};
+                    if (mine !== round || typeof first !== "number" || typeof last !== "number") return;
+                    const where = last > first ? "seen" : first > 0 ? "above" : "below";
+                    const before = said.get(reply);
+                    said.set(reply, { question, where, round: mine });
+                    if (before?.where !== where) notify();
+                  },
+                  void 0
+                )
+              })
+            ])
+          );
+        },
+        null
+      )
+    }),
+    void 0
+  );
+  return {
+    of(question) {
+      let last;
+      for (const [reply, each] of said) if (each.question === question && (last === void 0 || reply > last)) last = reply;
+      return last === void 0 ? void 0 : said.get(last).where;
+    },
+    watch(questions) {
+      if (questions.length === watched.length && questions.every((id, index) => id === watched[index])) return;
+      watched = [...questions];
+      for (const [reply, { question }] of said) if (!watched.includes(question)) said.delete(reply);
+      redraw.Fire();
+    },
+    ask() {
+      stop();
+      round++;
+      redraw.Fire();
+      waiting = guard(
+        "ends.ask",
+        () => delay(ANSWER_SECONDS, () => {
+          waiting = void 0;
+          const before = said.size;
+          for (const [reply, each] of said) if (each.round !== round) said.delete(reply);
+          if (said.size !== before) notify();
+        }),
+        void 0
+      );
+    },
+    onChange: (listener) => void listeners.push(listener)
+  };
+}
+
 // src/dates.ts
 var DAY_MS = 864e5;
 function dayOf(created2) {
@@ -1682,7 +1789,7 @@ function createJumper(deps) {
 
 // src/app/rail.ts
 var WIDTH = 34;
-var ORDER = 5;
+var ORDER2 = 5;
 var HANG = 30;
 var MARGINS = 16;
 var PANEL_SPACE = 8;
@@ -1702,7 +1809,7 @@ var appTexts = (i18n) => ({
   now: () => Date.now()
 });
 function addRail(ctx, deps) {
-  const { ui: ui2, feed, session, marks, store, replies, reuse, remember } = deps;
+  const { ui: ui2, feed, session, marks, store, replies, ends, reuse, remember } = deps;
   const timeline = ctx.GetService("Timeline");
   const layout = guard("rail.layout", () => ctx.GetService("Layout"), void 0);
   const i18n = ctx.GetService("I18n");
@@ -1772,13 +1879,32 @@ function addRail(ctx, deps) {
     return question !== void 0 && lookup.model.numbers.has(question) ? question : void 0;
   };
   let sent;
+  let jumped;
+  const numberOf = (id) => id === void 0 ? void 0 : lookup?.model.numbers.get(id);
+  const lastTwo = () => ({ last: lookup?.ids.at(-1), before: lookup?.ids.at(-2) });
+  const atEnd = () => {
+    const { last: last2, before } = lastTwo();
+    if (last2 === void 0) return false;
+    const where = ends.of(last2);
+    if (where !== void 0) return where === "seen";
+    return before !== void 0 && ends.of(before) === "seen";
+  };
   const reading = () => {
     if (lookup === void 0) return void 0;
     const base = userOf(rawActive);
-    if (sent !== void 0 && lookup?.model.numbers.get(sent.id) === sent.number) {
-      if (rawActive === sent.raw) return sent.id;
-      const at = base === void 0 ? void 0 : lookup.model.numbers.get(base);
-      if (at === void 0 || at === sent.number || at === sent.number - 1) return sent.id;
+    const { last: last2, before } = lastTwo();
+    const where = before === void 0 ? void 0 : ends.of(before);
+    if (sent !== void 0 && where === "seen") sent.reached = true;
+    if (last2 !== void 0 && atEnd()) {
+      const target = numberOf(jumped);
+      return target !== void 0 && target >= (numberOf(base) ?? Infinity) ? jumped : last2;
+    }
+    if (sent !== void 0 && numberOf(sent.id) === sent.number && ends.of(sent.id) === void 0) {
+      if (!(sent.reached && where === "below")) {
+        if (rawActive === sent.raw) return sent.id;
+        const at = numberOf(base);
+        if (at === void 0 || at === sent.number || at === sent.number - 1) return sent.id;
+      }
     }
     sent = void 0;
     return base;
@@ -1797,6 +1923,7 @@ function addRail(ctx, deps) {
           const ids = [];
           for (const item of state.model.items) if (item.kind === "waypoint") ids[item.number - 1] = item.id;
           lookup = { sessionID: state.sessionID, model: state.model, ids };
+          ends.watch(ids.slice(-2));
           const before = known?.sessionID === state.sessionID ? known.ids : void 0;
           const brought = before ? ids.filter((id) => id !== void 0 && !before.has(id)) : [];
           known = { sessionID: state.sessionID, ids: new Set(ids) };
@@ -1805,7 +1932,8 @@ function addRail(ctx, deps) {
             arriving = brought;
             const newest = brought.reduce((last2, id) => (state.model.numbers.get(id) ?? 0) > (state.model.numbers.get(last2) ?? 0) ? id : last2);
             const number = state.model.numbers.get(newest);
-            if (number !== void 0) sent = { id: newest, number, raw: rawActive };
+            if (number !== void 0) sent = { id: newest, number, raw: rawActive, reached: false };
+            jumped = void 0;
             forget = guard("rail.arrival", () => deps.delay(ARRIVAL_SECONDS, () => guard("rail.arrival", () => (arriving = [], forget = void 0, fire()), void 0)), void 0);
           }
         } else lookup = void 0;
@@ -1821,7 +1949,7 @@ function addRail(ctx, deps) {
     known = void 0;
     previewID = void 0;
     menuOpen = false;
-    sent = void 0;
+    sent = jumped = void 0;
     lookup = activeUser = cursor = void 0;
     unpin();
     onlyMarked = false;
@@ -1839,12 +1967,24 @@ function addRail(ctx, deps) {
     (id) => guard(
       "rail.active",
       () => {
-        rawActive = typeof id === "string" ? id : void 0;
+        const next = typeof id === "string" ? id : void 0;
+        if (next !== rawActive) {
+          rawActive = next;
+          if (jumper.seeking() === void 0) jumped = void 0;
+          const { last: last2, before } = lastTwo();
+          const base = userOf(next);
+          const near = base !== void 0 && (base === last2 || base === before);
+          if (!near && [last2, before].some((each) => each !== void 0 && ends.of(each) === "seen")) ends.ask();
+        }
         follow();
       },
       void 0
     )
   );
+  ends.onChange(() => {
+    if (jumper.seeking() === void 0 && !atEnd()) jumped = void 0;
+    follow();
+  });
   replies.onChange(() => guard("rail.replies", () => {
     follow();
     fire();
@@ -1858,7 +1998,9 @@ function addRail(ctx, deps) {
     const number = lookup?.model.numbers.get(id);
     if (!shown || number === void 0) return;
     if (id !== activeUser) stacks.set(shown.key, pushBack(stacks.get(shown.key) ?? [], activeUser ? { kind: "message", messageID: activeUser } : { kind: "end" }));
+    jumped = id;
     jumper.jump(shown.id, id, number, lookup?.ids[number - 2]);
+    follow();
     fire();
   }
   function back() {
@@ -1871,7 +2013,11 @@ function addRail(ctx, deps) {
     const id = point.kind === "end" ? lookup.ids[lookup.ids.length - 1] : point.messageID;
     const number = id === void 0 ? void 0 : lookup.model.numbers.get(id);
     if (id === void 0 || number === void 0) toast(texts.t("back.failed"));
-    else jumper.jump(shown.id, id, number, lookup.ids[number - 2]);
+    else {
+      jumped = id;
+      jumper.jump(shown.id, id, number, lookup.ids[number - 2]);
+      follow();
+    }
     fire();
   }
   function key(name) {
@@ -2158,7 +2304,7 @@ function addRail(ctx, deps) {
       ctx.AddSlot({
         id: "header",
         at: "session.header",
-        order: ORDER,
+        order: ORDER2,
         // `compact`: the session's title does not fit beside what the header has.
         render: (view, props) => guard(
           "rail.render",
@@ -2493,7 +2639,7 @@ function startWindow(ctx, host) {
         if (current) remember.run(current.id);
       };
       let rail;
-      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, reuse, remember })));
+      parts.add("rail", () => void (rail = addRail(ctx, { ui: host.ui, feed, session, marks, store, delay, replies, ends: trackEnds(ctx, { ui: host.ui, session, replies, delay }), reuse, remember })));
       parts.add("answer", () => addFooter(ctx, { ui: host.ui, feed, session, store, replies, now: () => Date.now(), delay }));
       addMenus(ctx, { ui: host.ui, feed, session, marks, replies, reuse, parts });
       parts.add("settings", () => addSettingsPage(ctx, host.ui));

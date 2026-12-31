@@ -5,6 +5,12 @@
 - In OpenCode Desktop, the strip goes back to the middle of the header when the
   side panel closes. It stayed beside the header's buttons until the session,
   the window or the panel changed.
+- In OpenCode Desktop, the last message is the one selected whenever the end of
+  the conversation is on screen. After sending a message, scrolling up skipped
+  the square of the message before it, and back at the end that one stayed
+  selected instead of the last.
+- In OpenCode Desktop, clicking a square near the end selects it even when the
+  conversation has no room to put its message at the top.
 
 ## [0.10.0](https://github.com/itsfinidi/opencode-waypoints/releases/tag/v0.10.0) — Remind the agent of what you marked, and find a message
 
