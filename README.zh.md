@@ -26,10 +26,17 @@
 
 一款面向 OpenCode Desktop 的非官方插件，在终端里的 OpenCode 中也能使用：你发送的每条消息都对应一个编号方块，一小时前问过的问题，点一下就能回到那里。它只读取你的会话，从不发送、撤销或删除任何内容。
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="跳转到第 4 条消息，返回原来的阅读位置，预览第 7 条消息，然后筛选出已标记的消息。">
+
+<details>
+<summary>查看中文界面截图</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/zh/hero-dark.png">
   <img width="100%" alt="OpenCode Desktop 中的一个示例会话，会话标题栏的中间是一排编号方块：最前面是 ↩，方块 5 和 7 分别标成绿色和紫色，5 后面的一条短线表示上下文在此处被压缩过，省略号代替了 8 和 9，随后是 10，最后是 ★。每条回复下方的 ↑ #4 · 10:42 表示它回答的是哪条消息，以及那条消息的发送时间" src="docs/screenshots/zh/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

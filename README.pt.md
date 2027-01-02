@@ -24,12 +24,19 @@
 > [!IMPORTANT]
 > **O Waypoints 0.10 precisa do OpenCode Desktop 2.6.1 ou posterior, e do OpenCode 2.6.6 ou posterior no terminal.** Se usa o OpenCode Desktop 2.5.1, [mantenha o Waypoints 0.2.1](#desktop-2-5-1).
 
-Um plugin não oficial para o OpenCode Desktop, e também para o OpenCode no terminal: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. As imagens e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
+Um plugin não oficial para o OpenCode Desktop, e também para o OpenCode no terminal: um quadrado numerado por cada mensagem que enviou, para que aquela pergunta de há uma hora fique a um clique. Limita-se a ler a sua sessão; nunca envia, desfaz nem elimina nada. A animação está em inglês. As capturas de ecrã e os nomes citados vêm da interface em português do Brasil, porque o OpenCode não tem português europeu.
+
+<img width="100%" src=".github/assets/waypoints.gif" alt="Salte para a mensagem 4, volte ao ponto onde estava a ler, veja a pré-visualização da mensagem 7 e filtre a faixa para ver apenas as mensagens marcadas.">
+
+<details>
+<summary>Ver uma captura de ecrã em português do Brasil</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/br/hero-dark.png">
   <img width="100%" alt="Uma sessão de exemplo no OpenCode Desktop com a faixa de quadrados numerados ao centro do cabeçalho da sessão: ↩ antes dela, os quadrados 5 e 7 marcados a verde e a roxo, um traço curto depois do 5 onde o contexto foi compactado, reticências no lugar do 8 e do 9, depois o 10 e, no fim, o ★. Por baixo de cada resposta, ↑ #4 · 10:42 indica a mensagem a que responde e quando foi enviada" src="docs/screenshots/br/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

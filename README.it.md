@@ -26,10 +26,17 @@
 
 Un plugin non ufficiale per OpenCode Desktop, e anche per OpenCode nel terminale: un quadrato numerato per ogni messaggio che hai inviato, così la domanda di un’ora fa è a un clic di distanza. Si limita a leggere la sessione: non invia, non annulla e non elimina mai nulla.
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="Vai al messaggio 4, torna al punto in cui stavi leggendo, guarda l’anteprima del messaggio 7 e mostra solo i messaggi contrassegnati.">
+
+<details>
+<summary>Mostra una schermata in italiano</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/it/hero-dark.png">
   <img width="100%" alt="Una sessione di esempio in OpenCode Desktop con la striscia di quadrati numerati al centro dell’intestazione della sessione: ↩ davanti, i quadrati 5 e 7 contrassegnati in verde e in viola, una breve linea dopo il 5 dove il contesto è stato compattato, i puntini di sospensione al posto dell’8 e del 9, poi il 10 e, alla fine, ★. Sotto ogni risposta, ↑ #4 · 10:42 indica il messaggio a cui risponde e quando è stato inviato" src="docs/screenshots/it/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>
