@@ -26,10 +26,17 @@
 
 OpenCode Desktop の非公式プラグインで、ターミナルの OpenCode でも使えます。送信したメッセージ 1 件につき番号付きのマスが 1 つ並ぶので、1 時間前の質問にもワンクリックで戻れます。セッションを読み取るだけで、送信、巻き戻し、削除は一切行いません。
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="4 番のメッセージに移動して元の位置に戻り、7 番のメッセージをプレビューしてから、マークしたメッセージだけを表示します。">
+
+<details>
+<summary>日本語のスクリーンショットを見る</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ja/hero-dark.png">
   <img width="100%" alt="OpenCode Desktop のサンプルセッション。セッションのヘッダーの中央に番号付きのマスが並ぶバーがある。先頭に ↩、緑と紫でマークされた 5 と 7、5 のあとにコンテキストが圧縮された位置を示す短い線、8 と 9 の代わりの省略記号、続いて 10、最後に ★。各応答の下の ↑ #4 · 10:42 は、その応答が答えるメッセージと、それを送信した時刻を示す" src="docs/screenshots/ja/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

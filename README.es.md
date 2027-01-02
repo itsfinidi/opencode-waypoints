@@ -26,10 +26,17 @@
 
 Un plugin no oficial para OpenCode Desktop, y también para OpenCode en la terminal: un cuadrado numerado por cada mensaje que has enviado, para que la pregunta de hace una hora esté a un clic. Solo lee tu sesión; nunca envía, rebobina ni borra nada.
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="Salta al mensaje 4, vuelve a donde estabas leyendo, consulta la vista previa del 7 y filtra la tira para ver solo los mensajes marcados.">
+
+<details>
+<summary>Ver una captura en español</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/es/hero-dark.png">
   <img width="100%" alt="Una sesión de ejemplo en OpenCode Desktop con la tira de cuadrados numerados en el centro de la cabecera de la sesión: ↩ delante, los cuadrados 5 y 7 marcados en verde y morado, una raya corta tras el 5 donde se compactó el contexto, unos puntos suspensivos en lugar del 8 y el 9, después el 10 y, al final, ★. Bajo cada respuesta, ↑ #4 · 10:42 indica el mensaje al que contesta y cuándo se envió" src="docs/screenshots/es/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

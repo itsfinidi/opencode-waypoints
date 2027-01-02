@@ -26,10 +26,17 @@
 
 An unofficial plugin for OpenCode Desktop, and for OpenCode in the terminal too: one numbered square per message you sent, so the question from an hour ago is one click away. It only reads your session; it never sends, rewinds or deletes anything.
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="Jump to prompt 4, return to where you were reading, preview prompt 7 and filter the strip to show only marked prompts.">
+
+<details>
+<summary>View a still screenshot</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/en/hero-dark.png">
   <img width="100%" alt="A sample session in OpenCode Desktop with the strip of numbered squares in the middle of the session's header: ↩ before it, squares 5 and 7 marked green and purple, a short line after 5 where the context was compacted, an ellipsis in place of 8 and 9, then 10, and ★ after it. Under each reply, ↑ #4 · 10:42 gives the message it answers and when it was sent" src="docs/screenshots/en/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

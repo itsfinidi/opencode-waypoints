@@ -26,10 +26,17 @@
 
 Ein inoffizielles Plugin für OpenCode Desktop und auch für OpenCode im Terminal: ein nummeriertes Quadrat für jede Nachricht, die du gesendet hast, damit die Frage von vor einer Stunde nur einen Klick entfernt ist. Es liest deine Sitzung nur; es sendet nichts, macht nichts rückgängig und löscht nichts.
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="Zu Nachricht 4 springen, zur Leseposition zurückkehren, die Vorschau von Nachricht 7 öffnen und nur markierte Nachrichten anzeigen.">
+
+<details>
+<summary>Screenshot auf Deutsch anzeigen</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/de/hero-dark.png">
   <img width="100%" alt="Eine Beispielsitzung in OpenCode Desktop mit der Leiste nummerierter Quadrate in der Mitte der Kopfzeile der Sitzung: davor ↩, die Quadrate 5 und 7 grün und lila markiert, nach der 5 ein kurzer Strich, wo der Kontext komprimiert wurde, Auslassungspunkte anstelle von 8 und 9, dann 10 und am Ende ★. Unter jeder Antwort nennt ↑ #4 · 10:42 die Nachricht, auf die sie antwortet, und wann diese gesendet wurde" src="docs/screenshots/de/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

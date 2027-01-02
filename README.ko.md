@@ -26,10 +26,17 @@
 
 OpenCode Desktop용 비공식 플러그인이며, 터미널의 OpenCode에서도 쓸 수 있습니다. 내가 보낸 메시지마다 번호가 붙은 사각형이 하나씩 생겨서, 한 시간 전에 한 질문도 클릭 한 번이면 다시 찾을 수 있습니다. 세션을 읽기만 할 뿐, 아무것도 보내거나 되돌리거나 삭제하지 않습니다.
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="4번 메시지로 이동한 뒤 읽던 위치로 돌아와 7번 메시지를 미리 보고 표시한 메시지만 골라 봅니다.">
+
+<details>
+<summary>한국어 화면 캡처 보기</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/ko/hero-dark.png">
   <img width="100%" alt="OpenCode Desktop의 예시 세션. 세션 헤더의 가운데에 번호가 붙은 사각형 스트립이 있다. 맨 앞에 ↩, 초록과 보라로 마크한 5번과 7번 사각형, 컨텍스트가 압축된 5번 뒤의 짧은 선, 8번과 9번 자리의 줄임표, 그리고 10과 맨 끝의 ★이 보인다. 각 응답 아래의 ↑ #4 · 오전 10:42는 그 응답이 답하는 메시지와 그 메시지를 보낸 시각이다" src="docs/screenshots/ko/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>

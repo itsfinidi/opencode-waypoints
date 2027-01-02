@@ -26,10 +26,17 @@
 
 Une extension non officielle pour OpenCode Desktop, et aussi pour OpenCode dans le terminal : un carré numéroté par message envoyé, et la question posée il y a une heure n’est plus qu’à un clic. Waypoints ne fait que lire votre session : il n’envoie, n’annule et ne supprime jamais rien.
 
+<img width="100%" src=".github/assets/waypoints.gif" alt="Accéder au message 4, reprendre la lecture au même endroit, afficher un aperçu du message 7 et filtrer les messages pour ne voir que ceux qui sont marqués.">
+
+<details>
+<summary>Voir une capture d’écran en français</summary>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/fr/hero-dark.png">
   <img width="100%" alt="Une session d’exemple dans OpenCode Desktop avec la bande de carrés numérotés au milieu de l’en-tête de la session : ↩ devant, les carrés 5 et 7 marqués en vert et en violet, un petit trait après le 5 là où le contexte a été compacté, des points de suspension à la place du 8 et du 9, puis le 10 et, à la fin, ★. Sous chaque réponse, ↑ #4 · 10:42 indique le message auquel elle répond et l’heure de son envoi" src="docs/screenshots/fr/hero-light.png">
 </picture>
+
+</details>
 
 <table>
 <tr>
